@@ -314,7 +314,7 @@ function playShopSound(kind:'arrival'|'cook'|'cash'){
 }
 const customers:Customer[]=[];
 const customerColors=[mat('#8d4638'),mat('#426c50'),mat('#66558b'),mat('#b17a32')];
-let customerTimer=38;
+let customerTimer=34;
 function spawnCustomer(){
  if(!started||customers.length>=(isMobileDevice?2:3+helperLevel))return;
  const look=customerLooks[Math.floor(Math.random()*customerLooks.length)];
@@ -666,7 +666,7 @@ window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 // The chef stays at the griddle; the player can orbit the camera freely from inside the shop.
 startButton.addEventListener('click',()=>{
  started=true;startScreen.classList.add('hidden');
- customerTimer=38;applicantTimer=48;spawnCustomer();
+ customerTimer=34;applicantTimer=48;spawnCustomer();
  void audioContext.resume();drawSpeechBubble(sellerBubble,'مرحبا بيكم! راني هنا عند الطاجين.');
  showToast('أهلاً بك! الطاهي جاهز لاستقبال الطلبات من مكانه.');
 });
@@ -688,7 +688,7 @@ function updateCamera(_dt:number){
 function updateCustomers(dt:number){
  if(!started)return;
  customerTimer-=dt;
- if(customerTimer<=0){spawnCustomer();customerTimer=Math.max(30,34+Math.random()*14-helperLevel*2);}
+ if(customerTimer<=0){spawnCustomer();customerTimer=Math.max(27,30+Math.random()*12-helperLevel*2);}
  for(const c of [...customers]){
   const delta=c.target.clone().sub(c.group.position);delta.y=0;
   if(delta.length()>.08){
