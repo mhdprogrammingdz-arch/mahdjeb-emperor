@@ -481,8 +481,8 @@ function stationAction(station:StationData){
    updateHud();
    return;
  }
- if(station.id!=='griddle'&&station.id!=='serve')gameStep=(gameStep+1) as GameStep;
- else if(station.id==='griddle')gameStep=3;
+ if(station.id!=='griddle')gameStep=(gameStep+1) as GameStep;
+ else gameStep=3;
  updateHud();
 }
 function interact(){
