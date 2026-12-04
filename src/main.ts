@@ -104,7 +104,7 @@ for(let i=0;i<5;i++) box(scene,-3.2+i*.7,1.64,-3.63,.55,.22,.035,materials.gold,
 box(scene,-5.1,3.25,-6.05,3.8,1.4,.15,materials.dark);
 box(scene,-5.1,3.25,-5.95,3.6,1.2,.04,materials.woodLight,false);
 // Sign lettering as canvas texture
-const signCanvas=document.createElement('canvas');signCanvas.width=512;signCanvas.height=160;
+const signconst signCanvas=document.createElement('canvas');signCanvas.width=512;signCanvas.height=160;
 const ctx=signCanvas.getContext('2d')!;
 ctx.fillStyle='#754522';ctx.fillRect(0,0,512,160);
 ctx.fillStyle='#ffe2a2';ctx.font='bold 62px Cairo, sans-serif';ctx.textAlign='center';ctx.fillText('محل المحاجب',256,100);
