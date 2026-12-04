@@ -503,7 +503,8 @@ function finishSale(){
  playShopSound('cash');
  drawSpeechBubble(currentCustomer.bubble,activeDialogue.thanks);
  setCustomerGesture(currentCustomer,'thanks');
- money+=orderTotal;completed++;reputation=Math.min(100,reputation+2);refreshManagement();
+ const servingsSold=currentCustomer.order.reduce((sum,line)=>sum+line.quantity,0);const ingredientExpense=servingsSold*ingredientCostPerServing;
+ money+=orderTotal-ingredientExpense;completed++;reputation=Math.min(100,reputation+2);refreshManagement();
  currentCustomer.state='leaving';
  currentCustomer.target.set(currentCustomer.group.position.x,0,10.5);
  currentCustomer=null;orderAccepted=false;gameStep=0;paymentPanel.classList.add('hidden');dialoguePanel.classList.add('hidden');
