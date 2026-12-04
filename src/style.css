@@ -48,3 +48,11 @@ body:has(#payment-panel:not(.hidden)){overflow:hidden}
 .dialogue-actions button:disabled{opacity:.45;cursor:not-allowed}
 body:has(#dialogue-panel:not(.hidden)){overflow:hidden}
 @media(max-width:520px){.dialogue-box{padding:17px;gap:9px}.dialogue-box h2{font-size:21px}.dialogue-actions{grid-template-columns:1fr}.dialogue-actions button{width:100%}}
+
+/* Optional menu recommendation in customer dialogue */
+.suggestion-panel{padding:12px;border:1px solid #e9b45c88;border-radius:13px;background:linear-gradient(120deg,#6b451f55,#ffffff08);display:grid;gap:8px}
+.suggestion-heading{font-weight:900;color:#ffd27f}.suggestion-panel>span{color:#fff0d1;font-weight:800}
+.suggestion-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.suggestion-actions button{margin:0;padding:9px 7px;font-size:12px}
+.suggestion-actions .dialogue-secondary{background:#55483a;color:#fff0d1}
+@media(max-width:520px){.suggestion-actions{grid-template-columns:1fr}}
