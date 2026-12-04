@@ -247,3 +247,7 @@ button{margin:8px 0;padding:10px 20px;font-size:13px}
  }
  #dialogue-accept{font-size:13px}
 }
+
+
+/* Keep the dine-in area comfortably visible on narrow screens. */
+@media(max-width:800px),(pointer:coarse){#order-card{max-height:14vh}}
