@@ -37,8 +37,8 @@ button:hover{filter:brightness(1.1);transform:translateY(-1px)}.panel small{disp
 body:has(#payment-panel:not(.hidden)){overflow:hidden}
 
 /* Customer conversation and editable order */
-#dialogue-panel{position:absolute;inset:0;z-index:11;display:grid;place-items:center;padding:14px;background:#100b08c9;backdrop-filter:blur(5px)}
-.dialogue-box{width:min(94vw,470px);max-height:88vh;overflow:auto;padding:24px;border:1px solid #d8a85b99;border-radius:22px;background:linear-gradient(145deg,#392719,#17110d);box-shadow:0 24px 80px #000b;display:grid;gap:11px;text-align:right}
+#dialogue-panel{position:absolute;inset:auto 16px 16px auto;z-index:11;display:grid;place-items:center;padding:0;background:rgba(16,11,8,.12);backdrop-filter:blur(0);pointer-events:none}
+.dialogue-box{width:min(88vw,390px);max-height:68vh;overflow:auto;padding:17px;border:1px solid #d8a85b99;border-radius:18px;background:linear-gradient(145deg,rgba(57,39,25,.91),rgba(23,17,13,.91));box-shadow:0 12px 38px #0008;display:grid;gap:8px;text-align:right;pointer-events:auto}
 .dialogue-kicker,.dialogue-subtitle{color:#f4c36b;font-weight:900}.dialogue-box h2{margin:0;color:#ffe0a0;font-size:25px}.dialogue-box p{margin:0;color:#f1e4cf;line-height:1.9}
 #dialogue-lines{display:grid;gap:8px}.dialogue-line{display:grid;grid-template-columns:1fr auto;gap:3px 10px;align-items:center;padding:10px;border:1px solid #d8a85b33;border-radius:12px;background:#ffffff0b}
 .dialogue-line>strong{color:#fff0d1}.dialogue-line>span{font-size:11px;color:#cbb99d}.quantity-controls{grid-column:1/-1;display:flex;align-items:center;gap:14px}
@@ -48,7 +48,7 @@ body:has(#payment-panel:not(.hidden)){overflow:hidden}
 .dialogue-actions button{margin:0;padding:12px 8px;font-size:13px}.dialogue-actions .dialogue-secondary{background:#55483a;color:#fff0d1}
 .dialogue-actions button:disabled{opacity:.45;cursor:not-allowed}
 body:has(#dialogue-panel:not(.hidden)){overflow:hidden}
-@media(max-width:520px){.dialogue-box{padding:17px;gap:9px}.dialogue-box h2{font-size:21px}.dialogue-actions{grid-template-columns:1fr}.dialogue-actions button{width:100%}}
+@media(max-width:520px){#dialogue-panel{inset:auto 8px 100px 8px;place-items:end center}.dialogue-box{width:min(100%,390px);max-height:55vh;padding:13px;gap:7px}.dialogue-box h2{font-size:19px}.dialogue-actions{grid-template-columns:1fr 1.2fr}.dialogue-actions button{width:100%;font-size:11px;padding:9px 5px}}
 
 /* Optional menu recommendation in customer dialogue */
 .suggestion-panel{padding:12px;border:1px solid #e9b45c88;border-radius:13px;background:linear-gradient(120deg,#6b451f55,#ffffff08);display:grid;gap:8px}
