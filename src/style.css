@@ -118,3 +118,12 @@ body:has(#dialogue-panel:not(.hidden)){overflow:hidden}
  .inbox-item{font-size:9px;padding:6px;gap:4px}
  .inbox-item button{font-size:9px;padding:5px}
 }
+
+/* Low ingredient stock warning */
+#management-toggle{position:relative}
+.stock-warning-badge{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-inline-start:5px;padding:0 5px;border-radius:50px;background:#d52f27;color:#fff;font-size:12px;font-weight:900;line-height:1;box-shadow:0 0 0 2px #fff2,0 0 13px #f33a}
+.stock-warning-badge.hidden{display:none!important}
+.stock-alert{padding:10px 12px;border:1px solid #d94a3d;border-radius:10px;background:#8f211f;color:#fff;font-size:12px;font-weight:900;line-height:1.8;animation:stockPulse 1.3s ease-in-out infinite alternate}
+.stock-alert.hidden{display:none!important}
+.stock-alert.out-of-stock{background:#6d1111;border-color:#ff5147}
+@keyframes stockPulse{from{box-shadow:0 0 0 #f33}to{box-shadow:0 0 15px #f337}}
