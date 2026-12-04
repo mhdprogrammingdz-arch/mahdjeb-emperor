@@ -358,6 +358,7 @@ function renderDialogueOrder(){
  dialogueAccept.disabled=currentCustomer.order.length===0;
 }
 function openOrderDialogue(customer:Customer){
+ if(document.pointerLockElement)document.exitPointerLock();
  currentCustomer=customer;orderAccepted=false;gameStep=0;
  dialogueText.textContent='السلام عليكم! نحب نطلب: '+customer.order.map(line=>line.name+'، '+line.quantity).join('؛ ')+'.';
  dialogueMessage.textContent='يمكنك تعديل الأصناف والكميات قبل قبول الطلب.';
@@ -459,6 +460,7 @@ function stationAction(station:StationData){
  updateHud();
 }
 function interact(){
+ if(!dialoguePanel.classList.contains('hidden')||!paymentPanel.classList.contains('hidden'))return;
  let nearest:StationData|null=null;let distance=2.1;
  for(const s of stations){const d=player.position.distanceTo(s.position);if(d<distance){nearest=s;distance=d;}}
  if(nearest)stationAction(nearest);else showToast('اقترب من إحدى محطات العمل للتفاعل معها.');
@@ -509,7 +511,7 @@ startButton.addEventListener('click',()=>{
 });
 
 function updatePlayer(dt:number){
- if(!started||!paymentPanel.classList.contains('hidden'))return;
+ if(!started||!paymentPanel.classList.contains('hidden')||!dialoguePanel.classList.contains('hidden'))return;
  const forward=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0)+joystickVector.y;
  const side=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)+joystickVector.x;
  const moving=forward!==0||side!==0;
@@ -593,7 +595,7 @@ function updateCustomers(dt:number){
   if(currentCustomer.patience<=0){
    reputation=Math.max(0,reputation-8);currentCustomer.state='leaving';
    currentCustomer.target.set(currentCustomer.group.position.x,0,10.5);
-   currentCustomer=null;gameStep=0;updateHud();showToast('غادر الزبون بسبب طول الانتظار!');
+   currentCustomer=null;orderAccepted=false;gameStep=0;updateHud();showToast('غادر الزبون بسبب طول الانتظار!');
   }
  }
 }
