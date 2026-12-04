@@ -339,15 +339,19 @@ addStation('serve','التقديم',-1.8,-4.1,'قدّم الطلب للزبون'
 let money=2000, reputation=100, completed=0, gameStep:GameStep=0, started=false;
 let ingredientStock=24, equipmentLevel=0, helperLevel=0;
 const ingredientCostPerServing=32;
+const salaryPerWorker=80;
+const payrollInterval=90;
+let payrollTimer=payrollInterval;
 const managementButton=document.createElement('button');
 managementButton.id='management-toggle';managementButton.type='button';managementButton.textContent='إدارة المحل';
 const managementPanel=document.createElement('section');managementPanel.id='management-panel';managementPanel.className='hidden';
-managementPanel.innerHTML='<div class="management-head"><strong>إدارة محل المحاجب</strong><button id="management-close" type="button" aria-label="إغلاق">×</button></div><p>رأس المال والمخزون والتطوير والأسعار</p><div class="management-stats"><span>المخزون: <b id="stock-count">24</b> حصة</span><span>تكلفة الحصة: <b>32 دج</b></span></div><div class="management-actions"><button id="buy-stock" type="button">شراء مكونات +20 · 400 دج</button><button id="upgrade-griddle" type="button">تطوير الطاجين · 900 دج</button><button id="applicant-now" type="button">استقبال مترشح للعمل</button></div><h3>فريق العمل</h3><div id="staff-list"></div><h3>حدد أسعار المحاجب</h3><div id="price-editor"></div><small>المترشحون يزورون المحل تلقائياً أيضاً.</small>';
+managementPanel.innerHTML='<div class="management-head"><strong>إدارة محل المحاجب</strong><button id="management-close" type="button" aria-label="إغلاق">×</button></div><p>رأس المال والمخزون والتطوير والأسعار</p><div class="payroll-status" id="payroll-status">أجرة كل موظف: 80 دج كل 90 ثانية</div><div class="management-stats"><span>المخزون: <b id="stock-count">24</b> حصة</span><span>تكلفة الحصة: <b>32 دج</b></span></div><div class="management-actions"><button id="buy-stock" type="button">شراء مكونات +20 · 400 دج</button><button id="upgrade-griddle" type="button">تطوير الطاجين · 900 دج</button><button id="applicant-now" type="button">استقبال مترشح للعمل</button></div><h3>فريق العمل</h3><div id="staff-list"></div><h3>حدد أسعار المحاجب</h3><div id="price-editor"></div><small>المترشحون يزورون المحل تلقائياً أيضاً.</small>';
 app.append(managementButton,managementPanel);
 managementButton.addEventListener('click',()=>managementPanel.classList.toggle('hidden'));
 managementPanel.querySelector('#management-close')!.addEventListener('click',()=>managementPanel.classList.add('hidden'));
 function refreshManagement(){
  const stock=managementPanel.querySelector<HTMLElement>('#stock-count');if(stock)stock.textContent=String(ingredientStock);
+ const payrollStatus=managementPanel.querySelector<HTMLElement>('#payroll-status');if(payrollStatus)payrollStatus.textContent=`راتب الموظف: ${salaryPerWorker} دج كل 90 ثانية · الدفعة القادمة بعد ${Math.ceil(payrollTimer)} ثانية`;
  const staffList=managementPanel.querySelector<HTMLElement>('#staff-list');if(staffList){staffList.innerHTML='';staffMembers.forEach(worker=>{const card=document.createElement('div');card.className='staff-card';const info=document.createElement('span');info.textContent=worker.name+' · '+worker.role+' · المعنويات '+worker.morale+'%';const actions=document.createElement('div');actions.className='staff-actions';const slap=document.createElement('button');slap.type='button';slap.textContent='صفعة كرتونية';slap.addEventListener('click',()=>slapEmployee(worker.id));const fire=document.createElement('button');fire.type='button';fire.textContent='طرد';fire.addEventListener('click',()=>fireEmployee(worker.id));actions.append(slap,fire);card.append(info,actions);staffList.append(card);});if(!staffMembers.length)staffList.textContent='لا يوجد موظفون حالياً.';}
  const editor=managementPanel.querySelector<HTMLElement>('#price-editor');if(!editor)return;editor.innerHTML='';
  (Object.keys(productMenu) as ProductId[]).forEach(id=>{const row=document.createElement('label');row.className='price-row';const name=document.createElement('span');name.textContent=productMenu[id].name;const input=document.createElement('input');input.type='number';input.min='50';input.max='1000';input.step='10';input.value=String(productMenu[id].price);input.inputMode='numeric';input.setAttribute('aria-label','سعر '+productMenu[id].name);input.addEventListener('change',()=>{productMenu[id].price=Math.max(50,Math.min(1000,Math.round(Number(input.value)||productMenu[id].price)));input.value=String(productMenu[id].price);showToast('تم تحديث سعر '+productMenu[id].name);});row.append(name,input);editor.append(row);});
@@ -432,10 +436,11 @@ applicantPanel.querySelector('#accept-applicant')!.addEventListener('click',acce
 applicantPanel.querySelector('#reject-applicant')!.addEventListener('click',rejectApplicant);
 function slapEmployee(id:number){const worker=staffMembers.find(item=>item.id===id);if(!worker)return;if(worker.hitTimer>0){showToast('استنى شوية قبل الحركة الكرتونية التالية.');return;}worker.morale=Math.max(0,worker.morale-25);worker.hitTimer=1.1;drawSpeechBubble(worker.bubble,'آه خويا! راني نخدم معاك ههه!');drawSpeechBubble(sellerBubble,'صفعة كرتونية برك، ارجع للخدمة ههه!');reputation=Math.max(0,reputation-2);refreshManagement();updateHud();showToast('معنويات '+worker.name+': '+worker.morale+'%');}
 function fireEmployee(id:number){const index=staffMembers.findIndex(item=>item.id===id);if(index<0)return;const worker=staffMembers[index];drawSpeechBubble(sellerBubble,'سمحلي '+worker.name+'، راك مطرود من الخدمة.');scene.remove(worker.group);staffMembers.splice(index,1);helperLevel=staffMembers.length;staffMembers.forEach((member,i)=>member.target.set(i===0?-3.1:-.2,0,-.65));refreshManagement();updateHud();showToast('تم طرد '+worker.name+' من المحل.');}
+function updatePayroll(dt:number){if(!started)return;if(!staffMembers.length){payrollTimer=payrollInterval;return;}payrollTimer-=dt;if(payrollTimer>0)return;payrollTimer=payrollInterval;let unpaid=0;for(const worker of staffMembers){if(money>=salaryPerWorker){money-=salaryPerWorker;worker.morale=Math.min(100,worker.morale+5);drawSpeechBubble(worker.bubble,'يعطيك الصحة خويا، وصلت الخلصة!');}else{worker.morale=Math.max(0,worker.morale-15);unpaid++;drawSpeechBubble(worker.bubble,'خويا، مازال ما خلصتنيش!');}}if(unpaid){reputation=Math.max(0,reputation-1);showToast(`الرصيد ما كفاش لرواتب ${unpaid} موظف! نقصت المعنويات.`);}else showToast(`خلصت رواتب الفريق: ${staffMembers.length*salaryPerWorker} دج.`);refreshManagement();updateHud();}
 function updateHiring(dt:number){if(!started)return;applicantTimer-=dt;if(applicantTimer<=0&&!applicant&&staffMembers.length<2){const look=customerLooks[Math.floor(Math.random()*customerLooks.length)];const group=makeCustomer(look);group.scale.setScalar(look.height);group.position.set((Math.random()-.5)*2,0,7.2);scene.add(group);const name=applicantNames[Math.floor(Math.random()*applicantNames.length)];const bubble=createSpeechBubble(group);applicant={name,role:'مساعد طاهي',group,bubble,target:new THREE.Vector3(.7,0,3.3)};drawSpeechBubble(bubble,'نحب نخدم معاكم!');applicantTimer=34+Math.random()*22;showToast('مترشح للعمل وصل للمحل!');}
  if(applicant){const delta=applicant.target.clone().sub(applicant.group.position);if(delta.length()>.12){applicant.group.position.addScaledVector(delta.normalize(),dt*1.65);applicant.group.rotation.y=Math.atan2(delta.x,delta.z);}else if(applicantPanel.classList.contains('hidden'))openApplicantDecision();}
  for(const leaving of [...departingApplicants]){const delta=leaving.target.clone().sub(leaving.group.position);if(delta.length()>.15){leaving.group.position.addScaledVector(delta.normalize(),dt*2);leaving.group.rotation.y=Math.atan2(delta.x,delta.z);}else{scene.remove(leaving.group);departingApplicants.splice(departingApplicants.indexOf(leaving),1);}}
- staffMembers.forEach(worker=>{const delta=worker.target.clone().sub(worker.group.position);if(delta.length()>.12){worker.group.position.addScaledVector(delta.normalize(),dt*1.8);worker.group.rotation.y=Math.atan2(delta.x,delta.z);}else{worker.group.rotation.y=Math.sin(clock.elapsedTime*1.2)*.06;const arms=worker.group.userData.walkArms as THREE.Group[];arms.forEach((arm,index)=>{arm.rotation.x=Math.sin(clock.elapsedTime*2+index)*.08;});}if(worker.hitTimer>0){worker.hitTimer=Math.max(0,worker.hitTimer-dt);worker.group.rotation.z=Math.sin(worker.hitTimer*18)*.16;}});}
+ staffMembers.forEach(worker=>{const delta=worker.target.clone().sub(worker.group.position);if(delta.length()>.12){worker.group.position.addScaledVector(delta.normalize(),dt*1.8);worker.group.rotation.y=Math.atan2(delta.x,delta.z);}else{worker.group.rotation.y=Math.sin(clock.elapsedTime*1.2)*.06;const arms=worker.group.userData.walkArms as THREE.Group[];arms.forEach((arm,index)=>{arm.rotation.x=cookingTime>0?-.42+Math.sin(clock.elapsedTime*9+index)*.24:Math.sin(clock.elapsedTime*2+index)*.08;});}if(worker.hitTimer>0){worker.hitTimer=Math.max(0,worker.hitTimer-dt);worker.group.rotation.z=Math.sin(worker.hitTimer*18)*.16;}});}
 refreshManagement();
 function openOrderDialogue(customer:Customer){
  if(document.pointerLockElement)document.exitPointerLock();
@@ -498,7 +503,7 @@ dialogueAccept.addEventListener('click',()=>{
   const servings=currentCustomer.order.reduce((sum,line)=>sum+line.quantity,0);
   if(servings>ingredientStock){showToast('المكونات لا تكفي! افتح إدارة المحل واشترِ مكونات إضافية.');dialoguePanel.classList.remove('hidden');return;}
   ingredientStock-=servings;refreshManagement();
-  gameStep=2;isCooked=false;cookingTime=Math.max(1.5,3.2-equipmentLevel*.45);griddleGlow.intensity=4;playShopSound('cook');
+  gameStep=2;isCooked=false;cookingTime=Math.max(1.3,3.2-equipmentLevel*.45-staffMembers.length*.4);griddleGlow.intensity=4;playShopSound('cook');
   showToast('الطاهي بدأ التحضير والطهي تلقائياً!');
   updateHud();
 });
@@ -713,7 +718,7 @@ function updateStations(){
 function animate(){
  requestAnimationFrame(animate);
  const dt=Math.min(clock.getDelta(),.04);
- updatePlayer(dt);updateCamera(dt);updateCustomers(dt);updateHiring(dt);updateStations();
+ updatePlayer(dt);updateCamera(dt);updateCustomers(dt);updateHiring(dt);updatePayroll(dt);updateStations();
  if(cookingTime>0){
   cookingTime-=dt;
   if(cookingTime<=0){
