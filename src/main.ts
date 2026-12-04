@@ -3,6 +3,14 @@ import './style.css';
 
 type Station = 'dough' | 'filling' | 'griddle' | 'serve';
 type GameStep = 0 | 1 | 2 | 3;
+type ProductId = 'classic' | 'chicken' | 'meat' | 'cheese';
+type OrderLine = { id: ProductId; name: string; quantity: number; price: number };
+const productMenu: Record<ProductId, { name: string; price: number }> = {
+  classic: { name: 'محجوبة عادية', price: 150 },
+  chicken: { name: 'محجوبة بالدجاج', price: 200 },
+  meat: { name: 'محجوبة باللحم', price: 250 },
+  cheese: { name: 'محجوبة بالجبن', price: 180 }
+};
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const moneyEl = document.querySelector<HTMLSpanElement>('#money')!;
@@ -14,6 +22,22 @@ const orderText = document.querySelector<HTMLDivElement>('#order-text')!;
 const stepsEl = document.querySelector<HTMLDivElement>('#steps')!;
 const startScreen = document.querySelector<HTMLDivElement>('#start-screen')!;
 const startButton = document.querySelector<HTMLButtonElement>('#start-button')!;
+const paymentPanel = document.querySelector<HTMLDivElement>('#payment-panel')!;
+const paymentTotal = document.querySelector<HTMLSpanElement>('#payment-total')!;
+const cashInput = document.querySelector<HTMLInputElement>('#cash-input')!;
+const paymentMessage = document.querySelector<HTMLDivElement>('#payment-message')!;
+const paymentForm = document.querySelector<HTMLFormElement>('#payment-form')!;
+const dialoguePanel = document.querySelector<HTMLDivElement>('#dialogue-panel')!;
+const dialogueText = document.querySelector<HTMLDivElement>('#dialogue-text')!;
+const dialogueLines = document.querySelector<HTMLDivElement>('#dialogue-lines')!;
+const dialogueTotal = document.querySelector<HTMLSpanElement>('#dialogue-total')!;
+const suggestionText = document.querySelector<HTMLSpanElement>('#suggestion-text')!;
+const suggestionAccept = document.querySelector<HTMLButtonElement>('#suggestion-accept')!;
+const suggestionReject = document.querySelector<HTMLButtonElement>('#suggestion-reject')!;
+const suggestionPanel = document.querySelector<HTMLDivElement>('#suggestion-panel')!;
+const dialogueMessage = document.querySelector<HTMLDivElement>('#dialogue-message')!;
+const dialogueAccept = document.querySelector<HTMLButtonElement>('#dialogue-accept')!;
+const dialogueCancel = document.querySelector<HTMLButtonElement>('#dialogue-cancel')!;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xb9c5c7);
@@ -151,21 +175,125 @@ for(const x of [-.42,.42]){
 // Customer builder
 function makeCustomer(shirt:THREE.Material, pants:THREE.Material) {
  const g=new THREE.Group();
- const body=new THREE.Mesh(new THREE.CapsuleGeometry(.27,.5,4,8),shirt);body.position.y=1.05;body.castShadow=true;g.add(body);
- sphere(g,0,1.78,0,.23,materials.skin);
+ const body=new THREE.Mesh(new THREE.CapsuleGeometry(.27,.5,5,10),shirt);body.position.y=1.05;body.castShadow=true;g.add(body);
+ const head=sphere(g,0,1.78,0,.23,materials.skin);
  const hair=sphere(g,0,1.91,-.015,.235,materials.dark);hair.scale.y=.45;
- box(g,0,.42,0,.33,.65,.28,pants);
+ g.userData.customerBody=body;g.userData.customerHead=head;g.userData.customerHair=hair;
+ const legs:THREE.Group[]=[];
+ for(const x of[-.13,.13]){
+  const leg=new THREE.Group();leg.position.set(x,.7,0);g.add(leg);
+  box(leg,0,-.2,0,.14,.46,.16,pants);box(leg,0,-.44,.045,.17,.1,.25,materials.black);legs.push(leg);
+ }
+ const arms:THREE.Group[]=[];
+ for(const x of[-.32,.32]){
+  const arm=new THREE.Group();arm.position.set(x,1.42,0);g.add(arm);
+  const sleeve=cylinder(arm,0,-.2,0,.085,.095,.38,shirt,12);sleeve.rotation.z=x<0?-.12:.12;
+  sphere(arm,0,-.42,0,.085,materials.skin);arms.push(arm);
+ }
+ g.userData.walkLegs=legs;g.userData.walkArms=arms;
  return g;
 }
-type Customer={group:THREE.Group; state:'arriving'|'waiting'|'leaving'; target:THREE.Vector3; patience:number; color:number};
+function setCustomerGesture(customer:Customer,gesture:'greet'|'order'|'pay'|'thanks'){
+ customer.group.userData.gesture=gesture;
+ customer.group.userData.gestureAt=clock.elapsedTime;
+}
+function animateCustomerGesture(customer:Customer,dt:number){
+ const arms=customer.group.userData.walkArms as THREE.Group[];
+ const gesture=customer.group.userData.gesture as string|undefined;
+ const elapsed=clock.elapsedTime-(customer.group.userData.gestureAt as number||0);
+ const wave=Math.sin(clock.elapsedTime*8)*.22;
+ let left=0,right=0;
+ if(gesture==='greet'){right=-1.9+wave;}
+ else if(gesture==='order'){right=-.85;left=-.18;}
+ else if(gesture==='pay'){right=-1.35;left=-.25;}
+ else if(gesture==='thanks'){right=-1.8+wave;left=-.35;}
+ arms[0].rotation.x=THREE.MathUtils.damp(arms[0].rotation.x,left,10,dt);
+ arms[1].rotation.x=THREE.MathUtils.damp(arms[1].rotation.x,right,10,dt);
+ const head=customer.group.userData.customerHead as THREE.Mesh;
+ head.rotation.x=gesture==='order'?Math.sin(clock.elapsedTime*2)*.05:Math.sin(elapsed*5)*.025;
+}
+function poseCustomer(group:THREE.Group,seated:boolean){
+ const body=group.userData.customerBody as THREE.Mesh;
+ const head=group.userData.customerHead as THREE.Mesh;
+ const hair=group.userData.customerHair as THREE.Mesh;
+ body.position.y=seated?.82:1.05;head.position.y=seated?1.55:1.78;hair.position.y=seated?1.68:1.91;
+ const legs=group.userData.walkLegs as THREE.Group[];
+ const arms=group.userData.walkArms as THREE.Group[];
+ legs.forEach((leg,i)=>{leg.rotation.x=seated?-.95:0;leg.rotation.z=0;});
+ arms.forEach((arm,i)=>{arm.rotation.x=seated?-.28:0;});
+ group.position.y=seated?.48:0;
+ group.userData.isSeated=seated;
+}
+const waitingSeats=[
+ new THREE.Vector3(4.55,0,.35),
+ new THREE.Vector3(6.35,0,1.35),
+ new THREE.Vector3(4.55,0,2.35)
+];
+// Waiting corner: a low wooden table and four sturdy chairs.
+const waitingSet=new THREE.Group();scene.add(waitingSet);
+box(waitingSet,5.45,.72,1.35,1.75,.14,1.25,materials.woodLight);
+for(const x of[4.72,6.18])for(const z of[.88,1.82])box(waitingSet,x,.34,z,.12,.68,.12,materials.wood);
+for(const [x,z,rot] of [[5.45,.35,0],[5.45,2.35,Math.PI],[4.35,1.35,Math.PI/2],[6.55,1.35,-Math.PI/2]] as [number,number,number][]){
+ const chair=new THREE.Group();chair.position.set(x,0,z);chair.rotation.y=rot;waitingSet.add(chair);
+ box(chair,0,.48,0,.72,.12,.7,materials.woodLight);
+ box(chair,0,.95,-.29,.72,.82,.12,materials.wood);
+ for(const lx of[-.28,.28])for(const lz of[-.25,.25])box(chair,lx,.23,lz,.09,.46,.09,materials.wood);
+}
+type SpeechBubble={sprite:THREE.Sprite;canvas:HTMLCanvasElement;ctx:CanvasRenderingContext2D;texture:THREE.CanvasTexture};
+type Customer={group:THREE.Group; state:'arriving'|'waiting'|'leaving'; target:THREE.Vector3; patience:number; color:number; order:OrderLine[]; bubble:SpeechBubble;seatSlot:number;suggestion:ProductId|null};
+function createSpeechBubble(parent:THREE.Group):SpeechBubble{
+ const canvas=document.createElement('canvas');canvas.width=512;canvas.height=192;
+ const ctx=canvas.getContext('2d')!;
+ const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+ const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthWrite:false}));
+ sprite.position.set(0,2.65,0);sprite.scale.set(2.45,.92,1);parent.add(sprite);
+ const bubble={sprite,canvas,ctx,texture};
+ drawSpeechBubble(bubble,'السلام عليكم!');return bubble;
+}
+function drawSpeechBubble(bubble:SpeechBubble,message:string){
+ const {ctx,canvas,texture}=bubble;
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+ ctx.fillStyle='rgba(255,248,232,.97)';ctx.strokeStyle='#9b622e';ctx.lineWidth=8;
+ ctx.beginPath();ctx.roundRect(12,10,488,158,28);ctx.fill();ctx.stroke();
+ ctx.fillStyle='#352012';ctx.font='bold 32px Cairo, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+ const words=message.split(' ');let lines:string[]=[];let line='';
+ for(const word of words){const test=line?line+' '+word:word;if(ctx.measureText(test).width>440&&line){lines.push(line);line=word;}else line=test;}
+ if(line)lines.push(line);
+ lines.slice(0,3).forEach((part,i)=>ctx.fillText(part,256,58+i*42));
+ texture.needsUpdate=true;
+}
+const audioContext=new (window.AudioContext|| (window as any).webkitAudioContext)();
+function playShopSound(kind:'arrival'|'cook'|'cash'){
+ if(audioContext.state==='suspended')void audioContext.resume();
+ const notes=kind==='arrival'?[660,880]:kind==='cook'?[440,660,880]:[880,1175];
+ notes.forEach((frequency,index)=>{
+  const oscillator=audioContext.createOscillator(),gain=audioContext.createGain();
+  oscillator.type=kind==='cash'?'triangle':'sine';oscillator.frequency.value=frequency;
+  gain.gain.setValueAtTime(.0001,audioContext.currentTime+index*.11);
+  gain.gain.exponentialRampToValueAtTime(.09,audioContext.currentTime+index*.11+.025);
+  gain.gain.exponentialRampToValueAtTime(.0001,audioContext.currentTime+index*.11+.16);
+  oscillator.connect(gain);gain.connect(audioContext.destination);
+  oscillator.start(audioContext.currentTime+index*.11);oscillator.stop(audioContext.currentTime+index*.11+.18);
+ });
+}
 const customers:Customer[]=[];
 const customerColors=[mat('#8d4638'),mat('#426c50'),mat('#66558b'),mat('#b17a32')];
-let customerTimer=3;
+let customerTimer=14;
 function spawnCustomer(){
- if(customers.length>=3)return;
+ if(!started||customers.length>=3)return;
  const c=makeCustomer(customerColors[Math.floor(Math.random()*customerColors.length)],materials.pants);
  c.position.set((Math.random()-.5)*2,0,10.2);scene.add(c);
- const customer={group:c,state:'arriving' as const,target:new THREE.Vector3((customers.length-1)*1.1-1.1,0,1.0),patience:90,color:0};
+ const ids: ProductId[]=['classic','chicken','meat','cheese'];
+ const lineCount=1+Math.floor(Math.random()*3);
+ const chosen=ids.sort(()=>Math.random()-.5).slice(0,lineCount);
+ const order=chosen.map(id=>({id,name:productMenu[id].name,price:productMenu[id].price,quantity:1+Math.floor(Math.random()*3)}));
+ const seatSlot=customers.length%waitingSeats.length;
+ const target=currentCustomer?waitingSeats[seatSlot].clone():new THREE.Vector3(-1.1,0,1.0);
+ const availableSuggestions=ids.filter(id=>!chosen.includes(id));
+ const suggestion=availableSuggestions[Math.floor(Math.random()*availableSuggestions.length)]??null;
+ const customer={group:c,state:'arriving' as const,target,patience:120,color:0,order,bubble:createSpeechBubble(c),seatSlot,suggestion};
+ drawSpeechBubble(customer.bubble,'السلام عليكم! نحب نطلب محاجب.');
+ playShopSound('arrival');
  customers.push(customer);
  showToast('زبون جديد وصل إلى المحل!');
 }
@@ -192,11 +320,17 @@ addStation('serve','التقديم',-1.8,-4.1,'قدّم الطلب للزبون'
 
 // Game state
 let money=0, reputation=100, completed=0, gameStep:GameStep=0, started=false;
+let orderAccepted=false;
 let currentCustomer:Customer|null=null;
+let orderTotal=0;
+let cashTendered=0;
+let changeDue=0;
 let cookingTime=0;
 let isCooked=false;
 let toastCooldown=0;
 const keys=new Set<string>();
+let touchLookX=0,touchLookY=0;
+let joystickVector={x:0,y:0};
 let yaw=0, pitch=.22, pointerLocked=false;
 const clock=new THREE.Clock();
 const desiredCamera=new THREE.Vector3();
@@ -204,12 +338,132 @@ const desiredCamera=new THREE.Vector3();
 function updateHud(){
  moneyEl.textContent=String(money);repEl.textContent=String(reputation);ordersEl.textContent=String(completed);
  const names=['افرد العجينة','أضف الحشوة','اطهُ المحجوبة','قدّم الطلب'];
- orderText.textContent=currentCustomer?`محجوبة واحدة · ${names[gameStep]}`:'بانتظار زبون جديد';
+ if(currentCustomer){
+  orderTotal=currentCustomer.order.reduce((sum,line)=>sum+line.price*line.quantity,0);
+  const lines=currentCustomer.order.map(line=>`${line.name} × ${line.quantity} = ${line.price*line.quantity} دج`).join(' · ');
+  orderText.textContent=`${lines} | المجموع: ${orderTotal} دج | ${names[gameStep]}`;
+ }else orderText.textContent='بانتظار زبون جديد';
  stepsEl.innerHTML='';
  for(let i=0;i<4;i++){const d=document.createElement('div');d.className='step'+(i<gameStep?' done':'');stepsEl.append(d);}
 }
+function renderDialogueOrder(){
+ if(!currentCustomer)return;
+ suggestionPanel.classList.toggle('hidden',!currentCustomer.suggestion);
+ if(currentCustomer.suggestion){const item=productMenu[currentCustomer.suggestion];suggestionText.textContent=`${item.name} — ${item.price} دج`;}
+ dialogueLines.innerHTML='';
+ currentCustomer.order.forEach((line,index)=>{
+  const row=document.createElement('div');row.className='dialogue-line';
+  const name=document.createElement('strong');name.textContent=line.name;
+  const price=document.createElement('span');price.textContent=`${line.price} دج / الوحدة`;
+  const controls=document.createElement('div');controls.className='quantity-controls';
+  const minus=document.createElement('button');minus.type='button';minus.textContent='−';minus.dataset.index=String(index);minus.dataset.change='-1';minus.setAttribute('aria-label','إنقاص الكمية');
+  const quantity=document.createElement('b');quantity.textContent=String(line.quantity);
+  const plus=document.createElement('button');plus.type='button';plus.textContent='+';plus.dataset.index=String(index);plus.dataset.change='1';plus.setAttribute('aria-label','زيادة الكمية');
+  controls.append(minus,quantity,plus);row.append(name,price,controls);dialogueLines.append(row);
+ });
+ const total=currentCustomer.order.reduce((sum,line)=>sum+line.price*line.quantity,0);
+ dialogueTotal.textContent=String(total);
+ dialogueAccept.disabled=currentCustomer.order.length===0;
+}
+function openOrderDialogue(customer:Customer){
+ if(document.pointerLockElement)document.exitPointerLock();
+ currentCustomer=customer;orderAccepted=false;gameStep=0;
+ dialogueText.textContent='السلام عليكم! نحب نطلب: '+customer.order.map(line=>line.name+'، '+line.quantity).join('؛ ')+'.';
+ dialogueMessage.textContent='يمكنك تعديل الأصناف والكميات قبل قبول الطلب.';
+ renderDialogueOrder();dialoguePanel.classList.remove('hidden');
+ setCustomerGesture(customer,'order');
+ updateHud();
+}
+dialogueLines.addEventListener('click',event=>{
+ const target=event.target as HTMLElement;
+ const button=target.closest<HTMLButtonElement>('button[data-index]');
+ if(!button||!currentCustomer)return;
+ const index=Number(button.dataset.index),change=Number(button.dataset.change);
+ const line=currentCustomer.order[index];if(!line)return;
+ line.quantity=Math.max(0,Math.min(10,line.quantity+change));
+ if(line.quantity===0)currentCustomer.order.splice(index,1);
+ renderDialogueOrder();
+});
+suggestionAccept.addEventListener('click',()=>{
+ if(!currentCustomer?.suggestion)return;
+ const id=currentCustomer.suggestion,menu=productMenu[id];
+ const existing=currentCustomer.order.find(line=>line.id===id);
+ if(existing)existing.quantity=Math.min(10,existing.quantity+1);
+ else currentCustomer.order.push({id,name:menu.name,price:menu.price,quantity:1});
+ currentCustomer.suggestion=null;
+ dialogueMessage.textContent='قبلت اقتراح المحل! أُضيف الصنف إلى طلب الزبون.';
+ drawSpeechBubble(currentCustomer.bubble,'فكرة مليحة! زيدلي واحدة من فضلك.');
+ renderDialogueOrder();
+});
+suggestionReject.addEventListener('click',()=>{
+ if(!currentCustomer)return;
+ currentCustomer.suggestion=null;
+ dialogueMessage.textContent='رفض الزبون الاقتراح. سيبقى طلبه الأصلي كما هو.';
+ drawSpeechBubble(currentCustomer.bubble,'لا شكراً، نكتفي بالطلب الأول.');
+ renderDialogueOrder();
+});
+dialogueAccept.addEventListener('click',()=>{
+ if(!currentCustomer||currentCustomer.order.length===0)return;
+ orderAccepted=true;dialoguePanel.classList.add('hidden');
+ drawSpeechBubble(currentCustomer.bubble,'يعطيك الصحة! حضّرلي طلبي من فضلك.');
+ setCustomerGesture(currentCustomer,'order');
+ showToast('تم قبول الطلب! ابدأ بتحضير المحاجب.');
+ updateHud();
+});
+dialogueCancel.addEventListener('click',()=>{
+ if(!currentCustomer)return;
+ currentCustomer.state='leaving';currentCustomer.target.set(currentCustomer.group.position.x,0,10.5);
+ drawSpeechBubble(currentCustomer.bubble,'لا بأس، ربما مرة أخرى.');
+ currentCustomer=null;orderAccepted=false;gameStep=0;dialoguePanel.classList.add('hidden');
+ showToast('ألغيت الطلب، والزبون يغادر المحل.');updateHud();
+});
+
+function openPayment(){
+ if(!currentCustomer)return;
+ orderTotal=currentCustomer.order.reduce((sum,line)=>sum+line.price*line.quantity,0);
+ paymentTotal.textContent=String(orderTotal);
+ setCustomerGesture(currentCustomer,'pay');
+ drawSpeechBubble(currentCustomer.bubble,'تفضل، هذا المبلغ. شكراً!');
+ cashInput.value=String(Math.ceil(orderTotal/100)*100);
+ paymentMessage.textContent='أدخل المبلغ الذي سلّمه الزبون ثم أكد استلامه.';
+ paymentMessage.className='';
+ paymentPanel.classList.remove('hidden');
+ cashInput.focus();
+}
+function finishSale(){
+ if(!currentCustomer)return;
+ playShopSound('cash');
+ drawSpeechBubble(currentCustomer.bubble,'تفضل طلبك! شكراً على زيارتك.');
+ setCustomerGesture(currentCustomer,'thanks');
+ money+=orderTotal;completed++;reputation=Math.min(100,reputation+2);
+ currentCustomer.state='leaving';
+ currentCustomer.target.set(currentCustomer.group.position.x,0,10.5);
+ currentCustomer=null;orderAccepted=false;gameStep=0;paymentPanel.classList.add('hidden');dialoguePanel.classList.add('hidden');
+ showToast(`تم البيع بنجاح! استلمت ${cashTendered} دج وأعدت ${changeDue} دج.`);
+ updateHud();
+}
+paymentForm.addEventListener('submit',e=>{
+ e.preventDefault();
+ if(!currentCustomer)return;
+ cashTendered=Math.floor(Number(cashInput.value));
+ if(!Number.isFinite(cashTendered)||cashTendered<orderTotal){
+  paymentMessage.textContent=`المبلغ غير كافٍ. المجموع ${orderTotal} دج، اطلب من الزبون مبلغًا أكبر أو مساويًا.`;
+  paymentMessage.className='error';return;
+ }
+ changeDue=cashTendered-orderTotal;
+ paymentMessage.textContent=`الباقي للزبون: ${changeDue} دج. اضغط تأكيد لإنهاء البيع.`;
+ paymentMessage.className='success';
+ const confirm=paymentForm.querySelector<HTMLButtonElement>('[type="submit"]')!;
+ if(confirm.dataset.confirming==='true'){finishSale();confirm.dataset.confirming='false';confirm.textContent='تأكيد استلام المبلغ';return;}
+ confirm.dataset.confirming='true';confirm.textContent='تأكيد البيع وإرجاع الباقي';
+});
+cashInput.addEventListener('input',()=>{
+ const confirm=paymentForm.querySelector<HTMLButtonElement>('[type="submit"]')!;
+ confirm.dataset.confirming='false';confirm.textContent='تأكيد استلام المبلغ';
+});
 function stationAction(station:StationData){
  if(!currentCustomer){showToast('انتظر وصول زبون لبدء الطلب.');return;}
+ if(!orderAccepted){showToast('تحدث مع الزبون واقبل طلبه أولاً.');return;}
  const expected:Station[]=['dough','filling','griddle','serve'];
  if(station.id!==expected[gameStep]){
   showToast('ليس هذا هو المكان الصحيح للخطوة التالية!');
@@ -223,16 +477,16 @@ function stationAction(station:StationData){
  }
  if(station.id==='serve'){
    if(!isCooked){showToast('انتظر حتى تنضج المحجوبة على الطاجين!');return;}
-   money+=150;completed++;reputation=Math.min(100,reputation+2);
-   showToast('صحة! تم بيع المحجوبة مقابل 150 دج.');
-   currentCustomer.state='leaving';currentCustomer.target.set(currentCustomer.group.position.x,0,10.5);
-   currentCustomer=null;gameStep=0;
+   openPayment();
+   updateHud();
+   return;
  }
- if(station.id!=='griddle'&&station.id!=='serve')gameStep=(gameStep+1) as GameStep;
- else if(station.id==='griddle')gameStep=3;
+ if(station.id!=='griddle')gameStep=(gameStep+1) as GameStep;
+ else gameStep=3;
  updateHud();
 }
 function interact(){
+ if(!dialoguePanel.classList.contains('hidden')||!paymentPanel.classList.contains('hidden'))return;
  let nearest:StationData|null=null;let distance=2.1;
  for(const s of stations){const d=player.position.distanceTo(s.position);if(d<distance){nearest=s;distance=d;}}
  if(nearest)stationAction(nearest);else showToast('اقترب من إحدى محطات العمل للتفاعل معها.');
@@ -240,7 +494,7 @@ function interact(){
 
 window.addEventListener('keydown',e=>{
  keys.add(e.key.toLowerCase());
- if(e.key.toLowerCase()==='e'&&started)interact();
+ if(e.key.toLowerCase()==='e'&&started&&paymentPanel.classList.contains('hidden'))interact();
 });
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 renderer.domElement.addEventListener('click',()=>{if(started&&!pointerLocked)renderer.domElement.requestPointerLock();});
@@ -249,15 +503,43 @@ document.addEventListener('mousemove',e=>{
  if(!pointerLocked)return;
  yaw-=e.movementX*.0025;pitch=THREE.MathUtils.clamp(pitch+e.movementY*.0018,-.1,.75);
 });
+// Touch-friendly virtual joystick and camera drag.
+const mobileControls=document.createElement('div');
+mobileControls.id='mobile-controls';
+mobileControls.innerHTML='<div id="move-pad"><button data-dir="up" aria-label="للأمام">▲</button><div><button data-dir="left" aria-label="يسار">◀</button><button data-dir="down" aria-label="للخلف">▼</button><button data-dir="right" aria-label="يمين">▶</button></div></div><button id="mobile-action">تفاعل</button>';
+app.append(mobileControls);
+const setDirection=(dir:string,on:boolean)=>{
+ const amount=on?1:0;
+ if(dir==='up')joystickVector.y=amount;
+ if(dir==='down')joystickVector.y=-amount;
+ if(dir==='left')joystickVector.x=-amount;
+ if(dir==='right')joystickVector.x=amount;
+};
+mobileControls.querySelectorAll<HTMLButtonElement>('[data-dir]').forEach(button=>{
+ const dir=button.dataset.dir!;
+ button.addEventListener('pointerdown',e=>{e.preventDefault();button.setPointerCapture(e.pointerId);setDirection(dir,true);});
+ const stop=()=>setDirection(dir,false);
+ button.addEventListener('pointerup',stop);button.addEventListener('pointercancel',stop);button.addEventListener('lostpointercapture',stop);
+});
+mobileControls.querySelector<HTMLButtonElement>('#mobile-action')!.addEventListener('click',()=>{if(started&&paymentPanel.classList.contains('hidden'))interact();});
+let lastTouchX=0,lastTouchY=0;
+renderer.domElement.addEventListener('touchstart',e=>{if(e.touches.length){lastTouchX=e.touches[0].clientX;lastTouchY=e.touches[0].clientY;}},{passive:true});
+renderer.domElement.addEventListener('touchmove',e=>{
+ if(!started||e.touches.length!==1)return;
+ const touch=e.touches[0];const dx=touch.clientX-lastTouchX,dy=touch.clientY-lastTouchY;
+ if(touch.clientX>innerWidth*.35){yaw-=dx*.006;pitch=THREE.MathUtils.clamp(pitch+dy*.004,-.1,.75);}
+ lastTouchX=touch.clientX;lastTouchY=touch.clientY;
+},{passive:true});
 startButton.addEventListener('click',()=>{
  started=true;startScreen.classList.add('hidden');renderer.domElement.requestPointerLock();
- showToast('أهلاً بك! استعد لخدمة أول زبون.');
+ customerTimer=14;spawnCustomer();
+ void audioContext.resume();showToast('أهلاً بك! أول زبون دخل المحل، اقترب منه وانتظر ظهور طلبه.');
 });
 
 function updatePlayer(dt:number){
- if(!started)return;
- const forward=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0);
- const side=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0);
+ if(!started||!paymentPanel.classList.contains('hidden')||!dialoguePanel.classList.contains('hidden'))return;
+ const forward=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0)+joystickVector.y;
+ const side=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)+joystickVector.x;
  const moving=forward!==0||side!==0;
  const speed=(keys.has('shift')?5.5:3.4);
  const direction=new THREE.Vector3(side,0,-forward);
@@ -283,25 +565,63 @@ function updateCamera(dt:number){
  camera.lookAt(look);
 }
 function updateCustomers(dt:number){
+ if(!started)return;
  customerTimer-=dt;
  if(customerTimer<=0){spawnCustomer();customerTimer=12+Math.random()*8;}
  for(const c of [...customers]){
   const delta=c.target.clone().sub(c.group.position);delta.y=0;
-  if(delta.length()>.08){c.group.position.addScaledVector(delta.normalize(),dt*1.35);c.group.rotation.y=Math.atan2(delta.x,delta.z);}
-  else if(c.state==='arriving'){
+  if(delta.length()>.08){
+   if(c.group.userData.isSeated)poseCustomer(c.group,false);
+   c.group.position.addScaledVector(delta.normalize(),dt*1.9);
+   c.group.rotation.y=Math.atan2(delta.x,delta.z);
+   const walk=clock.elapsedTime*9+c.group.position.x;
+   const legs=c.group.userData.walkLegs as THREE.Group[];
+   const arms=c.group.userData.walkArms as THREE.Group[];
+   legs.forEach((leg,i)=>leg.rotation.x=Math.sin(walk+i*Math.PI)*.62);
+   arms.forEach((arm,i)=>arm.rotation.x=-Math.sin(walk+i*Math.PI)*.38);
+   c.group.position.y=Math.abs(Math.sin(walk*2))*.035;
+  }else{
+   const legs=c.group.userData.walkLegs as THREE.Group[];
+   const arms=c.group.userData.walkArms as THREE.Group[];
+   legs.forEach(leg=>leg.rotation.x=THREE.MathUtils.damp(leg.rotation.x,0,9,dt));
+   arms.forEach(arm=>arm.rotation.x=THREE.MathUtils.damp(arm.rotation.x,0,9,dt));
+   if(c.state==='waiting'&&c!==currentCustomer&&!c.group.userData.isSeated){
+    poseCustomer(c.group,true);
+    c.group.rotation.y=Math.PI;
+    drawSpeechBubble(c.bubble,'سأنتظر دوري، شكراً.');
+   }
+   if(c.state==='arriving'){
     c.state='waiting';
-    if(!currentCustomer){currentCustomer=c;gameStep=0;updateHud();showToast('طلب جديد: محجوبة واحدة!');}
+    if(!currentCustomer){
+     c.target.set(-1.1,0,1.0);
+     openOrderDialogue(c);
+     drawSpeechBubble(c.bubble,'السلام عليكم! نحب نطلب محاجب.');
+     showToast('زبون جديد! استمع إلى طلبه ثم اختر ردك.');
+    }else{
+     c.target.copy(waitingSeats[c.seatSlot]);
+     drawSpeechBubble(c.bubble,'سأنتظر دوري، شكراً.');
+    }
+   }
+   if(c===currentCustomer)animateCustomerGesture(c,dt);
   }
   if(c.state==='leaving'&&c.group.position.z>9.5){scene.remove(c.group);customers.splice(customers.indexOf(c),1);}
  }
  if(!currentCustomer){
   const next=customers.find(c=>c.state==='waiting');
-  if(next){currentCustomer=next;gameStep=0;updateHud();showToast('الزبون التالي، طلب جديد!');}
+  if(next){
+   if(next.group.userData.isSeated)poseCustomer(next.group,false);
+   next.target.set(-1.1,0,1.0);
+   openOrderDialogue(next);
+   drawSpeechBubble(next.bubble,'السلام عليكم! هذا طلبي من فضلك.');
+   showToast('حان دور زبون جديد! راجع طلبه قبل التحضير.');
+  }
  }
  if(currentCustomer&&currentCustomer.state==='waiting'){
   currentCustomer.patience-=dt;
   if(currentCustomer.patience<=0){
-   reputation=Math.max(0,reputation-8);currentCustomer.state='leaving';currentCustomer.target.set(currentCustomer.group.position.x,0,10.5);currentCustomer=null;gameStep=0;updateHud();showToast('غادر الزبون بسبب طول الانتظار!');
+   reputation=Math.max(0,reputation-8);currentCustomer.state='leaving';
+   currentCustomer.target.set(currentCustomer.group.position.x,0,10.5);
+   currentCustomer=null;orderAccepted=false;gameStep=0;updateHud();showToast('غادر الزبون بسبب طول الانتظار!');
   }
  }
 }
@@ -319,7 +639,7 @@ function animate(){
  updatePlayer(dt);updateCamera(dt);updateCustomers(dt);updateStations();
  if(cookingTime>0){
   cookingTime-=dt;
-  if(cookingTime<=0){isCooked=true;griddleGlow.intensity=0;showToast('نضجت المحجوبة! انتقل إلى محطة التقديم.');}
+  if(cookingTime<=0){isCooked=true;griddleGlow.intensity=0;playShopSound('cook');showToast('نضجت المحجوبة! انتقل إلى محطة التقديم.');}
  }
  // Station markers gently float
  for(const s of stations)s.mesh.position.y=.2+Math.sin(clock.elapsedTime*2+s.position.x)*.08;
