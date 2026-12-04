@@ -31,6 +31,10 @@ const dialoguePanel = document.querySelector<HTMLDivElement>('#dialogue-panel')!
 const dialogueText = document.querySelector<HTMLDivElement>('#dialogue-text')!;
 const dialogueLines = document.querySelector<HTMLDivElement>('#dialogue-lines')!;
 const dialogueTotal = document.querySelector<HTMLSpanElement>('#dialogue-total')!;
+const suggestionText = document.querySelector<HTMLSpanElement>('#suggestion-text')!;
+const suggestionAccept = document.querySelector<HTMLButtonElement>('#suggestion-accept')!;
+const suggestionReject = document.querySelector<HTMLButtonElement>('#suggestion-reject')!;
+const suggestionPanel = document.querySelector<HTMLDivElement>('#suggestion-panel')!;
 const dialogueMessage = document.querySelector<HTMLDivElement>('#dialogue-message')!;
 const dialogueAccept = document.querySelector<HTMLButtonElement>('#dialogue-accept')!;
 const dialogueCancel = document.querySelector<HTMLButtonElement>('#dialogue-cancel')!;
@@ -236,7 +240,7 @@ for(const [x,z,rot] of [[5.45,.35,0],[5.45,2.35,Math.PI],[4.35,1.35,Math.PI/2],[
  for(const lx of[-.28,.28])for(const lz of[-.25,.25])box(chair,lx,.23,lz,.09,.46,.09,materials.wood);
 }
 type SpeechBubble={sprite:THREE.Sprite;canvas:HTMLCanvasElement;ctx:CanvasRenderingContext2D;texture:THREE.CanvasTexture};
-type Customer={group:THREE.Group; state:'arriving'|'waiting'|'leaving'; target:THREE.Vector3; patience:number; color:number; order:OrderLine[]; bubble:SpeechBubble;seatSlot:number};
+type Customer={group:THREE.Group; state:'arriving'|'waiting'|'leaving'; target:THREE.Vector3; patience:number; color:number; order:OrderLine[]; bubble:SpeechBubble;seatSlot:number;suggestion:ProductId|null};
 function createSpeechBubble(parent:THREE.Group):SpeechBubble{
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=192;
  const ctx=canvas.getContext('2d')!;
@@ -285,7 +289,9 @@ function spawnCustomer(){
  const order=chosen.map(id=>({id,name:productMenu[id].name,price:productMenu[id].price,quantity:1+Math.floor(Math.random()*3)}));
  const seatSlot=customers.length%waitingSeats.length;
  const target=currentCustomer?waitingSeats[seatSlot].clone():new THREE.Vector3(-1.1,0,1.0);
- const customer={group:c,state:'arriving' as const,target,patience:120,color:0,order,bubble:createSpeechBubble(c),seatSlot};
+ const availableSuggestions=ids.filter(id=>!chosen.includes(id));
+ const suggestion=availableSuggestions[Math.floor(Math.random()*availableSuggestions.length)]??null;
+ const customer={group:c,state:'arriving' as const,target,patience:120,color:0,order,bubble:createSpeechBubble(c),seatSlot,suggestion};
  drawSpeechBubble(customer.bubble,'السلام عليكم! نحب نطلب محاجب.');
  playShopSound('arrival');
  customers.push(customer);
@@ -342,6 +348,8 @@ function updateHud(){
 }
 function renderDialogueOrder(){
  if(!currentCustomer)return;
+ suggestionPanel.classList.toggle('hidden',!currentCustomer.suggestion);
+ if(currentCustomer.suggestion){const item=productMenu[currentCustomer.suggestion];suggestionText.textContent=`${item.name} — ${item.price} دج`;}
  dialogueLines.innerHTML='';
  currentCustomer.order.forEach((line,index)=>{
   const row=document.createElement('div');row.className='dialogue-line';
@@ -374,6 +382,24 @@ dialogueLines.addEventListener('click',event=>{
  const line=currentCustomer.order[index];if(!line)return;
  line.quantity=Math.max(0,Math.min(10,line.quantity+change));
  if(line.quantity===0)currentCustomer.order.splice(index,1);
+ renderDialogueOrder();
+});
+suggestionAccept.addEventListener('click',()=>{
+ if(!currentCustomer?.suggestion)return;
+ const id=currentCustomer.suggestion,menu=productMenu[id];
+ const existing=currentCustomer.order.find(line=>line.id===id);
+ if(existing)existing.quantity=Math.min(10,existing.quantity+1);
+ else currentCustomer.order.push({id,name:menu.name,price:menu.price,quantity:1});
+ currentCustomer.suggestion=null;
+ dialogueMessage.textContent='قبلت اقتراح المحل! أُضيف الصنف إلى طلب الزبون.';
+ drawSpeechBubble(currentCustomer.bubble,'فكرة مليحة! زيدلي واحدة من فضلك.');
+ renderDialogueOrder();
+});
+suggestionReject.addEventListener('click',()=>{
+ if(!currentCustomer)return;
+ currentCustomer.suggestion=null;
+ dialogueMessage.textContent='رفض الزبون الاقتراح. سيبقى طلبه الأصلي كما هو.';
+ drawSpeechBubble(currentCustomer.bubble,'لا شكراً، نكتفي بالطلب الأول.');
  renderDialogueOrder();
 });
 dialogueAccept.addEventListener('click',()=>{
