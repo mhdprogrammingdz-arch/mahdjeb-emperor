@@ -182,6 +182,25 @@ function makeCustomer(shirt:THREE.Material, pants:THREE.Material) {
  g.userData.walkLegs=legs;g.userData.walkArms=arms;
  return g;
 }
+function setCustomerGesture(customer:Customer,gesture:'greet'|'order'|'pay'|'thanks'){
+ customer.group.userData.gesture=gesture;
+ customer.group.userData.gestureAt=clock.elapsedTime;
+}
+function animateCustomerGesture(customer:Customer,dt:number){
+ const arms=customer.group.userData.walkArms as THREE.Group[];
+ const gesture=customer.group.userData.gesture as string|undefined;
+ const elapsed=clock.elapsedTime-(customer.group.userData.gestureAt as number||0);
+ const wave=Math.sin(clock.elapsedTime*8)*.22;
+ let left=0,right=0;
+ if(gesture==='greet'){right=-1.9+wave;}
+ else if(gesture==='order'){right=-.85;left=-.18;}
+ else if(gesture==='pay'){right=-1.35;left=-.25;}
+ else if(gesture==='thanks'){right=-1.8+wave;left=-.35;}
+ arms[0].rotation.x=THREE.MathUtils.damp(arms[0].rotation.x,left,10,dt);
+ arms[1].rotation.x=THREE.MathUtils.damp(arms[1].rotation.x,right,10,dt);
+ const head=customer.group.userData.customerHead as THREE.Mesh;
+ head.rotation.x=gesture==='order'?Math.sin(clock.elapsedTime*2)*.05:Math.sin(elapsed*5)*.025;
+}
 function poseCustomer(group:THREE.Group,seated:boolean){
  const body=group.userData.customerBody as THREE.Mesh;
  const head=group.userData.customerHead as THREE.Mesh;
@@ -317,6 +336,8 @@ function openPayment(){
  if(!currentCustomer)return;
  orderTotal=currentCustomer.order.reduce((sum,line)=>sum+line.price*line.quantity,0);
  paymentTotal.textContent=String(orderTotal);
+ setCustomerGesture(currentCustomer,'pay');
+ drawSpeechBubble(currentCustomer.bubble,'تفضل، هذا المبلغ. شكراً!');
  cashInput.value=String(Math.ceil(orderTotal/100)*100);
  paymentMessage.textContent='أدخل المبلغ الذي سلّمه الزبون ثم أكد استلامه.';
  paymentMessage.className='';
@@ -326,7 +347,8 @@ function openPayment(){
 function finishSale(){
  if(!currentCustomer)return;
  playShopSound('cash');
- drawSpeechBubble(currentCustomer.bubble,'شكراً! يعطيك الصحة.');
+ drawSpeechBubble(currentCustomer.bubble,'تفضل طلبك! شكراً على زيارتك.');
+ setCustomerGesture(currentCustomer,'thanks');
  money+=orderTotal;completed++;reputation=Math.min(100,reputation+2);
  currentCustomer.state='leaving';
  currentCustomer.target.set(currentCustomer.group.position.x,0,10.5);
@@ -484,13 +506,15 @@ function updateCustomers(dt:number){
     c.state='waiting';
     if(!currentCustomer){
      currentCustomer=c;c.target.set(-1.1,0,1.0);
-     drawSpeechBubble(c.bubble,c.order.map(line=>line.name+' × '+line.quantity).join('، '));
+     setCustomerGesture(c,'greet');
+     drawSpeechBubble(c.bubble,'السلام عليكم! نحب نطلب محاجب.');
      gameStep=0;updateHud();showToast('الزبون: السلام عليكم! هذا هو طلبي، من فضلك.');
     }else{
      c.target.copy(waitingSeats[c.seatSlot]);
      drawSpeechBubble(c.bubble,'سأنتظر دوري، شكراً.');
     }
    }
+   if(c===currentCustomer)animateCustomerGesture(c,dt);
   }
   if(c.state==='leaving'&&c.group.position.z>9.5){scene.remove(c.group);customers.splice(customers.indexOf(c),1);}
  }
@@ -500,7 +524,8 @@ function updateCustomers(dt:number){
    currentCustomer=next;
    if(next.group.userData.isSeated)poseCustomer(next.group,false);
    next.target.set(-1.1,0,1.0);
-   drawSpeechBubble(next.bubble,next.order.map(line=>line.name+' × '+line.quantity).join('، '));
+   setCustomerGesture(next,'greet');
+   drawSpeechBubble(next.bubble,'تفضل، هذا طلبي من فضلك.');
    gameStep=0;updateHud();showToast('الزبون التالي: تفضل، هذا طلبي من فضلك.');
   }
  }
