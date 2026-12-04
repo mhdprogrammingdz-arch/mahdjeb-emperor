@@ -27,6 +27,13 @@ const paymentTotal = document.querySelector<HTMLSpanElement>('#payment-total')!;
 const cashInput = document.querySelector<HTMLInputElement>('#cash-input')!;
 const paymentMessage = document.querySelector<HTMLDivElement>('#payment-message')!;
 const paymentForm = document.querySelector<HTMLFormElement>('#payment-form')!;
+const dialoguePanel = document.querySelector<HTMLDivElement>('#dialogue-panel')!;
+const dialogueText = document.querySelector<HTMLDivElement>('#dialogue-text')!;
+const dialogueLines = document.querySelector<HTMLDivElement>('#dialogue-lines')!;
+const dialogueTotal = document.querySelector<HTMLSpanElement>('#dialogue-total')!;
+const dialogueMessage = document.querySelector<HTMLDivElement>('#dialogue-message')!;
+const dialogueAccept = document.querySelector<HTMLButtonElement>('#dialogue-accept')!;
+const dialogueCancel = document.querySelector<HTMLButtonElement>('#dialogue-cancel')!;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xb9c5c7);
@@ -307,6 +314,7 @@ addStation('serve','التقديم',-1.8,-4.1,'قدّم الطلب للزبون'
 
 // Game state
 let money=0, reputation=100, completed=0, gameStep:GameStep=0, started=false;
+let orderAccepted=false;
 let currentCustomer:Customer|null=null;
 let orderTotal=0;
 let cashTendered=0;
@@ -332,6 +340,57 @@ function updateHud(){
  stepsEl.innerHTML='';
  for(let i=0;i<4;i++){const d=document.createElement('div');d.className='step'+(i<gameStep?' done':'');stepsEl.append(d);}
 }
+function renderDialogueOrder(){
+ if(!currentCustomer)return;
+ dialogueLines.innerHTML='';
+ currentCustomer.order.forEach((line,index)=>{
+  const row=document.createElement('div');row.className='dialogue-line';
+  const name=document.createElement('strong');name.textContent=line.name;
+  const price=document.createElement('span');price.textContent=`${line.price} دج / الوحدة`;
+  const controls=document.createElement('div');controls.className='quantity-controls';
+  const minus=document.createElement('button');minus.type='button';minus.textContent='−';minus.dataset.index=String(index);minus.dataset.change='-1';minus.setAttribute('aria-label','إنقاص الكمية');
+  const quantity=document.createElement('b');quantity.textContent=String(line.quantity);
+  const plus=document.createElement('button');plus.type='button';plus.textContent='+';plus.dataset.index=String(index);plus.dataset.change='1';plus.setAttribute('aria-label','زيادة الكمية');
+  controls.append(minus,quantity,plus);row.append(name,price,controls);dialogueLines.append(row);
+ });
+ const total=currentCustomer.order.reduce((sum,line)=>sum+line.price*line.quantity,0);
+ dialogueTotal.textContent=String(total);
+ dialogueAccept.disabled=currentCustomer.order.length===0;
+}
+function openOrderDialogue(customer:Customer){
+ currentCustomer=customer;orderAccepted=false;gameStep=0;
+ dialogueText.textContent='السلام عليكم! نحب نطلب: '+customer.order.map(line=>line.name+'، '+line.quantity).join('؛ ')+'.';
+ dialogueMessage.textContent='يمكنك تعديل الأصناف والكميات قبل قبول الطلب.';
+ renderDialogueOrder();dialoguePanel.classList.remove('hidden');
+ setCustomerGesture(customer,'order');
+ updateHud();
+}
+dialogueLines.addEventListener('click',event=>{
+ const target=event.target as HTMLElement;
+ const button=target.closest<HTMLButtonElement>('button[data-index]');
+ if(!button||!currentCustomer)return;
+ const index=Number(button.dataset.index),change=Number(button.dataset.change);
+ const line=currentCustomer.order[index];if(!line)return;
+ line.quantity=Math.max(0,Math.min(10,line.quantity+change));
+ if(line.quantity===0)currentCustomer.order.splice(index,1);
+ renderDialogueOrder();
+});
+dialogueAccept.addEventListener('click',()=>{
+ if(!currentCustomer||currentCustomer.order.length===0)return;
+ orderAccepted=true;dialoguePanel.classList.add('hidden');
+ drawSpeechBubble(currentCustomer.bubble,'يعطيك الصحة! حضّرلي طلبي من فضلك.');
+ setCustomerGesture(currentCustomer,'order');
+ showToast('تم قبول الطلب! ابدأ بتحضير المحاجب.');
+ updateHud();
+});
+dialogueCancel.addEventListener('click',()=>{
+ if(!currentCustomer)return;
+ currentCustomer.state='leaving';currentCustomer.target.set(currentCustomer.group.position.x,0,10.5);
+ drawSpeechBubble(currentCustomer.bubble,'لا بأس، ربما مرة أخرى.');
+ currentCustomer=null;orderAccepted=false;gameStep=0;dialoguePanel.classList.add('hidden');
+ showToast('ألغيت الطلب، والزبون يغادر المحل.');updateHud();
+});
+
 function openPayment(){
  if(!currentCustomer)return;
  orderTotal=currentCustomer.order.reduce((sum,line)=>sum+line.price*line.quantity,0);
@@ -352,7 +411,7 @@ function finishSale(){
  money+=orderTotal;completed++;reputation=Math.min(100,reputation+2);
  currentCustomer.state='leaving';
  currentCustomer.target.set(currentCustomer.group.position.x,0,10.5);
- currentCustomer=null;gameStep=0;paymentPanel.classList.add('hidden');
+ currentCustomer=null;orderAccepted=false;gameStep=0;paymentPanel.classList.add('hidden');dialoguePanel.classList.add('hidden');
  showToast(`تم البيع بنجاح! استلمت ${cashTendered} دج وأعدت ${changeDue} دج.`);
  updateHud();
 }
@@ -377,6 +436,7 @@ cashInput.addEventListener('input',()=>{
 });
 function stationAction(station:StationData){
  if(!currentCustomer){showToast('انتظر وصول زبون لبدء الطلب.');return;}
+ if(!orderAccepted){showToast('تحدث مع الزبون واقبل طلبه أولاً.');return;}
  const expected:Station[]=['dough','filling','griddle','serve'];
  if(station.id!==expected[gameStep]){
   showToast('ليس هذا هو المكان الصحيح للخطوة التالية!');
@@ -505,10 +565,10 @@ function updateCustomers(dt:number){
    if(c.state==='arriving'){
     c.state='waiting';
     if(!currentCustomer){
-     currentCustomer=c;c.target.set(-1.1,0,1.0);
-     setCustomerGesture(c,'greet');
+     c.target.set(-1.1,0,1.0);
+     openOrderDialogue(c);
      drawSpeechBubble(c.bubble,'السلام عليكم! نحب نطلب محاجب.');
-     gameStep=0;updateHud();showToast('الزبون: السلام عليكم! هذا هو طلبي، من فضلك.');
+     showToast('زبون جديد! استمع إلى طلبه ثم اختر ردك.');
     }else{
      c.target.copy(waitingSeats[c.seatSlot]);
      drawSpeechBubble(c.bubble,'سأنتظر دوري، شكراً.');
@@ -521,12 +581,11 @@ function updateCustomers(dt:number){
  if(!currentCustomer){
   const next=customers.find(c=>c.state==='waiting');
   if(next){
-   currentCustomer=next;
    if(next.group.userData.isSeated)poseCustomer(next.group,false);
    next.target.set(-1.1,0,1.0);
-   setCustomerGesture(next,'greet');
-   drawSpeechBubble(next.bubble,'تفضل، هذا طلبي من فضلك.');
-   gameStep=0;updateHud();showToast('الزبون التالي: تفضل، هذا طلبي من فضلك.');
+   openOrderDialogue(next);
+   drawSpeechBubble(next.bubble,'السلام عليكم! هذا طلبي من فضلك.');
+   showToast('حان دور زبون جديد! راجع طلبه قبل التحضير.');
   }
  }
  if(currentCustomer&&currentCustomer.state==='waiting'){
