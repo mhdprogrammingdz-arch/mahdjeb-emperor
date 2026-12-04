@@ -173,11 +173,23 @@ for(const x of [-.42,.42]){
 }
 
 // Customer builder
-function makeCustomer(shirt:THREE.Material, pants:THREE.Material) {
+type CustomerLook={skin:THREE.Material;hair:THREE.Material;shirt:THREE.Material;pants:THREE.Material;height:number;hat:boolean;beard:boolean};
+const customerLooks:CustomerLook[]=[
+ {skin:mat('#b9784f'),hair:mat('#211a17'),shirt:mat('#8d4638'),pants:mat('#303744'),height:1,hat:false,beard:true},
+ {skin:mat('#d69a70'),hair:mat('#30231c'),shirt:mat('#426c50'),pants:mat('#343b48'),height:.94,hat:true,beard:false},
+ {skin:mat('#9b6042'),hair:mat('#181818'),shirt:mat('#66558b'),pants:mat('#282d35'),height:1.06,hat:false,beard:true},
+ {skin:mat('#c88962'),hair:mat('#77716b'),shirt:mat('#b17a32'),pants:mat('#3e4c55'),height:.91,hat:true,beard:true},
+ {skin:mat('#e0ad83'),hair:mat('#4a3025'),shirt:mat('#31566a'),pants:mat('#252d38'),height:.98,hat:false,beard:false},
+ {skin:mat('#a86e50'),hair:mat('#24201e'),shirt:mat('#a73c2c'),pants:mat('#343434'),height:1.03,hat:false,beard:false}
+];
+function makeCustomer(look:CustomerLook) {
+ const {shirt,pants,skin,hair:hairMaterial,height,hat,beard}=look;
  const g=new THREE.Group();
  const body=new THREE.Mesh(new THREE.CapsuleGeometry(.27,.5,5,10),shirt);body.position.y=1.05;body.castShadow=true;g.add(body);
- const head=sphere(g,0,1.78,0,.23,materials.skin);
- const hair=sphere(g,0,1.91,-.015,.235,materials.dark);hair.scale.y=.45;
+ const head=sphere(g,0,1.78,0,.23,skin);
+ const hair=sphere(g,0,1.91,-.015,.235,hairMaterial);hair.scale.y=.45;
+ if(hat){cylinder(g,0,2.02,0,.245,.245,.09,mat('#3c3028'));sphere(g,0,2.08,-.01,.19,mat('#5b4635')).scale.set(1,.42,1);}
+ if(beard){const beardMesh=sphere(g,0,1.63,.105,.14,hairMaterial);beardMesh.scale.set(.82,.62,.48);}
  g.userData.customerBody=body;g.userData.customerHead=head;g.userData.customerHair=hair;
  const legs:THREE.Group[]=[];
  for(const x of[-.13,.13]){
@@ -240,7 +252,7 @@ for(const [x,z,rot] of [[5.45,.35,0],[5.45,2.35,Math.PI],[4.35,1.35,Math.PI/2],[
  for(const lx of[-.28,.28])for(const lz of[-.25,.25])box(chair,lx,.23,lz,.09,.46,.09,materials.wood);
 }
 type SpeechBubble={sprite:THREE.Sprite;canvas:HTMLCanvasElement;ctx:CanvasRenderingContext2D;texture:THREE.CanvasTexture};
-type Customer={group:THREE.Group; state:'arriving'|'waiting'|'leaving'; target:THREE.Vector3; patience:number; color:number; order:OrderLine[]; bubble:SpeechBubble;seatSlot:number;suggestion:ProductId|null};
+type Customer={group:THREE.Group; state:'arriving'|'waiting'|'leaving'; target:THREE.Vector3; patience:number; color:number; order:OrderLine[]; bubble:SpeechBubble;seatSlot:number;suggestion:ProductId|null;personality:'calm'|'energetic'|'impatient'|'friendly';walkSpeed:number};
 function createSpeechBubble(parent:THREE.Group):SpeechBubble{
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=192;
  const ctx=canvas.getContext('2d')!;
@@ -283,7 +295,8 @@ const customerColors=[mat('#8d4638'),mat('#426c50'),mat('#66558b'),mat('#b17a32'
 let customerTimer=14;
 function spawnCustomer(){
  if(!started||customers.length>=3)return;
- const c=makeCustomer(customerColors[Math.floor(Math.random()*customerColors.length)],materials.pants);
+ const look=customerLooks[Math.floor(Math.random()*customerLooks.length)];
+ const c=makeCustomer(look);c.scale.setScalar(look.height);
  c.position.set((Math.random()-.5)*2,0,10.2);scene.add(c);
  const ids: ProductId[]=['classic','chicken','meat','cheese'];
  const lineCount=1+Math.floor(Math.random()*3);
@@ -293,8 +306,9 @@ function spawnCustomer(){
  const target=currentCustomer?waitingSeats[seatSlot].clone():new THREE.Vector3(-1.1,0,1.0);
  const availableSuggestions=ids.filter(id=>!chosen.includes(id));
  const suggestion=availableSuggestions[Math.floor(Math.random()*availableSuggestions.length)]??null;
- const customer={group:c,state:'arriving' as const,target,patience:120,color:0,order,bubble:createSpeechBubble(c),seatSlot,suggestion};
- drawSpeechBubble(customer.bubble,'السلام عليكم! نحب نطلب محاجب.');
+ const personality=['calm','energetic','impatient','friendly'][Math.floor(Math.random()*4)] as Customer['personality'];
+ const customer={group:c,state:'arriving' as const,target,patience:personality==='impatient'?85:120,color:0,order,bubble:createSpeechBubble(c),seatSlot,suggestion,personality,walkSpeed:personality==='energetic'?2.6:personality==='calm'?1.55:2.0};
+ drawSpeechBubble(customer.bubble,activeDialogue.customer);
  playShopSound('arrival');
  customers.push(customer);
  showToast('زبون جديد وصل إلى المحل!');
@@ -367,9 +381,9 @@ function renderDialogueOrder(){
  dialogueTotal.textContent=String(total);
  dialogueAccept.disabled=currentCustomer.order.length===0;
 }
-type AlgerianDialogue={customer:string;seller:string;accepted:string;waiting:string;ready:string;thanks:string};
+type AlgerianDialogue={customer:string;seller:string;accepted:string;waiting:string;ready:string;thanks:string;tease?:string;comeback?:string};
 const algerianDialogues:AlgerianDialogue[]=[
- {customer:'السلام عليكم خويا، عطيني محجوبة سخونة.',seller:'وعليكم السلام، مرحبا بيك! دروك حبيبي.',accepted:'دروك حبيبي، نحضرهالك سخونة!',waiting:'ربي يعيشك، راني نستنى.',ready:'واش هاذ الريحة الشابة! يعطيك الصحة.',thanks:'بالصحة والراحة خويا، نورتنا!'},
+ {customer:'السلام عليكم خويا، عطيني محجوبة سخونة.',seller:'وعليكم السلام، مرحبا بيك! دروك حبيبي.',accepted:'دروك حبيبي، نحضرهالك سخونة!',waiting:'ربي يعيشك، راني نستنى.',ready:'واش هاذ الريحة الشابة! يعطيك الصحة.',thanks:'بالصحة والراحة خويا، نورتنا!',tease:'ههه فيها توسوس هاذي لعزيز!',comeback:'نقصد المحاجب حبيبي ههه، نيتك ما تروحش بعيد!'},
  {customer:'خويا عندك محاجب بالجبن؟ راني نشتهي فيهم.',seller:'كاينين حبيبي، غير قول واش تحب!',accepted:'دروك حبيبي، خليها عليا!',waiting:'ما تطولش عليا، راني جيعان ههه.',ready:'يا سلام، جات بنينة! صحيت.',thanks:'بالصحة، ارجع وقت ما تحب!'},
  {customer:'عطيني زوج محاجب، وحدة ليا ووحدة للدار.',seller:'من عيني خويا، نزيدلك كيس مليح.',accepted:'دروك حبيبي، سخونين وجايين!',waiting:'يعطيك الصحة، راني هنا.',ready:'ريحة المحاجب وصلت حتى للزنقة!',thanks:'بالصحة والهناء، سلملي على الجماعة!'},
  {customer:'خويا ديرلي محجوبة حارة، بصح ما تحرقنيش ههه.',seller:'هههه على حسابك، حارة بالعقل!',accepted:'دروك حبيبي، نضبطهالك كيما تحب.',waiting:'راك فاهمني خويا، شوية فلفل برك.',ready:'هايلة! هاذي هي الحارة الصح.',thanks:'بالصحة، المرة الجاية نزيدولك شوية!'},
@@ -383,8 +397,10 @@ let activeDialogue=algerianDialogues[0];
 function openOrderDialogue(customer:Customer){
  if(document.pointerLockElement)document.exitPointerLock();
  currentCustomer=customer;orderAccepted=false;gameStep=0;
- dialogueText.textContent='السلام عليكم! أعطيني '+customer.order.map(line=>line.name+'، '+line.quantity).join(' و')+' من فضلك.';
-  drawSpeechBubble(sellerBubble,'مرحبا بيك! واش تحب؟');
+ activeDialogue=algerianDialogues[dialogueTurn%algerianDialogues.length];dialogueTurn++;
+ const teaseLine=activeDialogue.tease?('\nالزبون: «'+activeDialogue.tease+'»\nالبائع: «'+activeDialogue.comeback+'»'):'';
+ dialogueText.textContent='الزبون: «'+activeDialogue.customer+'»\nالبائع: «'+activeDialogue.seller+'»'+teaseLine+'\nالطلب: '+customer.order.map(line=>line.name+' × '+line.quantity).join('، ');
+ drawSpeechBubble(customer.bubble,activeDialogue.customer);drawSpeechBubble(sellerBubble,activeDialogue.seller);
   dialogueMessage.textContent='راجع الطلب ثم اقبله، والطاهي يتكفل بالتحضير والطهي تلقائياً.';
  renderDialogueOrder();dialoguePanel.classList.remove('hidden');
  setCustomerGesture(customer,'order');
@@ -421,8 +437,8 @@ suggestionReject.addEventListener('click',()=>{
 dialogueAccept.addEventListener('click',()=>{
  if(!currentCustomer||currentCustomer.order.length===0)return;
  orderAccepted=true;dialoguePanel.classList.add('hidden');
-  drawSpeechBubble(currentCustomer.bubble,'يعطيك الصحة، نستنى محاجبي!');
-  drawSpeechBubble(sellerBubble,'دروك حبيبي، نحضرهالك سخونة!');
+  drawSpeechBubble(currentCustomer.bubble,activeDialogue.waiting);
+  drawSpeechBubble(sellerBubble,activeDialogue.accepted);
   setCustomerGesture(currentCustomer,'order');
   gameStep=2;isCooked=false;cookingTime=3.2;griddleGlow.intensity=4;playShopSound('cook');
   showToast('الطاهي بدأ التحضير والطهي تلقائياً!');
@@ -575,7 +591,7 @@ function updateCustomers(dt:number){
   const delta=c.target.clone().sub(c.group.position);delta.y=0;
   if(delta.length()>.08){
    if(c.group.userData.isSeated)poseCustomer(c.group,false);
-   c.group.position.addScaledVector(delta.normalize(),dt*1.9);
+   c.group.position.addScaledVector(delta.normalize(),dt*c.walkSpeed);
    c.group.rotation.y=Math.atan2(delta.x,delta.z);
    const walk=clock.elapsedTime*9+c.group.position.x;
    const legs=c.group.userData.walkLegs as THREE.Group[];
@@ -615,7 +631,7 @@ function updateCustomers(dt:number){
    if(next.group.userData.isSeated)poseCustomer(next.group,false);
    next.target.set(-1.1,0,1.0);
    openOrderDialogue(next);
-   drawSpeechBubble(next.bubble,'السلام عليكم! هذا طلبي من فضلك.');
+   drawSpeechBubble(next.bubble,activeDialogue.customer);
    showToast('حان دور زبون جديد! راجع طلبه قبل التحضير.');
   }
  }
