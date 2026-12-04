@@ -87,14 +87,14 @@ function sphere(parent: THREE.Object3D,x:number,y:number,z:number,r:number,mater
 }
 
 // Shop shell
-box(scene,0,-.18,0,16,.35,13,materials.floor);
-box(scene,0,2.1,-6.35,16,4.5,.3,materials.wall);
-box(scene,-7.85,2.1,0,.3,4.5,13,materials.wall);
-box(scene,7.85,2.1,0,.3,4.5,13,materials.wall);
-box(scene,0,4.35,0,16,.25,13,materials.cream);
+box(scene,0,-.18,0,20,.35,17,materials.floor);
+box(scene,0,2.1,-8.35,20,4.5,.3,materials.wall);
+box(scene,-9.85,2.1,0,.3,4.5,17,materials.wall);
+box(scene,9.85,2.1,0,.3,4.5,17,materials.wall);
+box(scene,0,4.35,0,20,.25,17,materials.cream);
 // Decorative wall strips
-for (let x=-7;x<8;x+=1.4) box(scene,x,.15,-6.15,.06,3.8,.08,materials.woodLight,false);
-box(scene,0,1.1,-6.12,15.5,.12,.12,materials.wood);
+for (let x=-9;x<10;x+=1.4) box(scene,x,.15,-8.15,.06,3.8,.08,materials.woodLight,false);
+box(scene,0,1.1,-8.12,19.5,.12,.12,materials.wood);
 
 // Front counter and cooking line
 box(scene,-1.8,.65,-3.1,5.8,1.1,1.0,materials.wood);
@@ -129,14 +129,14 @@ const signTex=new THREE.CanvasTexture(signCanvas);signTex.colorSpace=THREE.SRGBC
 const sign=new THREE.Mesh(new THREE.PlaneGeometry(3.4,.95),new THREE.MeshBasicMaterial({map:signTex}));
 sign.position.set(-5.1,3.25,-5.91);scene.add(sign);
 // Door opening / storefront
-box(scene,-5.4,2.1,6.45,5,.35,.3,materials.wood);
-box(scene,5.4,2.1,6.45,5,.35,.3,materials.wood);
-box(scene,0,4.15,6.45,5,.35,.3,materials.wood);
-for(let x=-7;x<=7;x+=1) {
-  if(Math.abs(x)>2.5) box(scene,x,2.05,6.35,.12,4.0,.18,materials.woodLight);
+box(scene,-7.2,2.1,8.45,5,.35,.3,materials.wood);
+box(scene,7.2,2.1,8.45,5,.35,.3,materials.wood);
+box(scene,0,4.15,8.45,6.5,.35,.3,materials.wood);
+for(let x=-9;x<=9;x+=1) {
+  if(Math.abs(x)>3.2) box(scene,x,2.05,8.35,.12,4.0,.18,materials.woodLight);
 }
 // Outside pavement
-box(scene,0,-.24,9,16,.15,6,mat('#77716a'));
+box(scene,0,-.24,11,20,.15,7,mat('#77716a'));
 
 // Lamps
 for(const x of [-5,0,5]){
@@ -152,7 +152,7 @@ for(let i=0;i<4;i++){
 box(scene,5.9,.08,-1.0,.1,.1,8,materials.wood,false);
 
 // Player model
-const player=new THREE.Group();scene.add(player);player.position.set(2.05,0,-1.75);player.rotation.y=-Math.PI/4;
+const player=new THREE.Group();scene.add(player);player.position.set(3.0,0,-3.35);player.rotation.y=0;
 const playerBody=new THREE.Group();player.add(playerBody);
 const torso= new THREE.Mesh(new THREE.CapsuleGeometry(.32,.55,5,10),materials.shirt);
 torso.position.y=1.18;torso.castShadow=true;playerBody.add(torso);
@@ -298,7 +298,7 @@ function spawnCustomer(){
  if(!started||customers.length>=(isMobileDevice?2:3+helperLevel))return;
  const look=customerLooks[Math.floor(Math.random()*customerLooks.length)];
  const c=makeCustomer(look);c.scale.setScalar(look.height);
- c.position.set((Math.random()-.5)*2,0,5.8);scene.add(c);
+ c.position.set((Math.random()-.5)*2,0,7.8);scene.add(c);
  const ids: ProductId[]=['classic','chicken','meat','cheese'];
  const lineCount=1+Math.floor(Math.random()*3);
  const chosen=ids.sort(()=>Math.random()-.5).slice(0,lineCount);
@@ -631,39 +631,7 @@ window.addEventListener('keydown',e=>{
  if(e.key.toLowerCase()==='e'&&started&&paymentPanel.classList.contains('hidden'))interact();
 });
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
-renderer.domElement.addEventListener('click',()=>{if(started&&!pointerLocked)renderer.domElement.requestPointerLock();});
-document.addEventListener('pointerlockchange',()=>{pointerLocked=document.pointerLockElement===renderer.domElement;});
-document.addEventListener('mousemove',e=>{
- if(!pointerLocked)return;
- yaw-=e.movementX*.0025;pitch=THREE.MathUtils.clamp(pitch+e.movementY*.0018,-.1,.75);
-});
-// Touch-friendly virtual joystick and camera drag.
-const mobileControls=document.createElement('div');
-mobileControls.id='mobile-controls';
-mobileControls.innerHTML='<div id="move-pad"><button data-dir="up" aria-label="للأمام">▲</button><div><button data-dir="left" aria-label="يسار">◀</button><button data-dir="down" aria-label="للخلف">▼</button><button data-dir="right" aria-label="يمين">▶</button></div></div><button id="mobile-action">تفاعل</button>';
-app.append(mobileControls);
-const setDirection=(dir:string,on:boolean)=>{
- const amount=on?1:0;
- if(dir==='up')joystickVector.y=amount;
- if(dir==='down')joystickVector.y=-amount;
- if(dir==='left')joystickVector.x=-amount;
- if(dir==='right')joystickVector.x=amount;
-};
-mobileControls.querySelectorAll<HTMLButtonElement>('[data-dir]').forEach(button=>{
- const dir=button.dataset.dir!;
- button.addEventListener('pointerdown',e=>{e.preventDefault();button.setPointerCapture(e.pointerId);setDirection(dir,true);});
- const stop=()=>setDirection(dir,false);
- button.addEventListener('pointerup',stop);button.addEventListener('pointercancel',stop);button.addEventListener('lostpointercapture',stop);
-});
-mobileControls.querySelector<HTMLButtonElement>('#mobile-action')!.addEventListener('click',()=>{if(started&&paymentPanel.classList.contains('hidden'))interact();});
-let lastTouchX=0,lastTouchY=0;
-renderer.domElement.addEventListener('touchstart',e=>{if(e.touches.length){lastTouchX=e.touches[0].clientX;lastTouchY=e.touches[0].clientY;}},{passive:true});
-renderer.domElement.addEventListener('touchmove',e=>{
- if(!started||e.touches.length!==1)return;
- const touch=e.touches[0];const dx=touch.clientX-lastTouchX,dy=touch.clientY-lastTouchY;
- if(touch.clientX>innerWidth*.35){yaw-=dx*.006;pitch=THREE.MathUtils.clamp(pitch+dy*.004,-.1,.75);}
- lastTouchX=touch.clientX;lastTouchY=touch.clientY;
-},{passive:true});
+// Fixed camera and stationary chef: no movement pad, pointer lock or camera dragging.
 startButton.addEventListener('click',()=>{
  started=true;startScreen.classList.add('hidden');
  customerTimer=14;applicantTimer=8;spawnCustomer();
@@ -673,33 +641,17 @@ startButton.addEventListener('click',()=>{
 
 function updatePlayer(dt:number){
  if(!started)return;
- legs.forEach(l=>l.rotation.x=THREE.MathUtils.damp(l.rotation.x,0,10,dt));
- arms.forEach((a,i)=>a.rotation.x=THREE.MathUtils.damp(a.rotation.x,i===1?-0.12:0.08,8,dt));
- const forward=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0)+joystickVector.y;
- const side=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)+joystickVector.x;
- const moving=forward!==0||side!==0;
- const speed=(keys.has('shift')?5.5:3.4);
- const direction=new THREE.Vector3(side,0,-forward);
- direction.applyAxisAngle(new THREE.Vector3(0,1,0),yaw).normalize();
- if(moving){
-   player.position.addScaledVector(direction,speed*dt);
-   player.position.x=THREE.MathUtils.clamp(player.position.x,-6.8,6.8);
-   player.position.z=THREE.MathUtils.clamp(player.position.z,-5.4,10.5);
-   player.rotation.y=Math.atan2(direction.x,direction.z);
-   const t=clock.elapsedTime*10;
-   legs[0].rotation.x=Math.sin(t)*.65;legs[1].rotation.x=-Math.sin(t)*.65;
-   arms[0].rotation.x=-Math.sin(t)*.35;arms[1].rotation.x=Math.sin(t)*.35;
- }else{
-   legs.forEach(l=>l.rotation.x=THREE.MathUtils.damp(l.rotation.x,0,10,dt));
-   arms.forEach(a=>a.rotation.x=THREE.MathUtils.damp(a.rotation.x,0,10,dt));
- }
+ // Keep the cook beside the griddle; the player serves customers from one simple spot.
+ legs.forEach(l=>l.rotation.x=THREE.MathUtils.damp(l.rotation.x,0,8,dt));
+ arms.forEach((a,i)=>a.rotation.x=THREE.MathUtils.damp(a.rotation.x,i===1?-.12:.08,8,dt));
 }
-function updateCamera(dt:number){
- const offset=new THREE.Vector3(Math.sin(yaw)*7.2,4.2+pitch*2,Math.cos(yaw)*7.2);
- desiredCamera.copy(player.position).add(offset);
- camera.position.lerp(desiredCamera,1-Math.exp(-5*dt));
- const look=player.position.clone().add(new THREE.Vector3(0,1.25,0));
- camera.lookAt(look);
+function updateCamera(_dt:number){
+ // Fixed wide view frames the whole shop and entrance on both desktop and mobile.
+ const mobile=innerWidth<=800||matchMedia('(pointer: coarse)').matches;
+ camera.fov=mobile?84:58;
+ camera.position.set(0,mobile?14:11,mobile?29:25);
+ camera.lookAt(0,1.25,0);
+ camera.updateProjectionMatrix();
 }
 function updateCustomers(dt:number){
  if(!started)return;
@@ -789,9 +741,9 @@ function animate(){
  renderer.render(scene,camera);
 }
 updateHud();
-camera.position.set(0,4,8);camera.lookAt(0,1,0);
+camera.position.set(0,isMobileDevice?14:11,isMobileDevice?29:25);camera.fov=isMobileDevice?84:58;camera.lookAt(0,1.25,0);camera.updateProjectionMatrix();
 animate();
 
 window.addEventListener('resize',()=>{
- camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isMobileDevice?1.25:1.6));
+ camera.aspect=innerWidth/innerHeight;camera.fov=(innerWidth<=800||matchMedia('(pointer: coarse)').matches)?84:58;camera.position.set(0,(innerWidth<=800||matchMedia('(pointer: coarse)').matches)?14:11,(innerWidth<=800||matchMedia('(pointer: coarse)').matches)?29:25);camera.lookAt(0,1.25,0);camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isMobileDevice?1.25:1.6));
 });
