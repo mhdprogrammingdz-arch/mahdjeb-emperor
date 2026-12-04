@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import './style.css';
 
 type Station = 'dough' | 'filling' | 'griddle' | 'serve';
@@ -41,7 +42,7 @@ const dialogueCancel = document.querySelector<HTMLButtonElement>('#dialogue-canc
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xb9c5c7);
-scene.fog = new THREE.Fog(0xb9c5c7, 16, 38);
+scene.fog = new THREE.Fog(0xb9c5c7, 24, 55);
 
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 100);
 const isMobileDevice = matchMedia('(max-width: 800px), (pointer: coarse)').matches;
@@ -54,6 +55,21 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.1;
 app.prepend(renderer.domElement);
+
+// Interior orbit camera: touch-drag or mouse-drag rotates the view around the chef.
+const orbit = new OrbitControls(camera, renderer.domElement);
+orbit.enableDamping = true;
+orbit.dampingFactor = 0.075;
+orbit.enablePan = false;
+orbit.enableZoom = true;
+orbit.minDistance = 3.2;
+orbit.maxDistance = 8.5;
+orbit.minPolarAngle = 0.2;
+orbit.maxPolarAngle = 1.42;
+orbit.rotateSpeed = isMobileDevice ? 0.72 : 0.85;
+orbit.zoomSpeed = 0.7;
+orbit.target.set(3, 1.2, -3.35);
+renderer.domElement.style.touchAction = 'none';
 
 const mat = (color: string, roughness = 0.82, metalness = 0) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -87,14 +103,14 @@ function sphere(parent: THREE.Object3D,x:number,y:number,z:number,r:number,mater
 }
 
 // Shop shell
-box(scene,0,-.18,0,20,.35,17,materials.floor);
-box(scene,0,2.1,-8.35,20,4.5,.3,materials.wall);
-box(scene,-9.85,2.1,0,.3,4.5,17,materials.wall);
-box(scene,9.85,2.1,0,.3,4.5,17,materials.wall);
-box(scene,0,4.35,0,20,.25,17,materials.cream);
-// Decorative wall strips
-for (let x=-9;x<10;x+=1.4) box(scene,x,.15,-8.15,.06,3.8,.08,materials.woodLight,false);
-box(scene,0,1.1,-8.12,19.5,.12,.12,materials.wood);
+box(scene,0,-.18,0,24,.35,22,materials.floor);
+box(scene,0,2.1,-10.85,24,4.5,.3,materials.wall);
+box(scene,-11.85,2.1,0,.3,4.5,22,materials.wall);
+box(scene,11.85,2.1,0,.3,4.5,22,materials.wall);
+box(scene,0,4.35,0,24,.25,22,materials.cream);
+// Decorative interior wall strips
+for (let x=-11;x<12;x+=1.4) box(scene,x,.15,-10.65,.06,3.8,.08,materials.woodLight,false);
+box(scene,0,1.1,-10.62,23.5,.12,.12,materials.wood);
 
 // Front counter and cooking line
 box(scene,-1.8,.65,-3.1,5.8,1.1,1.0,materials.wood);
@@ -129,14 +145,14 @@ const signTex=new THREE.CanvasTexture(signCanvas);signTex.colorSpace=THREE.SRGBC
 const sign=new THREE.Mesh(new THREE.PlaneGeometry(3.4,.95),new THREE.MeshBasicMaterial({map:signTex}));
 sign.position.set(-5.1,3.25,-5.91);scene.add(sign);
 // Door opening / storefront
-box(scene,-7.2,2.1,8.45,5,.35,.3,materials.wood);
-box(scene,7.2,2.1,8.45,5,.35,.3,materials.wood);
-box(scene,0,4.15,8.45,6.5,.35,.3,materials.wood);
+box(scene,-7.2,2.1,10.95,5,.35,.3,materials.wood);
+box(scene,7.2,2.1,10.95,5,.35,.3,materials.wood);
+box(scene,0,4.15,10.95,6.5,.35,.3,materials.wood);
 for(let x=-9;x<=9;x+=1) {
-  if(Math.abs(x)>3.2) box(scene,x,2.05,8.35,.12,4.0,.18,materials.woodLight);
+  if(Math.abs(x)>3.2) box(scene,x,2.05,10.85,.12,4.0,.18,materials.woodLight);
 }
 // Outside pavement
-box(scene,0,-.24,11,20,.15,7,mat('#77716a'));
+box(scene,0,-.24,14,24,.15,7,mat('#77716a'));
 
 // Lamps
 for(const x of [-5,0,5]){
@@ -631,7 +647,7 @@ window.addEventListener('keydown',e=>{
  if(e.key.toLowerCase()==='e'&&started&&paymentPanel.classList.contains('hidden'))interact();
 });
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
-// Fixed camera and stationary chef: no movement pad, pointer lock or camera dragging.
+// The chef stays at the griddle; the player can orbit the camera freely from inside the shop.
 startButton.addEventListener('click',()=>{
  started=true;startScreen.classList.add('hidden');
  customerTimer=14;applicantTimer=8;spawnCustomer();
@@ -646,12 +662,12 @@ function updatePlayer(dt:number){
  arms.forEach((a,i)=>a.rotation.x=THREE.MathUtils.damp(a.rotation.x,i===1?-.12:.08,8,dt));
 }
 function updateCamera(_dt:number){
- // Fixed wide view frames the whole shop and entrance on both desktop and mobile.
- const mobile=innerWidth<=800||matchMedia('(pointer: coarse)').matches;
- camera.fov=mobile?84:58;
- camera.position.set(0,mobile?14:11,mobile?29:25);
- camera.lookAt(0,1.25,0);
- camera.updateProjectionMatrix();
+ // Keep the orbit target on the chef and constrain the camera to the shop interior.
+ orbit.target.set(player.position.x, player.position.y + 1.2, player.position.z);
+ orbit.update();
+ camera.position.x=THREE.MathUtils.clamp(camera.position.x,-11.1,11.1);
+ camera.position.z=THREE.MathUtils.clamp(camera.position.z,-10.1,10.1);
+ camera.position.y=THREE.MathUtils.clamp(camera.position.y,1.65,6.4);
 }
 function updateCustomers(dt:number){
  if(!started)return;
@@ -741,9 +757,17 @@ function animate(){
  renderer.render(scene,camera);
 }
 updateHud();
-camera.position.set(0,isMobileDevice?14:11,isMobileDevice?29:25);camera.fov=isMobileDevice?84:58;camera.lookAt(0,1.25,0);camera.updateProjectionMatrix();
+camera.fov=isMobileDevice?68:60;
+camera.position.set(3,4.8,3.7);
+orbit.target.set(3,1.2,-3.35);
+camera.updateProjectionMatrix();
+orbit.update();
 animate();
 
 window.addEventListener('resize',()=>{
- camera.aspect=innerWidth/innerHeight;camera.fov=(innerWidth<=800||matchMedia('(pointer: coarse)').matches)?84:58;camera.position.set(0,(innerWidth<=800||matchMedia('(pointer: coarse)').matches)?14:11,(innerWidth<=800||matchMedia('(pointer: coarse)').matches)?29:25);camera.lookAt(0,1.25,0);camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isMobileDevice?1.25:1.6));
+ camera.aspect=innerWidth/innerHeight;
+ camera.fov=(innerWidth<=800||matchMedia('(pointer: coarse)').matches)?68:60;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+ renderer.setPixelRatio(Math.min(devicePixelRatio,isMobileDevice?1.25:1.6));
 });
