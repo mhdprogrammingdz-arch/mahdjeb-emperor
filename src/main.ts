@@ -367,6 +367,19 @@ function renderDialogueOrder(){
  dialogueTotal.textContent=String(total);
  dialogueAccept.disabled=currentCustomer.order.length===0;
 }
+type AlgerianDialogue={customer:string;seller:string;accepted:string;waiting:string;ready:string;thanks:string};
+const algerianDialogues:AlgerianDialogue[]=[
+ {customer:'السلام عليكم خويا، عطيني محجوبة سخونة.',seller:'وعليكم السلام، مرحبا بيك! دروك حبيبي.',accepted:'دروك حبيبي، نحضرهالك سخونة!',waiting:'ربي يعيشك، راني نستنى.',ready:'واش هاذ الريحة الشابة! يعطيك الصحة.',thanks:'بالصحة والراحة خويا، نورتنا!'},
+ {customer:'خويا عندك محاجب بالجبن؟ راني نشتهي فيهم.',seller:'كاينين حبيبي، غير قول واش تحب!',accepted:'دروك حبيبي، خليها عليا!',waiting:'ما تطولش عليا، راني جيعان ههه.',ready:'يا سلام، جات بنينة! صحيت.',thanks:'بالصحة، ارجع وقت ما تحب!'},
+ {customer:'عطيني زوج محاجب، وحدة ليا ووحدة للدار.',seller:'من عيني خويا، نزيدلك كيس مليح.',accepted:'دروك حبيبي، سخونين وجايين!',waiting:'يعطيك الصحة، راني هنا.',ready:'ريحة المحاجب وصلت حتى للزنقة!',thanks:'بالصحة والهناء، سلملي على الجماعة!'},
+ {customer:'خويا ديرلي محجوبة حارة، بصح ما تحرقنيش ههه.',seller:'هههه على حسابك، حارة بالعقل!',accepted:'دروك حبيبي، نضبطهالك كيما تحب.',waiting:'راك فاهمني خويا، شوية فلفل برك.',ready:'هايلة! هاذي هي الحارة الصح.',thanks:'بالصحة، المرة الجاية نزيدولك شوية!'},
+ {customer:'واش راك خويا؟ عطيني محجوبة باللحم.',seller:'لاباس الحمد لله، مرحبا بيك في أي وقت.',accepted:'دروك حبيبي، محجوبة باللحم على حقها!',waiting:'ربي يحفظك، نستنى برك.',ready:'يعطيك الصحة، خدمة نظيفة!',thanks:'بالصحة خويا، ربي يسهلك!'},
+ {customer:'خويا راني مستعجل، تقدر توجدلي وحدة؟',seller:'ما تقلقش حبيبي، نخدمهالك بسرعة وبالنية.',accepted:'دروك حبيبي، سخونة وتكون واجدة!',waiting:'صحيت، راني نحسب في الدقايق ههه.',ready:'ما شاء الله، جات في الوقت!',thanks:'بالصحة، طريق السلامة!'},
+ {customer:'السلام عليكم، واش تنصحني نجرب اليوم؟',seller:'وعليكم السلام! محجوبة الدار راهي بنينة بزاف.',accepted:'دروك حبيبي، نخليهالك تشهي!',waiting:'على بركة الله، فاجئني خويا.',ready:'اختيار في بلاصتو، بنينة بزاف!',thanks:'بالصحة والراحة، مرحبا بيك ديما!'},
+ {customer:'خويا عطيني محجوبة، وربي يباركلك في رزقك.',seller:'آمين خويا، ربي يبارك فيك حتى نتا.',accepted:'دروك حبيبي، من عيني هاذي!',waiting:'ربي يعيشك، راني نستنى.',ready:'تبارك الله عليك، يعطيك الصحة!',thanks:'بالصحة، ربي يفتح عليك!'}
+];
+let dialogueTurn=0;
+let activeDialogue=algerianDialogues[0];
 function openOrderDialogue(customer:Customer){
  if(document.pointerLockElement)document.exitPointerLock();
  currentCustomer=customer;orderAccepted=false;gameStep=0;
@@ -428,7 +441,7 @@ function openPayment(){
  orderTotal=currentCustomer.order.reduce((sum,line)=>sum+line.price*line.quantity,0);
  paymentTotal.textContent=String(orderTotal);
  setCustomerGesture(currentCustomer,'pay');
- drawSpeechBubble(currentCustomer.bubble,'تفضل، هذا المبلغ. شكراً!');
+ drawSpeechBubble(currentCustomer.bubble,activeDialogue.ready);
  cashInput.value=String(Math.ceil(orderTotal/100)*100);
  paymentMessage.textContent='المبلغ مضبوط تلقائياً على قيمة الطلب. يمكنك تغييره إذا دفع الزبون أكثر.';
   paymentMessage.className='';
@@ -438,7 +451,7 @@ function openPayment(){
 function finishSale(){
  if(!currentCustomer)return;
  playShopSound('cash');
- drawSpeechBubble(currentCustomer.bubble,'تفضل طلبك! شكراً على زيارتك.');
+ drawSpeechBubble(currentCustomer.bubble,activeDialogue.thanks);
  setCustomerGesture(currentCustomer,'thanks');
  money+=orderTotal;completed++;reputation=Math.min(100,reputation+2);
  currentCustomer.state='leaving';
@@ -631,7 +644,7 @@ function animate(){
   cookingTime-=dt;
   if(cookingTime<=0){
    isCooked=true;griddleGlow.intensity=0;playShopSound('cook');
-   drawSpeechBubble(sellerBubble,'تفضل حبيبي، محجوبتك سخونة!');
+   drawSpeechBubble(sellerBubble,activeDialogue.ready);
    if(currentCustomer)drawSpeechBubble(currentCustomer.bubble,'يعطيك الصحة!');
    showToast('المحاجب جاهزة! استلم المبلغ من الزبون.');
    openPayment();
