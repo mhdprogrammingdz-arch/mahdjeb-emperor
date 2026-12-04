@@ -412,7 +412,7 @@ function openOrderDialogue(customer:Customer){
  activeDialogue={...baseDialogue,tease:banter.customer,comeback:banter.seller};
  const teaseLine='\nالزبون: «'+activeDialogue.tease+'»\nالبائع: «'+activeDialogue.comeback+'»';
  dialogueText.textContent='الزبون: «'+activeDialogue.customer+'»\nالبائع: «'+activeDialogue.seller+'»'+teaseLine+'\nالطلب: '+customer.order.map(line=>line.name+' × '+line.quantity).join('، ');
- drawSpeechBubble(customer.bubble,activeDialogue.tease);drawSpeechBubble(sellerBubble,activeDialogue.comeback);
+ drawSpeechBubble(customer.bubble,activeDialogue.tease ?? activeDialogue.customer);drawSpeechBubble(sellerBubble,activeDialogue.comeback ?? activeDialogue.seller);
   dialogueMessage.textContent='راجع الطلب ثم اقبله، والطاهي يتكفل بالتحضير والطهي تلقائياً.';
  renderDialogueOrder();dialoguePanel.classList.remove('hidden');
  setCustomerGesture(customer,'order');
