@@ -96,3 +96,25 @@ body:has(#dialogue-panel:not(.hidden)){overflow:hidden}
 @media(max-width:520px){.staff-actions button{font-size:10px;padding:7px 3px}.applicant-box{padding:17px}.applicant-actions button{font-size:11px}}
 
 .payroll-status{padding:9px 11px;border:1px solid #d8a85b55;border-radius:10px;background:#d8a85b12;color:#ffd27f;font-size:12px;font-weight:800;line-height:1.8}
+
+
+/* Separate in-game notification inboxes for food orders and job applications */
+.request-inbox{position:absolute;z-index:7;left:16px;width:min(270px,calc(100vw - 32px));max-height:27vh;overflow:auto;padding:11px;border:1px solid #d8a85b99;border-radius:14px;background:rgba(31,22,15,.94);backdrop-filter:blur(10px);box-shadow:0 10px 32px #0008;color:#fff0d1;pointer-events:auto}
+#order-inbox{bottom:190px}
+#hiring-inbox{bottom:16px}
+.inbox-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px;color:#ffd27f;font-weight:900}
+.inbox-heading>span{min-width:23px;height:23px;display:grid;place-items:center;border-radius:50%;background:#b9792f;color:#211408;font-size:11px}
+.inbox-list{display:grid;gap:7px}
+.inbox-list>small{color:#cdbb9e;font-size:11px}
+.inbox-item{display:grid;gap:6px;padding:8px;border-radius:9px;background:#ffffff0b;border:1px solid #d8a85b33;font-size:11px;line-height:1.7}
+.inbox-item>span{color:#f4e6d0}
+.inbox-item button{margin:0;padding:6px 9px;font-size:11px;width:100%}
+.inbox-item button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:800px),(pointer:coarse){
+ .request-inbox{left:8px;width:min(190px,48vw);max-height:22vh;padding:7px}
+ #order-inbox{bottom:190px}
+ #hiring-inbox{bottom:8px}
+ .inbox-heading{font-size:11px;margin-bottom:4px}
+ .inbox-item{font-size:9px;padding:6px;gap:4px}
+ .inbox-item button{font-size:9px;padding:5px}
+}
