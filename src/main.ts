@@ -170,7 +170,43 @@ function makeCustomer(shirt:THREE.Material, pants:THREE.Material) {
  box(g,0,.42,0,.33,.65,.28,pants);
  return g;
 }
-type Customer={group:THREE.Group; state:'arriving'|'waiting'|'leaving'; target:THREE.Vector3; patience:number; color:number; order:OrderLine[]};
+type SpeechBubble={sprite:THREE.Sprite;canvas:HTMLCanvasElement;ctx:CanvasRenderingContext2D;texture:THREE.CanvasTexture};
+type Customer={group:THREE.Group; state:'arriving'|'waiting'|'leaving'; target:THREE.Vector3; patience:number; color:number; order:OrderLine[]; bubble:SpeechBubble};
+function createSpeechBubble(parent:THREE.Group):SpeechBubble{
+ const canvas=document.createElement('canvas');canvas.width=512;canvas.height=192;
+ const ctx=canvas.getContext('2d')!;
+ const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+ const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthWrite:false}));
+ sprite.position.set(0,2.65,0);sprite.scale.set(2.45,.92,1);parent.add(sprite);
+ const bubble={sprite,canvas,ctx,texture};
+ drawSpeechBubble(bubble,'السلام عليكم!');return bubble;
+}
+function drawSpeechBubble(bubble:SpeechBubble,message:string){
+ const {ctx,canvas,texture}=bubble;
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+ ctx.fillStyle='rgba(255,248,232,.97)';ctx.strokeStyle='#9b622e';ctx.lineWidth=8;
+ ctx.beginPath();ctx.roundRect(12,10,488,158,28);ctx.fill();ctx.stroke();
+ ctx.fillStyle='#352012';ctx.font='bold 32px Cairo, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+ const words=message.split(' ');let lines:string[]=[];let line='';
+ for(const word of words){const test=line?line+' '+word:word;if(ctx.measureText(test).width>440&&line){lines.push(line);line=word;}else line=test;}
+ if(line)lines.push(line);
+ lines.slice(0,3).forEach((part,i)=>ctx.fillText(part,256,58+i*42));
+ texture.needsUpdate=true;
+}
+const audioContext=new (window.AudioContext|| (window as any).webkitAudioContext)();
+function playShopSound(kind:'arrival'|'cook'|'cash'){
+ if(audioContext.state==='suspended')void audioContext.resume();
+ const notes=kind==='arrival'?[660,880]:kind==='cook'?[440,660,880]:[880,1175];
+ notes.forEach((frequency,index)=>{
+  const oscillator=audioContext.createOscillator(),gain=audioContext.createGain();
+  oscillator.type=kind==='cash'?'triangle':'sine';oscillator.frequency.value=frequency;
+  gain.gain.setValueAtTime(.0001,audioContext.currentTime+index*.11);
+  gain.gain.exponentialRampToValueAtTime(.09,audioContext.currentTime+index*.11+.025);
+  gain.gain.exponentialRampToValueAtTime(.0001,audioContext.currentTime+index*.11+.16);
+  oscillator.connect(gain);gain.connect(audioContext.destination);
+  oscillator.start(audioContext.currentTime+index*.11);oscillator.stop(audioContext.currentTime+index*.11+.18);
+ });
+}
 const customers:Customer[]=[];
 const customerColors=[mat('#8d4638'),mat('#426c50'),mat('#66558b'),mat('#b17a32')];
 let customerTimer=14;
@@ -182,7 +218,9 @@ function spawnCustomer(){
  const lineCount=1+Math.floor(Math.random()*3);
  const chosen=ids.sort(()=>Math.random()-.5).slice(0,lineCount);
  const order=chosen.map(id=>({id,name:productMenu[id].name,price:productMenu[id].price,quantity:1+Math.floor(Math.random()*3)}));
- const customer={group:c,state:'arriving' as const,target:new THREE.Vector3((customers.length-1)*1.1-1.1,0,1.0),patience:120,color:0,order};
+ const customer={group:c,state:'arriving' as const,target:new THREE.Vector3((customers.length-1)*1.1-1.1,0,1.0),patience:120,color:0,order,bubble:createSpeechBubble(c)};
+ drawSpeechBubble(customer.bubble,'السلام عليكم! نحب نطلب محاجب.');
+ playShopSound('arrival');
  customers.push(customer);
  showToast('زبون جديد وصل إلى المحل!');
 }
@@ -246,6 +284,8 @@ function openPayment(){
 }
 function finishSale(){
  if(!currentCustomer)return;
+ playShopSound('cash');
+ drawSpeechBubble(currentCustomer.bubble,'شكراً! يعطيك الصحة.');
  money+=orderTotal;completed++;reputation=Math.min(100,reputation+2);
  currentCustomer.state='leaving';
  currentCustomer.target.set(currentCustomer.group.position.x,0,10.5);
@@ -342,7 +382,7 @@ renderer.domElement.addEventListener('touchmove',e=>{
 startButton.addEventListener('click',()=>{
  started=true;startScreen.classList.add('hidden');renderer.domElement.requestPointerLock();
  customerTimer=14;spawnCustomer();
- showToast('أهلاً بك! أول زبون دخل المحل، اقترب منه وانتظر ظهور طلبه.');
+ void audioContext.resume();showToast('أهلاً بك! أول زبون دخل المحل، اقترب منه وانتظر ظهور طلبه.');
 });
 
 function updatePlayer(dt:number){
@@ -379,16 +419,16 @@ function updateCustomers(dt:number){
  if(customerTimer<=0){spawnCustomer();customerTimer=12+Math.random()*8;}
  for(const c of [...customers]){
   const delta=c.target.clone().sub(c.group.position);delta.y=0;
-  if(delta.length()>.08){c.group.position.addScaledVector(delta.normalize(),dt*1.9);c.group.rotation.y=Math.atan2(delta.x,delta.z);}
+  if(delta.length()>.08){c.group.position.addScaledVector(delta.normalize(),dt*1.9);c.group.rotation.y=Math.atan2(delta.x,delta.z);c.group.position.y=Math.abs(Math.sin(clock.elapsedTime*7+c.group.position.x))*.035;}
   else if(c.state==='arriving'){
     c.state='waiting';
-    if(!currentCustomer){currentCustomer=c;gameStep=0;updateHud();showToast('طلب الزبون جاهز! راجع الأصناف والكميات في لوحة الطلب.');}
+    if(!currentCustomer){currentCustomer=c;gameStep=0;drawSpeechBubble(c.bubble,c.order.map(line=>line.name+' × '+line.quantity).join('، '));updateHud();showToast('الزبون: السلام عليكم! هذا هو طلبي، من فضلك.');}
   }
   if(c.state==='leaving'&&c.group.position.z>9.5){scene.remove(c.group);customers.splice(customers.indexOf(c),1);}
  }
  if(!currentCustomer){
   const next=customers.find(c=>c.state==='waiting');
-  if(next){currentCustomer=next;gameStep=0;updateHud();showToast('الزبون التالي: طلب متعدد الأصناف.');}
+  if(next){currentCustomer=next;gameStep=0;drawSpeechBubble(next.bubble,next.order.map(line=>line.name+' × '+line.quantity).join('، '));updateHud();showToast('الزبون التالي: تفضل، هذا طلبي من فضلك.');}
  }
  if(currentCustomer&&currentCustomer.state==='waiting'){
   currentCustomer.patience-=dt;
@@ -411,7 +451,7 @@ function animate(){
  updatePlayer(dt);updateCamera(dt);updateCustomers(dt);updateStations();
  if(cookingTime>0){
   cookingTime-=dt;
-  if(cookingTime<=0){isCooked=true;griddleGlow.intensity=0;showToast('نضجت المحجوبة! انتقل إلى محطة التقديم.');}
+  if(cookingTime<=0){isCooked=true;griddleGlow.intensity=0;playShopSound('cook');showToast('نضجت المحجوبة! انتقل إلى محطة التقديم.');}
  }
  // Station markers gently float
  for(const s of stations)s.mesh.position.y=.2+Math.sin(clock.elapsedTime*2+s.position.x)*.08;
