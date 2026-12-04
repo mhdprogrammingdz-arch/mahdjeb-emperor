@@ -279,8 +279,8 @@ mobileControls.innerHTML='<div id="move-pad"><button data-dir="up" aria-label="Ù
 app.append(mobileControls);
 const setDirection=(dir:string,on:boolean)=>{
  const amount=on?1:0;
- if(dir==='up')joystickVector.y=-amount;
- if(dir==='down')joystickVector.y=amount;
+ if(dir==='up')joystickVector.y=amount;
+ if(dir==='down')joystickVector.y=-amount;
  if(dir==='left')joystickVector.x=-amount;
  if(dir==='right')joystickVector.x=amount;
 };
@@ -306,7 +306,7 @@ startButton.addEventListener('click',()=>{
 
 function updatePlayer(dt:number){
  if(!started)return;
- const forward=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0)-joystickVector.y;
+ const forward=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0)+joystickVector.y;
  const side=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)+joystickVector.x;
  const moving=forward!==0||side!==0;
  const speed=(keys.has('shift')?5.5:3.4);
