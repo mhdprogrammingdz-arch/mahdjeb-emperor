@@ -247,3 +247,6 @@ button{margin:8px 0;padding:10px 20px;font-size:13px}
  }
  #dialogue-accept{font-size:13px}
 }
+
+/* Ingredient stock and wholesale market */
+.ingredient-list{display:grid;gap:7px}.ingredient-row{display:grid;grid-template-columns:1fr auto;align-items:center;gap:7px;padding:8px;border-radius:10px;background:#ffffff0b;border:1px solid #d8a85b33;font-size:12px}.ingredient-row button{margin:0;padding:7px 9px;font-size:11px;white-space:nowrap}.stock-warning-badge{display:inline-grid;place-items:center;min-width:19px;height:19px;margin-inline-start:5px;border-radius:50%;background:#d92f2f;color:#fff;font-size:12px;font-weight:900}.stock-alert{padding:9px 10px;border-radius:9px;background:#8c551d55;color:#ffd27f;font-size:12px;line-height:1.8}.stock-alert.out-of-stock{background:#8b242455;color:#ffd0c8}@media(max-width:520px){.ingredient-row{font-size:10px}.ingredient-row button{font-size:10px;padding:7px 5px}}
