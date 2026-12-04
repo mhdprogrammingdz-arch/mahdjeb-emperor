@@ -309,7 +309,7 @@ function playShopSound(kind:'arrival'|'cook'|'cash'){
 }
 const customers:Customer[]=[];
 const customerColors=[mat('#8d4638'),mat('#426c50'),mat('#66558b'),mat('#b17a32')];
-let customerTimer=14;
+let customerTimer=38;
 function spawnCustomer(){
  if(!started||customers.length>=(isMobileDevice?2:3+helperLevel))return;
  const look=customerLooks[Math.floor(Math.random()*customerLooks.length)];
@@ -508,7 +508,7 @@ applicantPanel.querySelector('#reject-applicant')!.addEventListener('click',reje
 function slapEmployee(id:number){const worker=staffMembers.find(item=>item.id===id);if(!worker)return;if(worker.hitTimer>0){showToast('استنى شوية قبل الحركة الكرتونية التالية.');return;}worker.morale=Math.max(0,worker.morale-25);worker.hitTimer=1.1;drawSpeechBubble(worker.bubble,'آه خويا! راني نخدم معاك ههه!');drawSpeechBubble(sellerBubble,'صفعة كرتونية برك، ارجع للخدمة ههه!');reputation=Math.max(0,reputation-2);refreshManagement();updateHud();showToast('معنويات '+worker.name+': '+worker.morale+'%');}
 function fireEmployee(id:number){const index=staffMembers.findIndex(item=>item.id===id);if(index<0)return;const worker=staffMembers[index];drawSpeechBubble(sellerBubble,'سمحلي '+worker.name+'، راك مطرود من الخدمة.');scene.remove(worker.group);staffMembers.splice(index,1);helperLevel=staffMembers.length;staffMembers.forEach((member,i)=>member.target.set(i===0?-3.1:-.2,0,-.65));refreshManagement();updateHud();showToast('تم طرد '+worker.name+' من المحل.');}
 function updatePayroll(dt:number){if(!started)return;if(!staffMembers.length){payrollTimer=payrollInterval;return;}payrollTimer-=dt;if(payrollTimer>0)return;payrollTimer=payrollInterval;let unpaid=0;for(const worker of staffMembers){if(money>=salaryPerWorker){money-=salaryPerWorker;worker.morale=Math.min(100,worker.morale+5);drawSpeechBubble(worker.bubble,'يعطيك الصحة خويا، وصلت الخلصة!');}else{worker.morale=Math.max(0,worker.morale-15);unpaid++;drawSpeechBubble(worker.bubble,'خويا، مازال ما خلصتنيش!');}}if(unpaid){reputation=Math.max(0,reputation-1);showToast(`الرصيد ما كفاش لرواتب ${unpaid} موظف! نقصت المعنويات.`);}else showToast(`خلصت رواتب الفريق: ${staffMembers.length*salaryPerWorker} دج.`);refreshManagement();updateHud();}
-function updateHiring(dt:number){if(!started)return;applicantTimer-=dt;if(applicantTimer<=0&&!applicant&&staffMembers.length<2){const look=customerLooks[Math.floor(Math.random()*customerLooks.length)];const group=makeCustomer(look);group.scale.setScalar(look.height);group.position.set((Math.random()-.5)*2,0,7.2);scene.add(group);const name=applicantNames[Math.floor(Math.random()*applicantNames.length)];const bubble=createSpeechBubble(group);applicant={name,role:'مساعد طاهي',group,bubble,target:new THREE.Vector3(.7,0,3.3)};refreshRequestInboxes();drawSpeechBubble(bubble,'نحب نخدم معاكم!');applicantTimer=34+Math.random()*22;showToast('مترشح للعمل وصل للمحل!');}
+function updateHiring(dt:number){if(!started)return;applicantTimer-=dt;if(applicantTimer<=0&&!applicant&&staffMembers.length<2){const look=customerLooks[Math.floor(Math.random()*customerLooks.length)];const group=makeCustomer(look);group.scale.setScalar(look.height);group.position.set((Math.random()-.5)*2,0,7.2);scene.add(group);const name=applicantNames[Math.floor(Math.random()*applicantNames.length)];const bubble=createSpeechBubble(group);applicant={name,role:'مساعد طاهي',group,bubble,target:new THREE.Vector3(.7,0,3.3)};refreshRequestInboxes();drawSpeechBubble(bubble,'نحب نخدم معاكم!');applicantTimer=65+Math.random()*25;showToast('مترشح للعمل وصل للمحل!');}
  if(applicant){const delta=applicant.target.clone().sub(applicant.group.position);if(delta.length()>.12){applicant.group.position.addScaledVector(delta.normalize(),dt*1.65);applicant.group.rotation.y=Math.atan2(delta.x,delta.z);}else if(applicantPanel.classList.contains('hidden'))openApplicantDecision();}
  for(const leaving of [...departingApplicants]){const delta=leaving.target.clone().sub(leaving.group.position);if(delta.length()>.15){leaving.group.position.addScaledVector(delta.normalize(),dt*2);leaving.group.rotation.y=Math.atan2(delta.x,delta.z);}else{scene.remove(leaving.group);departingApplicants.splice(departingApplicants.indexOf(leaving),1);}}
  staffMembers.forEach(worker=>{const delta=worker.target.clone().sub(worker.group.position);if(delta.length()>.12){worker.group.position.addScaledVector(delta.normalize(),dt*1.8);worker.group.rotation.y=Math.atan2(delta.x,delta.z);}else{worker.group.rotation.y=Math.sin(clock.elapsedTime*1.2)*.06;const arms=worker.group.userData.walkArms as THREE.Group[];arms.forEach((arm,index)=>{arm.rotation.x=cookingTime>0?-.42+Math.sin(clock.elapsedTime*9+index)*.24:Math.sin(clock.elapsedTime*2+index)*.08;});}if(worker.hitTimer>0){worker.hitTimer=Math.max(0,worker.hitTimer-dt);worker.group.rotation.z=Math.sin(worker.hitTimer*18)*.16;}});}
@@ -650,7 +650,7 @@ window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 // The chef stays at the griddle; the player can orbit the camera freely from inside the shop.
 startButton.addEventListener('click',()=>{
  started=true;startScreen.classList.add('hidden');
- customerTimer=14;applicantTimer=8;spawnCustomer();
+ customerTimer=38;applicantTimer=48;spawnCustomer();
  void audioContext.resume();drawSpeechBubble(sellerBubble,'مرحبا بيكم! راني هنا عند الطاجين.');
  showToast('أهلاً بك! الطاهي جاهز لاستقبال الطلبات من مكانه.');
 });
@@ -672,7 +672,7 @@ function updateCamera(_dt:number){
 function updateCustomers(dt:number){
  if(!started)return;
  customerTimer-=dt;
- if(customerTimer<=0){spawnCustomer();customerTimer=Math.max(6,12+Math.random()*8-helperLevel*2);}
+ if(customerTimer<=0){spawnCustomer();customerTimer=Math.max(30,34+Math.random()*14-helperLevel*2);}
  for(const c of [...customers]){
   const delta=c.target.clone().sub(c.group.position);delta.y=0;
   if(delta.length()>.08){
