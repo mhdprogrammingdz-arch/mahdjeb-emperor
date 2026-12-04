@@ -29,6 +29,21 @@
         <div id="order-text">لا يوجد طلب حاليًا</div>
         <div class="steps" id="steps"></div>
       </div>
+      <div id="dialogue-panel" class="hidden" role="dialog" aria-modal="true" aria-labelledby="dialogue-heading">
+        <div class="dialogue-box">
+          <div class="dialogue-kicker">🗣️ حوار مع الزبون</div>
+          <h2 id="dialogue-heading">طلب جديد</h2>
+          <p id="dialogue-text">السلام عليكم! نحب نطلب محاجب.</p>
+          <div class="dialogue-subtitle">راجع الأصناف والكميات</div>
+          <div id="dialogue-lines"></div>
+          <div class="dialogue-total">المجموع: <strong><span id="dialogue-total">0</span> دج</strong></div>
+          <div id="dialogue-message">يمكنك تعديل الأصناف والكميات قبل قبول الطلب.</div>
+          <div class="dialogue-actions">
+            <button id="dialogue-cancel" type="button" class="dialogue-secondary">الاعتذار عن الطلب</button>
+            <button id="dialogue-accept" type="button">قبول الطلب وبدء التحضير</button>
+          </div>
+        </div>
+      </div>
       <div id="payment-panel" class="hidden">
         <form id="payment-form" class="payment-box">
           <div class="payment-kicker">💵 صندوق المحل</div>
