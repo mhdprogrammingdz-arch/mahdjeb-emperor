@@ -297,7 +297,7 @@ function spawnCustomer(){
  if(!started||customers.length>=3)return;
  const look=customerLooks[Math.floor(Math.random()*customerLooks.length)];
  const c=makeCustomer(look);c.scale.setScalar(look.height);
- c.position.set((Math.random()-.5)*2,0,10.2);scene.add(c);
+ c.position.set((Math.random()-.5)*2,0,5.8);scene.add(c);
  const ids: ProductId[]=['classic','chicken','meat','cheese'];
  const lineCount=1+Math.floor(Math.random()*3);
  const chosen=ids.sort(()=>Math.random()-.5).slice(0,lineCount);
@@ -397,10 +397,22 @@ let activeDialogue=algerianDialogues[0];
 function openOrderDialogue(customer:Customer){
  if(document.pointerLockElement)document.exitPointerLock();
  currentCustomer=customer;orderAccepted=false;gameStep=0;
- activeDialogue=algerianDialogues[dialogueTurn%algerianDialogues.length];dialogueTurn++;
- const teaseLine=activeDialogue.tease?('\nالزبون: «'+activeDialogue.tease+'»\nالبائع: «'+activeDialogue.comeback+'»'):'';
+ const baseDialogue=algerianDialogues[dialogueTurn%algerianDialogues.length];dialogueTurn++;
+ const banterPairs=[
+  {customer:'هههه فيها توسوس هاذي لعزيز!',seller:'نقصد المحاجب حبيبي ههه، نيتك ما تروحش بعيد!'},
+  {customer:'دير بالك خويا، ما تحرقليش صوابعي ههه!',seller:'هههه ما تخافش، المحجوبة سخونة ماشي فحمة!'},
+  {customer:'واش السر خويا؟ ريحتها وصلت حتى للطريق!',seller:'السر في اليد والنية الزينة، مرحبا بيك!'},
+  {customer:'إذا جات بنينة نولي زبون دائم ههه!',seller:'غير ذوقها ومن غدوة نكتبولك اسمك في دفتر الزبائن!'},
+  {customer:'زيدلها شوية هريسة، اليوم راني شجاع!',seller:'هههه الشجاعة ساهلة، غير خلي الماء قريب!'},
+  {customer:'ما تطولش عليا خويا، كرشي راهي تصفر!',seller:'دقيقة برك، نخليها تطيب مليح وما نغشكش!'},
+  {customer:'ريحة المحاجب دارتلي اجتماع مع كرشي ههه!',seller:'هههه خلي الاجتماع علينا، والنتيجة محجوبة بنينة!'},
+  {customer:'خويا هذي محجوبة ولا تحفة فنية؟',seller:'من يدين الطاهي يا لعزيز، الفن يتاكل سخون!'}
+ ];
+ const banter=banterPairs[Math.floor(Math.random()*banterPairs.length)];
+ activeDialogue={...baseDialogue,tease:banter.customer,comeback:banter.seller};
+ const teaseLine='\nالزبون: «'+activeDialogue.tease+'»\nالبائع: «'+activeDialogue.comeback+'»';
  dialogueText.textContent='الزبون: «'+activeDialogue.customer+'»\nالبائع: «'+activeDialogue.seller+'»'+teaseLine+'\nالطلب: '+customer.order.map(line=>line.name+' × '+line.quantity).join('، ');
- drawSpeechBubble(customer.bubble,activeDialogue.customer);drawSpeechBubble(sellerBubble,activeDialogue.seller);
+ drawSpeechBubble(customer.bubble,activeDialogue.tease);drawSpeechBubble(sellerBubble,activeDialogue.comeback);
   dialogueMessage.textContent='راجع الطلب ثم اقبله، والطاهي يتكفل بالتحضير والطهي تلقائياً.';
  renderDialogueOrder();dialoguePanel.classList.remove('hidden');
  setCustomerGesture(customer,'order');
@@ -577,7 +589,7 @@ function updatePlayer(dt:number){
  }
 }
 function updateCamera(dt:number){
- const offset=new THREE.Vector3(Math.sin(yaw)*5,3.1+pitch*2,Math.cos(yaw)*5);
+ const offset=new THREE.Vector3(Math.sin(yaw)*7.2,4.2+pitch*2,Math.cos(yaw)*7.2);
  desiredCamera.copy(player.position).add(offset);
  camera.position.lerp(desiredCamera,1-Math.exp(-5*dt));
  const look=player.position.clone().add(new THREE.Vector3(0,1.25,0));
