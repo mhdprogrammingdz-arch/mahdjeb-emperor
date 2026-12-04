@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, feature/multi-orders-mobile-controls]
+    branches: [main, feature/multi-orders-mobile-controls, feature/quick-chef-service]
 jobs:
   build:
     runs-on: ubuntu-latest
