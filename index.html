@@ -29,6 +29,17 @@
         <div id="order-text">لا يوجد طلب حاليًا</div>
         <div class="steps" id="steps"></div>
       </div>
+      <div id="payment-panel" class="hidden">
+        <form id="payment-form" class="payment-box">
+          <div class="payment-kicker">💵 صندوق المحل</div>
+          <h2>استلام ثمن الطلب</h2>
+          <p>المبلغ المطلوب: <strong><span id="payment-total">0</span> دج</strong></p>
+          <label for="cash-input">المبلغ الذي سلّمه الزبون (دج)</label>
+          <input id="cash-input" type="number" min="0" step="10" inputmode="numeric" required />
+          <div id="payment-message">أدخل المبلغ الذي سلّمه الزبون ثم أكد استلامه.</div>
+          <button type="submit">تأكيد استلام المبلغ</button>
+        </form>
+      </div>
       <div id="crosshair">+</div>
       <div id="start-screen">
         <div class="panel">
