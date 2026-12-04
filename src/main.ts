@@ -1,0 +1,334 @@
+import * as THREE from 'three';
+import './style.css';
+
+type Station = 'dough' | 'filling' | 'griddle' | 'serve';
+type GameStep = 0 | 1 | 2 | 3;
+
+const app = document.querySelector<HTMLDivElement>('#app')!;
+const moneyEl = document.querySelector<HTMLSpanElement>('#money')!;
+const repEl = document.querySelector<HTMLSpanElement>('#reputation')!;
+const ordersEl = document.querySelector<HTMLSpanElement>('#orders')!;
+const promptEl = document.querySelector<HTMLDivElement>('#prompt')!;
+const toastEl = document.querySelector<HTMLDivElement>('#toast')!;
+const orderText = document.querySelector<HTMLDivElement>('#order-text')!;
+const stepsEl = document.querySelector<HTMLDivElement>('#steps')!;
+const startScreen = document.querySelector<HTMLDivElement>('#start-screen')!;
+const startButton = document.querySelector<HTMLButtonElement>('#start-button')!;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xb9c5c7);
+scene.fog = new THREE.Fog(0xb9c5c7, 16, 38);
+
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 100);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+app.prepend(renderer.domElement);
+
+const mat = (color: string, roughness = 0.82, metalness = 0) =>
+  new THREE.MeshStandardMaterial({ color, roughness, metalness });
+const materials = {
+  wall: mat('#d8c5a4'), floor: mat('#9b7651'), dark: mat('#39271b'),
+  wood: mat('#704326'), woodLight: mat('#a66b37'), metal: mat('#777c80', .35, .72),
+  cream: mat('#f1e6cf'), red: mat('#a73c2c'), green: mat('#4d7046'),
+  dough: mat('#e9c783'), tomato: mat('#b9432d'), onion: mat('#d8b7d1'),
+  skin: mat('#b9784f'), shirt: mat('#31566a'), pants: mat('#252d38'),
+  gold: mat('#d69a36', .35, .3), black: mat('#191919')
+};
+
+scene.add(new THREE.HemisphereLight(0xe8f2ff, 0x796044, 2.0));
+const sun = new THREE.DirectionalLight(0xffe2b5, 3.1);
+sun.position.set(-5, 10, 7); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -12; sun.shadow.camera.right = 12;
+sun.shadow.camera.top = 12; sun.shadow.camera.bottom = -12;
+scene.add(sun);
+
+function box(parent: THREE.Object3D, x:number,y:number,z:number,w:number,h:number,d:number, material:THREE.Material, cast=true) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), material);
+  mesh.position.set(x,y,z); mesh.castShadow = cast; mesh.receiveShadow = true; parent.add(mesh); return mesh;
+}
+function cylinder(parent: THREE.Object3D,x:number,y:number,z:number,r1:number,r2:number,h:number,material:THREE.Material,segments=24) {
+  const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,segments),material);
+  mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;
+}
+function sphere(parent: THREE.Object3D,x:number,y:number,z:number,r:number,material:THREE.Material) {
+  const mesh=new THREE.Mesh(new THREE.SphereGeometry(r,20,16),material);mesh.position.set(x,y,z);mesh.castShadow=true;parent.add(mesh);return mesh;
+}
+
+// Shop shell
+box(scene,0,-.18,0,16,.35,13,materials.floor);
+box(scene,0,2.1,-6.35,16,4.5,.3,materials.wall);
+box(scene,-7.85,2.1,0,.3,4.5,13,materials.wall);
+box(scene,7.85,2.1,0,.3,4.5,13,materials.wall);
+box(scene,0,4.35,0,16,.25,13,materials.cream);
+// Decorative wall strips
+for (let x=-7;x<8;x+=1.4) box(scene,x,.15,-6.15,.06,3.8,.08,materials.woodLight,false);
+box(scene,0,1.1,-6.12,15.5,.12,.12,materials.wood);
+
+// Front counter and cooking line
+box(scene,-1.8,.65,-3.1,5.8,1.1,1.0,materials.wood);
+box(scene,-1.8,1.23,-3.1,6.0,.12,1.12,materials.woodLight);
+box(scene,3.4,.55,-4.8,2.5,1.0,1.0,materials.wood);
+box(scene,3.4,1.08,-4.8,2.65,.12,1.1,materials.metal);
+// Griddle
+cylinder(scene,3.4,1.22,-4.8,.72,.72,.13,materials.metal,48);
+cylinder(scene,3.4,1.30,-4.8,.57,.57,.035,mat('#292d2f'),48);
+const griddleGlow = new THREE.PointLight(0xff8b37, 0, 3);
+griddleGlow.position.set(3.4,1.65,-4.8);scene.add(griddleGlow);
+// Ingredient bowls
+for (let i=0;i<3;i++) {
+  const x=-3.7+i*1.15;
+  cylinder(scene,x,1.38,-3.05,.38,.42,.18,materials.metal);
+  cylinder(scene,x,1.48,-3.05,.31,.31,.035,[materials.tomato,materials.onion,materials.green][i]);
+}
+// Register and display
+box(scene,-5.3,1.45,-3.0,.65,.42,.48,materials.dark);
+box(scene,-5.3,1.68,-3.0,.5,.05,.36,materials.green);
+box(scene,-1.8,1.62,-3.68,3.8,.42,.06,materials.dark);
+for(let i=0;i<5;i++) box(scene,-3.2+i*.7,1.64,-3.63,.55,.22,.035,materials.gold,false);
+// Menu board
+box(scene,-5.1,3.25,-6.05,3.8,1.4,.15,materials.dark);
+box(scene,-5.1,3.25,-5.95,3.6,1.2,.04,materials.woodLight,false);
+// Sign lettering as canvas texture
+const signCanvas=document.createElement('canvas');signCanvas.width=512;signCanvas.height=160;
+const ctx=signCanvas.getContext('2d')!;
+ctx.fillStyle='#754522';ctx.fillRect(0,0,512,160);
+ctx.fillStyle='#ffe2a2';ctx.font='bold 62px Cairo, sans-serif';ctx.textAlign='center';ctx.fillText('محل المحاجب',256,100);
+const signTex=new THREE.CanvasTexture(signCanvas);signTex.colorSpace=THREE.SRGBColorSpace;
+const sign=new THREE.Mesh(new THREE.PlaneGeometry(3.4,.95),new THREE.MeshBasicMaterial({map:signTex}));
+sign.position.set(-5.1,3.25,-5.91);scene.add(sign);
+// Door opening / storefront
+box(scene,-5.4,2.1,6.45,5,.35,.3,materials.wood);
+box(scene,5.4,2.1,6.45,5,.35,.3,materials.wood);
+box(scene,0,4.15,6.45,5,.35,.3,materials.wood);
+for(let x=-7;x<=7;x+=1) {
+  if(Math.abs(x)>2.5) box(scene,x,2.05,6.35,.12,4.0,.18,materials.woodLight);
+}
+// Outside pavement
+box(scene,0,-.24,9,16,.15,6,mat('#77716a'));
+
+// Lamps
+for(const x of [-5,0,5]){
+  cylinder(scene,x,3.95,-5.7,.12,.12,.08,materials.gold);
+  const lamp=new THREE.PointLight(0xffd39a,18,8);lamp.position.set(x,3.65,-4.8);scene.add(lamp);
+}
+
+// Shelves, sacks and props
+for(let i=0;i<4;i++){
+  box(scene,6.8,.8,-4.8+i*.85, .6,.9,.6,materials.wood);
+  cylinder(scene,6.8,1.32,-4.8+i*.85,.22,.25,.2,materials.cream);
+}
+box(scene,5.9,.08,-1.0,.1,.1,8,materials.wood,false);
+
+// Player model
+const player=new THREE.Group();scene.add(player);player.position.set(0,0,2.5);
+const playerBody=new THREE.Group();player.add(playerBody);
+const torso= new THREE.Mesh(new THREE.CapsuleGeometry(.32,.55,5,10),materials.shirt);
+torso.position.y=1.18;torso.castShadow=true;playerBody.add(torso);
+const head=sphere(playerBody,0,1.95,0,.25,materials.skin);
+const hair=sphere(playerBody,0,2.1,-.025,.255,materials.dark);hair.scale.set(1,.48,1);
+const apron=box(playerBody,0,1.18,.27,.48,.65,.07,materials.cream);
+const legs:THREE.Group[]=[];
+for(const x of [-.16,.16]){
+ const leg=new THREE.Group();leg.position.set(x,.72,0);playerBody.add(leg);
+ box(leg,0,-.25,0,.17,.55,.19,materials.pants);
+ box(leg,0,-.55,.06,.2,.12,.32,materials.black);
+ legs.push(leg);
+}
+const arms:THREE.Group[]=[];
+for(const x of [-.42,.42]){
+ const arm=new THREE.Group();arm.position.set(x,1.48,0);playerBody.add(arm);
+ const a=cylinder(arm,0,-.25,0,.095,.11,.5,materials.skin,12);a.rotation.z=x<0?-.18:.18;
+ arms.push(arm);
+}
+
+// Customer builder
+function makeCustomer(shirt:THREE.Material, pants:THREE.Material) {
+ const g=new THREE.Group();
+ const body=new THREE.Mesh(new THREE.CapsuleGeometry(.27,.5,4,8),shirt);body.position.y=1.05;body.castShadow=true;g.add(body);
+ sphere(g,0,1.78,0,.23,materials.skin);
+ const hair=sphere(g,0,1.91,-.015,.235,materials.dark);hair.scale.y=.45;
+ box(g,0,.42,0,.33,.65,.28,pants);
+ return g;
+}
+type Customer={group:THREE.Group; state:'arriving'|'waiting'|'leaving'; target:THREE.Vector3; patience:number; color:number};
+const customers:Customer[]=[];
+const customerColors=[mat('#8d4638'),mat('#426c50'),mat('#66558b'),mat('#b17a32')];
+let customerTimer=3;
+function spawnCustomer(){
+ if(customers.length>=3)return;
+ const c=makeCustomer(customerColors[Math.floor(Math.random()*customerColors.length)],materials.pants);
+ c.position.set((Math.random()-.5)*2,0,10.2);scene.add(c);
+ const customer={group:c,state:'arriving' as const,target:new THREE.Vector3((customers.length-1)*1.1-1.1,0,1.0),patience:90,color:0};
+ customers.push(customer);
+ showToast('زبون جديد وصل إلى المحل!');
+}
+function showToast(message:string){
+ toastEl.textContent=message;toastEl.classList.remove('hidden');
+ window.setTimeout(()=>toastEl.classList.add('hidden'),1900);
+}
+
+// Stations with simple glowing markers
+type StationData={id:Station;name:string;position:THREE.Vector3;mesh:THREE.Object3D;hint:string};
+const stations:StationData[]=[];
+function addStation(id:Station,name:string,x:number,z:number,hint:string,color:string){
+ const base=cylinder(scene,x,.08,z,.48,.48,.12,mat('#30251c'));
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(.52,.035,8,32),new THREE.MeshBasicMaterial({color}));
+ ring.rotation.x=Math.PI/2;ring.position.set(x,.16,z);scene.add(ring);
+ const marker=new THREE.Group();marker.position.set(x,.2,z);scene.add(marker);
+ const orb=sphere(marker,0,.7,0,.13,new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.8}));
+ stations.push({id,name,position:new THREE.Vector3(x,0,z),mesh:marker,hint});
+}
+addStation('dough','محطة العجين',-3.6,-1.7,'افرد العجينة','0xffc66d');
+addStation('filling','محطة الحشوة',-1.2,-1.7,'أضف الحشوة','0xe78b54');
+addStation('griddle','الطاجين',3.4,-2.9,'اطهُ المحجوبة','0xff7040');
+addStation('serve','التقديم',-1.8,-4.1,'قدّم الطلب للزبون','0x7ee0a0');
+
+// Game state
+let money=0, reputation=100, completed=0, gameStep:GameStep=0, started=false;
+let currentCustomer:Customer|null=null;
+let cookingTime=0;
+let isCooked=false;
+let toastCooldown=0;
+const keys=new Set<string>();
+let yaw=0, pitch=.22, pointerLocked=false;
+const clock=new THREE.Clock();
+const desiredCamera=new THREE.Vector3();
+
+function updateHud(){
+ moneyEl.textContent=String(money);repEl.textContent=String(reputation);ordersEl.textContent=String(completed);
+ const names=['افرد العجينة','أضف الحشوة','اطهُ المحجوبة','قدّم الطلب'];
+ orderText.textContent=currentCustomer?`محجوبة واحدة · ${names[gameStep]}`:'بانتظار زبون جديد';
+ stepsEl.innerHTML='';
+ for(let i=0;i<4;i++){const d=document.createElement('div');d.className='step'+(i<gameStep?' done':'');stepsEl.append(d);}
+}
+function stationAction(station:StationData){
+ if(!currentCustomer){showToast('انتظر وصول زبون لبدء الطلب.');return;}
+ const expected:Station[]=['dough','filling','griddle','serve'];
+ if(station.id!==expected[gameStep]){
+  showToast('ليس هذا هو المكان الصحيح للخطوة التالية!');
+  reputation=Math.max(0,reputation-1);updateHud();return;
+ }
+ if(station.id==='dough'){isCooked=false;showToast('رائع! فردت العجينة بنجاح.');}
+ if(station.id==='filling')showToast('أضفت الطماطم والبصل والفلفل.');
+ if(station.id==='griddle'){
+   showToast('المحجوبة على الطاجين... انتظر لحظة!');
+   cookingTime=1.5;isCooked=false;griddleGlow.intensity=4;
+ }
+ if(station.id==='serve'){
+   if(!isCooked){showToast('انتظر حتى تنضج المحجوبة على الطاجين!');return;}
+   money+=150;completed++;reputation=Math.min(100,reputation+2);
+   showToast('صحة! تم بيع المحجوبة مقابل 150 دج.');
+   currentCustomer.state='leaving';currentCustomer.target.set(currentCustomer.group.position.x,0,10.5);
+   currentCustomer=null;gameStep=0;
+ }
+ if(station.id!=='griddle'&&station.id!=='serve')gameStep=(gameStep+1) as GameStep;
+ else if(station.id==='griddle')gameStep=3;
+ updateHud();
+}
+function interact(){
+ let nearest:StationData|null=null;let distance=2.1;
+ for(const s of stations){const d=player.position.distanceTo(s.position);if(d<distance){nearest=s;distance=d;}}
+ if(nearest)stationAction(nearest);else showToast('اقترب من إحدى محطات العمل للتفاعل معها.');
+}
+
+window.addEventListener('keydown',e=>{
+ keys.add(e.key.toLowerCase());
+ if(e.key.toLowerCase()==='e'&&started)interact();
+});
+window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+renderer.domElement.addEventListener('click',()=>{if(started&&!pointerLocked)renderer.domElement.requestPointerLock();});
+document.addEventListener('pointerlockchange',()=>{pointerLocked=document.pointerLockElement===renderer.domElement;});
+document.addEventListener('mousemove',e=>{
+ if(!pointerLocked)return;
+ yaw-=e.movementX*.0025;pitch=THREE.MathUtils.clamp(pitch+e.movementY*.0018,-.1,.75);
+});
+startButton.addEventListener('click',()=>{
+ started=true;startScreen.classList.add('hidden');renderer.domElement.requestPointerLock();
+ showToast('أهلاً بك! استعد لخدمة أول زبون.');
+});
+
+function updatePlayer(dt:number){
+ if(!started)return;
+ const forward=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0);
+ const side=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0);
+ const moving=forward!==0||side!==0;
+ const speed=(keys.has('shift')?5.5:3.4);
+ const direction=new THREE.Vector3(side,0,-forward);
+ direction.applyAxisAngle(new THREE.Vector3(0,1,0),yaw).normalize();
+ if(moving){
+   player.position.addScaledVector(direction,speed*dt);
+   player.position.x=THREE.MathUtils.clamp(player.position.x,-6.8,6.8);
+   player.position.z=THREE.MathUtils.clamp(player.position.z,-5.4,10.5);
+   player.rotation.y=Math.atan2(direction.x,direction.z);
+   const t=clock.elapsedTime*10;
+   legs[0].rotation.x=Math.sin(t)*.65;legs[1].rotation.x=-Math.sin(t)*.65;
+   arms[0].rotation.x=-Math.sin(t)*.35;arms[1].rotation.x=Math.sin(t)*.35;
+ }else{
+   legs.forEach(l=>l.rotation.x=THREE.MathUtils.damp(l.rotation.x,0,10,dt));
+   arms.forEach(a=>a.rotation.x=THREE.MathUtils.damp(a.rotation.x,0,10,dt));
+ }
+}
+function updateCamera(dt:number){
+ const offset=new THREE.Vector3(Math.sin(yaw)*5,3.1+pitch*2,Math.cos(yaw)*5);
+ desiredCamera.copy(player.position).add(offset);
+ camera.position.lerp(desiredCamera,1-Math.exp(-5*dt));
+ const look=player.position.clone().add(new THREE.Vector3(0,1.25,0));
+ camera.lookAt(look);
+}
+function updateCustomers(dt:number){
+ customerTimer-=dt;
+ if(customerTimer<=0){spawnCustomer();customerTimer=12+Math.random()*8;}
+ for(const c of [...customers]){
+  const delta=c.target.clone().sub(c.group.position);delta.y=0;
+  if(delta.length()>.08){c.group.position.addScaledVector(delta.normalize(),dt*1.35);c.group.rotation.y=Math.atan2(delta.x,delta.z);}
+  else if(c.state==='arriving'){
+    c.state='waiting';
+    if(!currentCustomer){currentCustomer=c;gameStep=0;updateHud();showToast('طلب جديد: محجوبة واحدة!');}
+  }
+  if(c.state==='leaving'&&c.group.position.z>9.5){scene.remove(c.group);customers.splice(customers.indexOf(c),1);}
+ }
+ if(!currentCustomer){
+  const next=customers.find(c=>c.state==='waiting');
+  if(next){currentCustomer=next;gameStep=0;updateHud();showToast('الزبون التالي، طلب جديد!');}
+ }
+ if(currentCustomer&&currentCustomer.state==='waiting'){
+  currentCustomer.patience-=dt;
+  if(currentCustomer.patience<=0){
+   reputation=Math.max(0,reputation-8);currentCustomer.state='leaving';currentCustomer.target.set(currentCustomer.group.position.x,0,10.5);currentCustomer=null;gameStep=0;updateHud();showToast('غادر الزبون بسبب طول الانتظار!');
+  }
+ }
+}
+function updateStations(){
+ let nearest:StationData|null=null;let dmin=2.1;
+ for(const s of stations){const d=player.position.distanceTo(s.position);if(d<dmin){nearest=s;dmin=d;}}
+ if(nearest){
+  promptEl.textContent=`اضغط E — ${nearest.hint}`;
+  promptEl.classList.remove('hidden');
+ }else promptEl.classList.add('hidden');
+}
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=Math.min(clock.getDelta(),.04);
+ updatePlayer(dt);updateCamera(dt);updateCustomers(dt);updateStations();
+ if(cookingTime>0){
+  cookingTime-=dt;
+  if(cookingTime<=0){isCooked=true;griddleGlow.intensity=0;showToast('نضجت المحجوبة! انتقل إلى محطة التقديم.');}
+ }
+ // Station markers gently float
+ for(const s of stations)s.mesh.position.y=.2+Math.sin(clock.elapsedTime*2+s.position.x)*.08;
+ renderer.render(scene,camera);
+}
+updateHud();
+camera.position.set(0,4,8);camera.lookAt(0,1,0);
+animate();
+
+window.addEventListener('resize',()=>{
+ camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);
+});

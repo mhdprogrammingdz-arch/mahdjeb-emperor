@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>محل المحاجب | Mhadjeb Simulator 3D</title>
+  </head>
+  <body>
+    <div id="app">
+      <div id="hud">
+        <div class="brand">🥘 محل المحاجب <small>نسخة تجريبية</small></div>
+        <div class="stats">
+          <div>💰 <span id="money">0</span> دج</div>
+          <div>⭐ <span id="reputation">100</span>%</div>
+          <div>📦 الطلبات: <span id="orders">0</span></div>
+        </div>
+      </div>
+      <div id="help">
+        <strong>طريقة اللعب</strong>
+        <span>WASD / الأسهم: الحركة</span>
+        <span>الماوس: تدوير الكاميرا</span>
+        <span>Shift: الجري</span>
+        <span>E: التفاعل مع المحطة</span>
+      </div>
+      <div id="prompt" class="hidden"></div>
+      <div id="toast" class="hidden"></div>
+      <div id="order-card">
+        <div class="order-title">📋 طلب الزبون</div>
+        <div id="order-text">لا يوجد طلب حاليًا</div>
+        <div class="steps" id="steps"></div>
+      </div>
+      <div id="crosshair">+</div>
+      <div id="start-screen">
+        <div class="panel">
+          <div class="eyebrow">SIMULATOR 3D · ALGERIA</div>
+          <h1>محل المحاجب</h1>
+          <p>أدر محلك، حضّر المحاجب، وأسعد زبائنك.</p>
+          <button id="start-button">ابدأ اللعب</button>
+          <small>انقر داخل اللعبة لتفعيل التحكم بالماوس · Esc لتحريره</small>
+        </div>
+      </div>
+      <div id="interaction-flash"></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
