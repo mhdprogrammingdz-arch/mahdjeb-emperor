@@ -20,3 +20,9 @@ canvas{display:block}
 button{border:0;border-radius:12px;padding:13px 42px;background:linear-gradient(135deg,#f4c36b,#c77a27);font:900 17px 'Cairo';color:#28190b;cursor:pointer;margin:16px 0;box-shadow:0 7px 22px #0005}
 button:hover{filter:brightness(1.1);transform:translateY(-1px)}.panel small{display:block;color:#ad9b82;font-size:11px}
 @media(max-width:650px){#hud{top:8px;left:8px;right:8px;flex-wrap:wrap}.brand{font-size:15px}.stats{gap:9px;padding:9px;font-size:11px}#order-card{top:100px;right:8px;width:180px;font-size:12px}#help{bottom:8px;right:8px;font-size:10px}.panel{padding:24px}.panel h1{font-size:38px}}
+
+/* Mobile game controls */
+#mobile-controls{display:none;position:absolute;inset:auto 12px 14px 12px;align-items:end;justify-content:space-between;pointer-events:none;z-index:6;direction:ltr}
+#move-pad{display:grid;gap:5px;pointer-events:auto}#move-pad>button{margin:0;width:54px;height:48px;padding:0}#move-pad>div{display:flex;gap:5px}#move-pad>div button{margin:0;width:54px;height:48px;padding:0}#mobile-action{pointer-events:auto;margin:0;padding:15px 20px;border-radius:50%;width:76px;height:76px;font-size:14px}
+#order-card{max-height:34vh;overflow:auto;line-height:1.9}
+@media(max-width:800px),(pointer:coarse){#mobile-controls{display:flex}#help{display:none}#prompt{bottom:112px;max-width:70vw;text-align:center;font-size:12px}#order-card{top:auto;bottom:108px;right:8px;width:min(46vw,230px);font-size:10px;padding:8px}#hud{gap:6px}.stats{gap:7px;font-size:10px}}
