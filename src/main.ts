@@ -392,6 +392,51 @@ let cashTendered=0;
 let changeDue=0;
 let cookingTime=0;
 let isCooked=false;
+let cookStage=0,flipDone=false,cookTotalTime=0,cookQuality=100;
+const cookingPanel=document.createElement('section');
+cookingPanel.id='cooking-panel';cookingPanel.className='hidden';
+cookingPanel.innerHTML='<div class="cooking-head"><strong>تحضير المحجوبة</strong><span id="cook-progress-label">الخطوة 1 من 3</span></div><p id="cook-instruction">افرد العجينة حتى تصبح رقيقة</p><div class="cook-progress"><i id="cook-progress-fill"></i></div><button id="cook-action" type="button">افرد العجينة</button><small id="cook-tip">اتبع الخطوات بالترتيب، والطاهي يساعدك.</small>';
+app.append(cookingPanel);
+const cookAction=cookingPanel.querySelector<HTMLButtonElement>('#cook-action')!;
+const cookInstruction=cookingPanel.querySelector<HTMLElement>('#cook-instruction')!;
+const cookProgressLabel=cookingPanel.querySelector<HTMLElement>('#cook-progress-label')!;
+const cookProgressFill=cookingPanel.querySelector<HTMLElement>('#cook-progress-fill')!;
+const cookTip=cookingPanel.querySelector<HTMLElement>('#cook-tip')!;
+function showCookingStage(){
+ const labels=['افرد العجينة','أضف الحشوة','ضعها على الطاجين'];
+ const hints=['افرد العجينة حتى تصبح رقيقة ومتساوية.','أضف الحشوة المناسبة للطلب واغلق الأطراف.','ضع المحجوبة على الطاجين الساخن.'];
+ cookProgressLabel.textContent='الخطوة '+(cookStage+1)+' من 3';
+ cookInstruction.textContent=hints[cookStage]??'المحجوبة على الطاجين، اقلبها في الوقت المناسب.';
+ cookAction.textContent=labels[cookStage]??'قلب المحجوبة';
+ cookProgressFill.style.width=(cookStage/3*100)+'%';
+}
+cookAction.addEventListener('click',()=>{
+ if(!currentCustomer||!orderAccepted)return;
+ if(cookStage<2){
+  cookStage++;showCookingStage();playShopSound('cook');
+  drawSpeechBubble(sellerBubble,cookStage===1?'نفرش العجينة مليح، هكذا تجي خفيفة!':'نزيد الحشوة ونسكرها، بالصحة!');
+  return;
+ }
+ if(cookStage===2){
+  cookStage=3;gameStep=2;flipDone=false;
+  cookingTime=Math.max(7,10-equipmentLevel*.8-staffMembers.length*.6);
+  cookTotalTime=cookingTime;griddleGlow.intensity=4;
+  cookInstruction.textContent='المحجوبة راهي تطيب! راقب الشريط واقلبها في الوسط.';
+  cookAction.textContent='قلب المحجوبة';
+  cookProgressLabel.textContent='الطهي · 0%';
+  cookTip.textContent='اقلبها عندما يصل الشريط إلى 50% حتى لا تتحرق.';
+  showToast('وضعت المحجوبة على الطاجين! راقبها واقلبها في الوقت المناسب.');
+  return;
+ }
+ if(cookStage===3&&!flipDone){
+  cookQuality=(cookingTime>cookTotalTime*.35||cookingTime<cookTotalTime*.12)?85:100;
+  flipDone=true;playShopSound('cook');
+  cookAction.disabled=true;cookAction.textContent='تُطهى الجهة الثانية...';
+  cookTip.textContent=cookQuality===100?'ممتاز! قلبتها في الوقت المناسب.':'قلبتها خارج الوقت المثالي؛ انتبه للمحجوبة القادمة.';
+  drawSpeechBubble(sellerBubble,'نقلبها باش تطيب من الجهتين!');
+ }
+});
+
 let toastCooldown=0;
 const keys=new Set<string>();
 let touchLookX=0,touchLookY=0;
@@ -574,15 +619,15 @@ dialogueAccept.addEventListener('click',()=>{
   const servings=currentCustomer.order.reduce((sum,line)=>sum+line.quantity,0);
   if(servings>ingredientStock){showToast('المكونات لا تكفي! افتح إدارة المحل واشترِ مكونات إضافية.');dialoguePanel.classList.remove('hidden');return;}
   ingredientStock-=servings;refreshManagement();if(ingredientStock===0)showToast('نفد المخزون! افتح إدارة المحل واشترِ مكونات جديدة.');else if(ingredientStock<=5)showToast('تنبيه: مخزون المحل منخفض، بقيت '+ingredientStock+' حصص.');
-  gameStep=2;isCooked=false;cookingTime=Math.max(1.3,3.2-equipmentLevel*.45-staffMembers.length*.4);griddleGlow.intensity=4;playShopSound('cook');
-  showToast('الطاهي بدأ التحضير والطهي تلقائياً!');refreshRequestInboxes();
+  gameStep=1;isCooked=false;cookingTime=0;cookStage=0;flipDone=false;cookQuality=100;cookAction.disabled=false;showCookingStage();cookingPanel.classList.remove('hidden');griddleGlow.intensity=0;
+  showToast('ابدأ بفرد العجينة، ثم أضف الحشوة وضعها على الطاجين.');refreshRequestInboxes();
   updateHud();
 });
 dialogueCancel.addEventListener('click',()=>{
  if(!currentCustomer)return;
  currentCustomer.state='leaving';currentCustomer.target.set(currentCustomer.group.position.x,0,10.5);
  drawSpeechBubble(currentCustomer.bubble,'لا بأس، ربما مرة أخرى.');
- currentCustomer=null;orderAccepted=false;gameStep=0;dialoguePanel.classList.add('hidden');
+ currentCustomer=null;orderAccepted=false;gameStep=0;cookingPanel.classList.add('hidden');dialoguePanel.classList.add('hidden');
  showToast('ألغيت الطلب، والزبون يغادر المحل.');refreshRequestInboxes();updateHud();
 });
 
@@ -607,7 +652,7 @@ function finishSale(){
  money+=orderTotal-ingredientExpense;completed++;reputation=Math.min(100,reputation+2);refreshManagement();
  currentCustomer.state='leaving';
  currentCustomer.target.set(currentCustomer.group.position.x,0,10.5);
- currentCustomer=null;orderAccepted=false;gameStep=0;paymentPanel.classList.add('hidden');dialoguePanel.classList.add('hidden');
+ currentCustomer=null;orderAccepted=false;gameStep=0;cookingPanel.classList.add('hidden');paymentPanel.classList.add('hidden');dialoguePanel.classList.add('hidden');
  showToast(`تم البيع بنجاح! استلمت ${cashTendered} دج وأعدت ${changeDue} دج.`);refreshRequestInboxes();
  updateHud();
 }
@@ -636,7 +681,7 @@ function stationAction(_station:StationData){
  showToast('الطاهي يتكفل بالتحضير والطهي تلقائياً.');
 }
 function interact(){
- if(!dialoguePanel.classList.contains('hidden')||!paymentPanel.classList.contains('hidden'))return;
+ if(!dialoguePanel.classList.contains('hidden')||!paymentPanel.classList.contains('hidden')||!cookingPanel.classList.contains('hidden'))return;
  let nearest:StationData|null=null;let distance=2.1;
  for(const s of stations){const d=player.position.distanceTo(s.position);if(d<distance){nearest=s;distance=d;}}
  if(nearest)stationAction(nearest);else showToast('اقترب من إحدى محطات العمل للتفاعل معها.');
@@ -744,11 +789,18 @@ function animate(){
  updatePlayer(dt);updateCamera(dt);updateCustomers(dt);updateHiring(dt);updatePayroll(dt);updateStations();
  if(cookingTime>0){
   cookingTime-=dt;
+  const progress=1-cookingTime/Math.max(.01,cookTotalTime);
+  cookProgressFill.style.width=(progress*100)+'%';
+  cookProgressLabel.textContent='الطهي · '+Math.round(progress*100)+'%';
+  if(!flipDone&&progress>=.5){cookInstruction.textContent='وصلت للنصف! اقلب المحجوبة الآن.';cookAction.disabled=false;cookAction.textContent='اقلب المحجوبة الآن';}
   if(cookingTime<=0){
    isCooked=true;griddleGlow.intensity=0;playShopSound('cook');
+   cookProgressFill.style.width='100%';cookInstruction.textContent='المحجوبة طابت! جودة التحضير '+cookQuality+'%.';
+   cookAction.disabled=true;cookAction.textContent='جاهزة للتقديم';
    drawSpeechBubble(sellerBubble,activeDialogue.ready);
    if(currentCustomer)drawSpeechBubble(currentCustomer.bubble,'يعطيك الصحة!');
    showToast('المحاجب جاهزة! استلم المبلغ من الزبون.');
+   window.setTimeout(()=>cookingPanel.classList.add('hidden'),1000);
    openPayment();
   }
  }
