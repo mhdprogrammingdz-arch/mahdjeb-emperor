@@ -344,14 +344,23 @@ const salaryPerWorker=80;
 const payrollInterval=90;
 let payrollTimer=payrollInterval;
 const managementButton=document.createElement('button');
-managementButton.id='management-toggle';managementButton.type='button';managementButton.textContent='إدارة المحل';
+managementButton.id='management-toggle';managementButton.type='button';managementButton.innerHTML='إدارة المحل <span id="stock-warning-badge" class="stock-warning-badge hidden">!</span>';
 const managementPanel=document.createElement('section');managementPanel.id='management-panel';managementPanel.className='hidden';
-managementPanel.innerHTML='<div class="management-head"><strong>إدارة محل المحاجب</strong><button id="management-close" type="button" aria-label="إغلاق">×</button></div><p>رأس المال والمخزون والتطوير والأسعار</p><div class="payroll-status" id="payroll-status">أجرة كل موظف: 80 دج كل 90 ثانية</div><div class="management-stats"><span>المخزون: <b id="stock-count">24</b> حصة</span><span>تكلفة الحصة: <b>32 دج</b></span></div><div class="management-actions"><button id="buy-stock" type="button">شراء مكونات +20 · 400 دج</button><button id="upgrade-griddle" type="button">تطوير الطاجين · 900 دج</button><button id="applicant-now" type="button">استقبال مترشح للعمل</button></div><h3>فريق العمل</h3><div id="staff-list"></div><h3>حدد أسعار المحاجب</h3><div id="price-editor"></div><small>المترشحون يزورون المحل تلقائياً أيضاً.</small>';
+managementPanel.innerHTML='<div class="management-head"><strong>إدارة محل المحاجب</strong><button id="management-close" type="button" aria-label="إغلاق">×</button></div><p>رأس المال والمخزون والتطوير والأسعار</p><div id="stock-alert" class="stock-alert hidden" role="status"></div><div class="payroll-status" id="payroll-status">أجرة كل موظف: 80 دج كل 90 ثانية</div><div class="management-stats"><span>المخزون: <b id="stock-count">24</b> حصة</span><span>تكلفة الحصة: <b>32 دج</b></span></div><div class="management-actions"><button id="buy-stock" type="button">شراء مكونات +20 · 400 دج</button><button id="upgrade-griddle" type="button">تطوير الطاجين · 900 دج</button><button id="applicant-now" type="button">استقبال مترشح للعمل</button></div><h3>فريق العمل</h3><div id="staff-list"></div><h3>حدد أسعار المحاجب</h3><div id="price-editor"></div><small>المترشحون يزورون المحل تلقائياً أيضاً.</small>';
 app.append(managementButton,managementPanel);
 managementButton.addEventListener('click',()=>managementPanel.classList.toggle('hidden'));
 managementPanel.querySelector('#management-close')!.addEventListener('click',()=>managementPanel.classList.add('hidden'));
 function refreshManagement(){
  const stock=managementPanel.querySelector<HTMLElement>('#stock-count');if(stock)stock.textContent=String(ingredientStock);
+ const stockBadge=managementButton.querySelector<HTMLElement>('#stock-warning-badge');
+ const stockAlert=managementPanel.querySelector<HTMLElement>('#stock-alert');
+ const stockLow=ingredientStock<=5;
+ if(stockBadge){stockBadge.classList.toggle('hidden',!stockLow);stockBadge.textContent=ingredientStock===0?'!':String(ingredientStock);}
+ if(stockAlert){
+  stockAlert.classList.toggle('hidden',!stockLow);
+  stockAlert.classList.toggle('out-of-stock',ingredientStock===0);
+  stockAlert.textContent=ingredientStock===0?'نفد مخزون المحل! اشترِ مكونات جديدة قبل قبول طلب آخر.':`تنبيه: المخزون منخفض، بقيت ${ingredientStock} حصص فقط. اشترِ مكونات إضافية قريباً.`;
+ }
  const payrollStatus=managementPanel.querySelector<HTMLElement>('#payroll-status');if(payrollStatus)payrollStatus.textContent=`راتب الموظف: ${salaryPerWorker} دج كل 90 ثانية · الدفعة القادمة بعد ${Math.ceil(payrollTimer)} ثانية`;
  const staffList=managementPanel.querySelector<HTMLElement>('#staff-list');if(staffList){staffList.innerHTML='';staffMembers.forEach(worker=>{const card=document.createElement('div');card.className='staff-card';const info=document.createElement('span');info.textContent=worker.name+' · '+worker.role+' · المعنويات '+worker.morale+'%';const actions=document.createElement('div');actions.className='staff-actions';const slap=document.createElement('button');slap.type='button';slap.textContent='صفعة كرتونية';slap.addEventListener('click',()=>slapEmployee(worker.id));const fire=document.createElement('button');fire.type='button';fire.textContent='طرد';fire.addEventListener('click',()=>fireEmployee(worker.id));actions.append(slap,fire);card.append(info,actions);staffList.append(card);});if(!staffMembers.length)staffList.textContent='لا يوجد موظفون حالياً.';}
  const editor=managementPanel.querySelector<HTMLElement>('#price-editor');if(!editor)return;editor.innerHTML='';
@@ -548,7 +557,7 @@ dialogueAccept.addEventListener('click',()=>{
   setCustomerGesture(currentCustomer,'order');
   const servings=currentCustomer.order.reduce((sum,line)=>sum+line.quantity,0);
   if(servings>ingredientStock){showToast('المكونات لا تكفي! افتح إدارة المحل واشترِ مكونات إضافية.');dialoguePanel.classList.remove('hidden');return;}
-  ingredientStock-=servings;refreshManagement();
+  ingredientStock-=servings;refreshManagement();if(ingredientStock===0)showToast('نفد المخزون! افتح إدارة المحل واشترِ مكونات جديدة.');else if(ingredientStock<=5)showToast('تنبيه: مخزون المحل منخفض، بقيت '+ingredientStock+' حصص.');
   gameStep=2;isCooked=false;cookingTime=Math.max(1.3,3.2-equipmentLevel*.45-staffMembers.length*.4);griddleGlow.intensity=4;playShopSound('cook');
   showToast('الطاهي بدأ التحضير والطهي تلقائياً!');refreshRequestInboxes();
   updateHud();
