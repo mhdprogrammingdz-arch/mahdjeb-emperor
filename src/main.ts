@@ -44,11 +44,12 @@ scene.background = new THREE.Color(0xb9c5c7);
 scene.fog = new THREE.Fog(0xb9c5c7, 16, 38);
 
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 100);
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const isMobileDevice = matchMedia('(max-width: 800px), (pointer: coarse)').matches;
+const renderer = new THREE.WebGLRenderer({ antialias: !isMobileDevice, powerPreference: 'high-performance' });
 renderer.setSize(innerWidth, innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.setPixelRatio(Math.min(devicePixelRatio, isMobileDevice ? 1.25 : 1.6));
+renderer.shadowMap.enabled = !isMobileDevice;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.1;
@@ -67,8 +68,8 @@ const materials = {
 
 scene.add(new THREE.HemisphereLight(0xe8f2ff, 0x796044, 2.0));
 const sun = new THREE.DirectionalLight(0xffe2b5, 3.1);
-sun.position.set(-5, 10, 7); sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.position.set(-5, 10, 7); sun.castShadow = !isMobileDevice;
+sun.shadow.mapSize.set(isMobileDevice ? 512 : 1024, isMobileDevice ? 512 : 1024);
 sun.shadow.camera.left = -12; sun.shadow.camera.right = 12;
 sun.shadow.camera.top = 12; sun.shadow.camera.bottom = -12;
 scene.add(sun);
@@ -294,7 +295,7 @@ const customers:Customer[]=[];
 const customerColors=[mat('#8d4638'),mat('#426c50'),mat('#66558b'),mat('#b17a32')];
 let customerTimer=14;
 function spawnCustomer(){
- if(!started||customers.length>=3)return;
+ if(!started||customers.length>=(isMobileDevice?2:3+helperLevel))return;
  const look=customerLooks[Math.floor(Math.random()*customerLooks.length)];
  const c=makeCustomer(look);c.scale.setScalar(look.height);
  c.position.set((Math.random()-.5)*2,0,5.8);scene.add(c);
@@ -335,7 +336,25 @@ addStation('griddle','الطاجين',3.4,-2.9,'اطهُ المحجوبة','0xff
 addStation('serve','التقديم',-1.8,-4.1,'قدّم الطلب للزبون','0x7ee0a0');
 
 // Game state
-let money=0, reputation=100, completed=0, gameStep:GameStep=0, started=false;
+let money=2000, reputation=100, completed=0, gameStep:GameStep=0, started=false;
+let ingredientStock=24, equipmentLevel=0, helperLevel=0;
+const ingredientCostPerServing=32;
+const managementButton=document.createElement('button');
+managementButton.id='management-toggle';managementButton.type='button';managementButton.textContent='إدارة المحل';
+const managementPanel=document.createElement('section');managementPanel.id='management-panel';managementPanel.className='hidden';
+managementPanel.innerHTML='<div class="management-head"><strong>إدارة محل المحاجب</strong><button id="management-close" type="button" aria-label="إغلاق">×</button></div><p>رأس المال والمخزون والتطوير والأسعار</p><div class="management-stats"><span>المخزون: <b id="stock-count">24</b> حصة</span><span>تكلفة الحصة: <b>32 دج</b></span></div><div class="management-actions"><button id="buy-stock" type="button">شراء مكونات +20 · 400 دج</button><button id="upgrade-griddle" type="button">تطوير الطاجين · 900 دج</button><button id="hire-helper" type="button">توظيف مساعد · 1200 دج</button></div><h3>حدد أسعار المحاجب</h3><div id="price-editor"></div><small>تُطبق الأسعار الجديدة على الطلبات القادمة.</small>';
+app.append(managementButton,managementPanel);
+managementButton.addEventListener('click',()=>managementPanel.classList.toggle('hidden'));
+managementPanel.querySelector('#management-close')!.addEventListener('click',()=>managementPanel.classList.add('hidden'));
+function refreshManagement(){
+ const stock=managementPanel.querySelector<HTMLElement>('#stock-count');if(stock)stock.textContent=String(ingredientStock);
+ const editor=managementPanel.querySelector<HTMLElement>('#price-editor');if(!editor)return;editor.innerHTML='';
+ (Object.keys(productMenu) as ProductId[]).forEach(id=>{const row=document.createElement('label');row.className='price-row';const name=document.createElement('span');name.textContent=productMenu[id].name;const input=document.createElement('input');input.type='number';input.min='50';input.max='1000';input.step='10';input.value=String(productMenu[id].price);input.inputMode='numeric';input.setAttribute('aria-label','سعر '+productMenu[id].name);input.addEventListener('change',()=>{productMenu[id].price=Math.max(50,Math.min(1000,Math.round(Number(input.value)||productMenu[id].price)));input.value=String(productMenu[id].price);showToast('تم تحديث سعر '+productMenu[id].name);});row.append(name,input);editor.append(row);});
+}
+managementPanel.querySelector('#buy-stock')!.addEventListener('click',()=>{if(money<400){showToast('رأس المال لا يكفي لشراء المكونات.');return;}money-=400;ingredientStock+=20;updateHud();refreshManagement();showToast('وصلت مكونات المحاجب: +20 حصة.');});
+managementPanel.querySelector('#upgrade-griddle')!.addEventListener('click',()=>{if(equipmentLevel>=3){showToast('الطاجين وصل لأقصى تطوير!');return;}if(money<900){showToast('تحتاج 900 دج لتطوير الطاجين.');return;}money-=900;equipmentLevel++;updateHud();showToast('تم تطوير الطاجين! وقت الطهي أصبح أسرع.');});
+managementPanel.querySelector('#hire-helper')!.addEventListener('click',()=>{if(helperLevel>=2){showToast('لديك العدد الأقصى من المساعدين.');return;}if(money<1200){showToast('تحتاج 1200 دج لتوظيف مساعد.');return;}money-=1200;helperLevel++;updateHud();showToast('انضم مساعد للمحل، وسيصل الزبائن بوتيرة أفضل.');});
+refreshManagement();
 let orderAccepted=false;
 let currentCustomer:Customer|null=null;
 let orderTotal=0;
@@ -452,7 +471,10 @@ dialogueAccept.addEventListener('click',()=>{
   drawSpeechBubble(currentCustomer.bubble,activeDialogue.waiting);
   drawSpeechBubble(sellerBubble,activeDialogue.accepted);
   setCustomerGesture(currentCustomer,'order');
-  gameStep=2;isCooked=false;cookingTime=3.2;griddleGlow.intensity=4;playShopSound('cook');
+  const servings=currentCustomer.order.reduce((sum,line)=>sum+line.quantity,0);
+  if(servings>ingredientStock){showToast('المكونات لا تكفي! افتح إدارة المحل واشترِ مكونات إضافية.');dialoguePanel.classList.remove('hidden');return;}
+  ingredientStock-=servings;refreshManagement();
+  gameStep=2;isCooked=false;cookingTime=Math.max(1.5,3.2-equipmentLevel*.45);griddleGlow.intensity=4;playShopSound('cook');
   showToast('الطاهي بدأ التحضير والطهي تلقائياً!');
   updateHud();
 });
@@ -481,7 +503,7 @@ function finishSale(){
  playShopSound('cash');
  drawSpeechBubble(currentCustomer.bubble,activeDialogue.thanks);
  setCustomerGesture(currentCustomer,'thanks');
- money+=orderTotal;completed++;reputation=Math.min(100,reputation+2);
+ money+=orderTotal;completed++;reputation=Math.min(100,reputation+2);refreshManagement();
  currentCustomer.state='leaving';
  currentCustomer.target.set(currentCustomer.group.position.x,0,10.5);
  currentCustomer=null;orderAccepted=false;gameStep=0;paymentPanel.classList.add('hidden');dialoguePanel.classList.add('hidden');
@@ -568,7 +590,6 @@ function updatePlayer(dt:number){
  if(!started)return;
  legs.forEach(l=>l.rotation.x=THREE.MathUtils.damp(l.rotation.x,0,10,dt));
  arms.forEach((a,i)=>a.rotation.x=THREE.MathUtils.damp(a.rotation.x,i===1?-0.12:0.08,8,dt));
- return;
  const forward=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0)+joystickVector.y;
  const side=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)+joystickVector.x;
  const moving=forward!==0||side!==0;
@@ -598,7 +619,7 @@ function updateCamera(dt:number){
 function updateCustomers(dt:number){
  if(!started)return;
  customerTimer-=dt;
- if(customerTimer<=0){spawnCustomer();customerTimer=12+Math.random()*8;}
+ if(customerTimer<=0){spawnCustomer();customerTimer=Math.max(6,12+Math.random()*8-helperLevel*2);}
  for(const c of [...customers]){
   const delta=c.target.clone().sub(c.group.position);delta.y=0;
   if(delta.length()>.08){
@@ -687,5 +708,5 @@ camera.position.set(0,4,8);camera.lookAt(0,1,0);
 animate();
 
 window.addEventListener('resize',()=>{
- camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);
+ camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isMobileDevice?1.25:1.6));
 });
