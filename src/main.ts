@@ -168,9 +168,9 @@ function makeCustomer(shirt:THREE.Material, pants:THREE.Material) {
 type Customer={group:THREE.Group; state:'arriving'|'waiting'|'leaving'; target:THREE.Vector3; patience:number; color:number; order:OrderLine[]};
 const customers:Customer[]=[];
 const customerColors=[mat('#8d4638'),mat('#426c50'),mat('#66558b'),mat('#b17a32')];
-let customerTimer=3;
+let customerTimer=14;
 function spawnCustomer(){
- if(customers.length>=3)return;
+ if(!started||customers.length>=3)return;
  const c=makeCustomer(customerColors[Math.floor(Math.random()*customerColors.length)],materials.pants);
  c.position.set((Math.random()-.5)*2,0,10.2);scene.add(c);
  const ids: ProductId[]=['classic','chicken','meat','cheese'];
@@ -301,7 +301,8 @@ renderer.domElement.addEventListener('touchmove',e=>{
 },{passive:true});
 startButton.addEventListener('click',()=>{
  started=true;startScreen.classList.add('hidden');renderer.domElement.requestPointerLock();
- showToast('أهلاً بك! استعد لخدمة أول زبون.');
+ customerTimer=14;spawnCustomer();
+ showToast('أهلاً بك! أول زبون دخل المحل، اقترب منه وانتظر ظهور طلبه.');
 });
 
 function updatePlayer(dt:number){
@@ -333,11 +334,12 @@ function updateCamera(dt:number){
  camera.lookAt(look);
 }
 function updateCustomers(dt:number){
+ if(!started)return;
  customerTimer-=dt;
  if(customerTimer<=0){spawnCustomer();customerTimer=12+Math.random()*8;}
  for(const c of [...customers]){
   const delta=c.target.clone().sub(c.group.position);delta.y=0;
-  if(delta.length()>.08){c.group.position.addScaledVector(delta.normalize(),dt*1.35);c.group.rotation.y=Math.atan2(delta.x,delta.z);}
+  if(delta.length()>.08){c.group.position.addScaledVector(delta.normalize(),dt*1.9);c.group.rotation.y=Math.atan2(delta.x,delta.z);}
   else if(c.state==='arriving'){
     c.state='waiting';
     if(!currentCustomer){currentCustomer=c;gameStep=0;updateHud();showToast('طلب الزبون جاهز! راجع الأصناف والكميات في لوحة الطلب.');}
