@@ -165,8 +165,9 @@ for(const x of [-.42,.42]){
 function makeCustomer(shirt:THREE.Material, pants:THREE.Material) {
  const g=new THREE.Group();
  const body=new THREE.Mesh(new THREE.CapsuleGeometry(.27,.5,5,10),shirt);body.position.y=1.05;body.castShadow=true;g.add(body);
- sphere(g,0,1.78,0,.23,materials.skin);
+ const head=sphere(g,0,1.78,0,.23,materials.skin);
  const hair=sphere(g,0,1.91,-.015,.235,materials.dark);hair.scale.y=.45;
+ g.userData.customerBody=body;g.userData.customerHead=head;g.userData.customerHair=hair;
  const legs:THREE.Group[]=[];
  for(const x of[-.13,.13]){
   const leg=new THREE.Group();leg.position.set(x,.7,0);g.add(leg);
@@ -181,6 +182,23 @@ function makeCustomer(shirt:THREE.Material, pants:THREE.Material) {
  g.userData.walkLegs=legs;g.userData.walkArms=arms;
  return g;
 }
+function poseCustomer(group:THREE.Group,seated:boolean){
+ const body=group.userData.customerBody as THREE.Mesh;
+ const head=group.userData.customerHead as THREE.Mesh;
+ const hair=group.userData.customerHair as THREE.Mesh;
+ body.position.y=seated?.82:1.05;head.position.y=seated?1.55:1.78;hair.position.y=seated?1.68:1.91;
+ const legs=group.userData.walkLegs as THREE.Group[];
+ const arms=group.userData.walkArms as THREE.Group[];
+ legs.forEach((leg,i)=>{leg.rotation.x=seated?-.95:0;leg.rotation.z=0;});
+ arms.forEach((arm,i)=>{arm.rotation.x=seated?-.28:0;});
+ group.position.y=seated?.48:0;
+ group.userData.isSeated=seated;
+}
+const waitingSeats=[
+ new THREE.Vector3(4.55,0,.35),
+ new THREE.Vector3(6.35,0,1.35),
+ new THREE.Vector3(4.55,0,2.35)
+];
 // Waiting corner: a low wooden table and four sturdy chairs.
 const waitingSet=new THREE.Group();scene.add(waitingSet);
 box(waitingSet,5.45,.72,1.35,1.75,.14,1.25,materials.woodLight);
@@ -192,7 +210,7 @@ for(const [x,z,rot] of [[5.45,.35,0],[5.45,2.35,Math.PI],[4.35,1.35,Math.PI/2],[
  for(const lx of[-.28,.28])for(const lz of[-.25,.25])box(chair,lx,.23,lz,.09,.46,.09,materials.wood);
 }
 type SpeechBubble={sprite:THREE.Sprite;canvas:HTMLCanvasElement;ctx:CanvasRenderingContext2D;texture:THREE.CanvasTexture};
-type Customer={group:THREE.Group; state:'arriving'|'waiting'|'leaving'; target:THREE.Vector3; patience:number; color:number; order:OrderLine[]; bubble:SpeechBubble};
+type Customer={group:THREE.Group; state:'arriving'|'waiting'|'leaving'; target:THREE.Vector3; patience:number; color:number; order:OrderLine[]; bubble:SpeechBubble;seatSlot:number};
 function createSpeechBubble(parent:THREE.Group):SpeechBubble{
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=192;
  const ctx=canvas.getContext('2d')!;
@@ -239,7 +257,9 @@ function spawnCustomer(){
  const lineCount=1+Math.floor(Math.random()*3);
  const chosen=ids.sort(()=>Math.random()-.5).slice(0,lineCount);
  const order=chosen.map(id=>({id,name:productMenu[id].name,price:productMenu[id].price,quantity:1+Math.floor(Math.random()*3)}));
- const customer={group:c,state:'arriving' as const,target:new THREE.Vector3((customers.length-1)*1.1-1.1,0,1.0),patience:120,color:0,order,bubble:createSpeechBubble(c)};
+ const seatSlot=customers.length%waitingSeats.length;
+ const target=currentCustomer?waitingSeats[seatSlot].clone():new THREE.Vector3(-1.1,0,1.0);
+ const customer={group:c,state:'arriving' as const,target,patience:120,color:0,order,bubble:createSpeechBubble(c),seatSlot};
  drawSpeechBubble(customer.bubble,'السلام عليكم! نحب نطلب محاجب.');
  playShopSound('arrival');
  customers.push(customer);
@@ -441,33 +461,55 @@ function updateCustomers(dt:number){
  for(const c of [...customers]){
   const delta=c.target.clone().sub(c.group.position);delta.y=0;
   if(delta.length()>.08){
-   c.group.position.addScaledVector(delta.normalize(),dt*1.9);c.group.rotation.y=Math.atan2(delta.x,delta.z);
+   if(c.group.userData.isSeated)poseCustomer(c.group,false);
+   c.group.position.addScaledVector(delta.normalize(),dt*1.9);
+   c.group.rotation.y=Math.atan2(delta.x,delta.z);
    const walk=clock.elapsedTime*9+c.group.position.x;
-   const legs=c.group.userData.walkLegs as THREE.Group[]|undefined;
-   const arms=c.group.userData.walkArms as THREE.Group[]|undefined;
-   legs?.forEach((leg,i)=>leg.rotation.x=Math.sin(walk+i*Math.PI)*.62);
-   arms?.forEach((arm,i)=>arm.rotation.x=-Math.sin(walk+i*Math.PI)*.38);
+   const legs=c.group.userData.walkLegs as THREE.Group[];
+   const arms=c.group.userData.walkArms as THREE.Group[];
+   legs.forEach((leg,i)=>leg.rotation.x=Math.sin(walk+i*Math.PI)*.62);
+   arms.forEach((arm,i)=>arm.rotation.x=-Math.sin(walk+i*Math.PI)*.38);
    c.group.position.y=Math.abs(Math.sin(walk*2))*.035;
   }else{
-   const legs=c.group.userData.walkLegs as THREE.Group[]|undefined;
-   const arms=c.group.userData.walkArms as THREE.Group[]|undefined;
-   legs?.forEach(leg=>leg.rotation.x=THREE.MathUtils.damp(leg.rotation.x,0,9,dt));
-   arms?.forEach(arm=>arm.rotation.x=THREE.MathUtils.damp(arm.rotation.x,0,9,dt));
-  }
-  else if(c.state==='arriving'){
+   const legs=c.group.userData.walkLegs as THREE.Group[];
+   const arms=c.group.userData.walkArms as THREE.Group[];
+   legs.forEach(leg=>leg.rotation.x=THREE.MathUtils.damp(leg.rotation.x,0,9,dt));
+   arms.forEach(arm=>arm.rotation.x=THREE.MathUtils.damp(arm.rotation.x,0,9,dt));
+   if(c.state==='waiting'&&c!==currentCustomer&&!c.group.userData.isSeated){
+    poseCustomer(c.group,true);
+    c.group.rotation.y=Math.PI;
+    drawSpeechBubble(c.bubble,'سأنتظر دوري، شكراً.');
+   }
+   if(c.state==='arriving'){
     c.state='waiting';
-    if(!currentCustomer){currentCustomer=c;gameStep=0;drawSpeechBubble(c.bubble,c.order.map(line=>line.name+' × '+line.quantity).join('، '));updateHud();showToast('الزبون: السلام عليكم! هذا هو طلبي، من فضلك.');}
+    if(!currentCustomer){
+     currentCustomer=c;c.target.set(-1.1,0,1.0);
+     drawSpeechBubble(c.bubble,c.order.map(line=>line.name+' × '+line.quantity).join('، '));
+     gameStep=0;updateHud();showToast('الزبون: السلام عليكم! هذا هو طلبي، من فضلك.');
+    }else{
+     c.target.copy(waitingSeats[c.seatSlot]);
+     drawSpeechBubble(c.bubble,'سأنتظر دوري، شكراً.');
+    }
+   }
   }
   if(c.state==='leaving'&&c.group.position.z>9.5){scene.remove(c.group);customers.splice(customers.indexOf(c),1);}
  }
  if(!currentCustomer){
   const next=customers.find(c=>c.state==='waiting');
-  if(next){currentCustomer=next;gameStep=0;drawSpeechBubble(next.bubble,next.order.map(line=>line.name+' × '+line.quantity).join('، '));updateHud();showToast('الزبون التالي: تفضل، هذا طلبي من فضلك.');}
+  if(next){
+   currentCustomer=next;
+   if(next.group.userData.isSeated)poseCustomer(next.group,false);
+   next.target.set(-1.1,0,1.0);
+   drawSpeechBubble(next.bubble,next.order.map(line=>line.name+' × '+line.quantity).join('، '));
+   gameStep=0;updateHud();showToast('الزبون التالي: تفضل، هذا طلبي من فضلك.');
+  }
  }
  if(currentCustomer&&currentCustomer.state==='waiting'){
   currentCustomer.patience-=dt;
   if(currentCustomer.patience<=0){
-   reputation=Math.max(0,reputation-8);currentCustomer.state='leaving';currentCustomer.target.set(currentCustomer.group.position.x,0,10.5);currentCustomer=null;gameStep=0;updateHud();showToast('غادر الزبون بسبب طول الانتظار!');
+   reputation=Math.max(0,reputation-8);currentCustomer.state='leaving';
+   currentCustomer.target.set(currentCustomer.group.position.x,0,10.5);
+   currentCustomer=null;gameStep=0;updateHud();showToast('غادر الزبون بسبب طول الانتظار!');
   }
  }
 }
