@@ -22,6 +22,11 @@ const orderText = document.querySelector<HTMLDivElement>('#order-text')!;
 const stepsEl = document.querySelector<HTMLDivElement>('#steps')!;
 const startScreen = document.querySelector<HTMLDivElement>('#start-screen')!;
 const startButton = document.querySelector<HTMLButtonElement>('#start-button')!;
+const paymentPanel = document.querySelector<HTMLDivElement>('#payment-panel')!;
+const paymentTotal = document.querySelector<HTMLSpanElement>('#payment-total')!;
+const cashInput = document.querySelector<HTMLInputElement>('#cash-input')!;
+const paymentMessage = document.querySelector<HTMLDivElement>('#payment-message')!;
+const paymentForm = document.querySelector<HTMLFormElement>('#payment-form')!;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xb9c5c7);
@@ -229,6 +234,44 @@ function updateHud(){
  stepsEl.innerHTML='';
  for(let i=0;i<4;i++){const d=document.createElement('div');d.className='step'+(i<gameStep?' done':'');stepsEl.append(d);}
 }
+function openPayment(){
+ if(!currentCustomer)return;
+ orderTotal=currentCustomer.order.reduce((sum,line)=>sum+line.price*line.quantity,0);
+ paymentTotal.textContent=String(orderTotal);
+ cashInput.value=String(Math.ceil(orderTotal/100)*100);
+ paymentMessage.textContent='أدخل المبلغ الذي سلّمه الزبون ثم أكد استلامه.';
+ paymentMessage.className='';
+ paymentPanel.classList.remove('hidden');
+ cashInput.focus();
+}
+function finishSale(){
+ if(!currentCustomer)return;
+ money+=orderTotal;completed++;reputation=Math.min(100,reputation+2);
+ currentCustomer.state='leaving';
+ currentCustomer.target.set(currentCustomer.group.position.x,0,10.5);
+ currentCustomer=null;gameStep=0;paymentPanel.classList.add('hidden');
+ showToast(`تم البيع بنجاح! استلمت ${cashTendered} دج وأعدت ${changeDue} دج.`);
+ updateHud();
+}
+paymentForm.addEventListener('submit',e=>{
+ e.preventDefault();
+ if(!currentCustomer)return;
+ cashTendered=Math.floor(Number(cashInput.value));
+ if(!Number.isFinite(cashTendered)||cashTendered<orderTotal){
+  paymentMessage.textContent=`المبلغ غير كافٍ. المجموع ${orderTotal} دج، اطلب من الزبون مبلغًا أكبر أو مساويًا.`;
+  paymentMessage.className='error';return;
+ }
+ changeDue=cashTendered-orderTotal;
+ paymentMessage.textContent=`الباقي للزبون: ${changeDue} دج. اضغط تأكيد لإنهاء البيع.`;
+ paymentMessage.className='success';
+ const confirm=paymentForm.querySelector<HTMLButtonElement>('[type="submit"]')!;
+ if(confirm.dataset.confirming==='true'){finishSale();confirm.dataset.confirming='false';confirm.textContent='تأكيد استلام المبلغ';return;}
+ confirm.dataset.confirming='true';confirm.textContent='تأكيد البيع وإرجاع الباقي';
+});
+cashInput.addEventListener('input',()=>{
+ const confirm=paymentForm.querySelector<HTMLButtonElement>('[type="submit"]')!;
+ confirm.dataset.confirming='false';confirm.textContent='تأكيد استلام المبلغ';
+});
 function stationAction(station:StationData){
  if(!currentCustomer){showToast('انتظر وصول زبون لبدء الطلب.');return;}
  const expected:Station[]=['dough','filling','griddle','serve'];
@@ -244,12 +287,9 @@ function stationAction(station:StationData){
  }
  if(station.id==='serve'){
    if(!isCooked){showToast('انتظر حتى تنضج المحجوبة على الطاجين!');return;}
-   money+=orderTotal;completed++;reputation=Math.min(100,reputation+2);
-   cashTendered=Math.ceil(orderTotal/100)*100;
-   changeDue=cashTendered-orderTotal;
-   showToast(`تم البيع: ${orderTotal} دج · استلمت ${cashTendered} دج · أعد ${changeDue} دج`);
-   currentCustomer.state='leaving';currentCustomer.target.set(currentCustomer.group.position.x,0,10.5);
-   currentCustomer=null;gameStep=0;
+   openPayment();
+   updateHud();
+   return;
  }
  if(station.id!=='griddle'&&station.id!=='serve')gameStep=(gameStep+1) as GameStep;
  else if(station.id==='griddle')gameStep=3;
@@ -263,7 +303,7 @@ function interact(){
 
 window.addEventListener('keydown',e=>{
  keys.add(e.key.toLowerCase());
- if(e.key.toLowerCase()==='e'&&started)interact();
+ if(e.key.toLowerCase()==='e'&&started&&paymentPanel.classList.contains('hidden'))interact();
 });
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 renderer.domElement.addEventListener('click',()=>{if(started&&!pointerLocked)renderer.domElement.requestPointerLock();});
@@ -290,7 +330,7 @@ mobileControls.querySelectorAll<HTMLButtonElement>('[data-dir]').forEach(button=
  const stop=()=>setDirection(dir,false);
  button.addEventListener('pointerup',stop);button.addEventListener('pointercancel',stop);button.addEventListener('lostpointercapture',stop);
 });
-mobileControls.querySelector<HTMLButtonElement>('#mobile-action')!.addEventListener('click',()=>{if(started)interact();});
+mobileControls.querySelector<HTMLButtonElement>('#mobile-action')!.addEventListener('click',()=>{if(started&&paymentPanel.classList.contains('hidden'))interact();});
 let lastTouchX=0,lastTouchY=0;
 renderer.domElement.addEventListener('touchstart',e=>{if(e.touches.length){lastTouchX=e.touches[0].clientX;lastTouchY=e.touches[0].clientY;}},{passive:true});
 renderer.domElement.addEventListener('touchmove',e=>{
@@ -306,7 +346,7 @@ startButton.addEventListener('click',()=>{
 });
 
 function updatePlayer(dt:number){
- if(!started)return;
+ if(!started||!paymentPanel.classList.contains('hidden'))return;
  const forward=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0)+joystickVector.y;
  const side=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)+joystickVector.x;
  const moving=forward!==0||side!==0;
