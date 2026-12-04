@@ -94,3 +94,5 @@ body:has(#dialogue-panel:not(.hidden)){overflow:hidden}
 .applicant-actions button{margin:0;padding:11px 6px;font-size:13px}
 .applicant-actions button:first-child{background:#604039;color:#fff0d1}
 @media(max-width:520px){.staff-actions button{font-size:10px;padding:7px 3px}.applicant-box{padding:17px}.applicant-actions button{font-size:11px}}
+
+.payroll-status{padding:9px 11px;border:1px solid #d8a85b55;border-radius:10px;background:#d8a85b12;color:#ffd27f;font-size:12px;font-weight:800;line-height:1.8}
