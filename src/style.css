@@ -188,3 +188,62 @@ button{margin:8px 0;padding:10px 20px;font-size:13px}
  .stats{gap:3px;font-size:8px}
  .brand{font-size:10px}
 }
+
+
+/* Keep the customer order actions reachable on short mobile screens. */
+#dialogue-panel{
+ position:fixed;
+ inset:auto 8px max(10px,env(safe-area-inset-bottom)) 8px;
+ z-index:40;
+ max-height:78dvh;
+ place-items:end center;
+ pointer-events:none;
+}
+.dialogue-box{
+ width:min(100%,430px);
+ max-height:78dvh;
+ overflow-y:auto;
+ overscroll-behavior:contain;
+ padding-bottom:8px;
+}
+.dialogue-actions{
+ position:sticky;
+ bottom:0;
+ z-index:3;
+ padding:9px 0 max(9px,env(safe-area-inset-bottom));
+ background:linear-gradient(180deg,rgba(35,25,17,.94),rgba(35,25,17,1));
+}
+.dialogue-actions button{
+ min-height:48px;
+ font-size:14px;
+ touch-action:manipulation;
+}
+#dialogue-accept{
+ min-height:52px;
+ font-weight:900;
+ box-shadow:0 4px 16px rgba(233,168,59,.28);
+}
+@media(max-width:520px),(pointer:coarse){
+ #dialogue-panel{
+  inset:auto 6px max(12px,env(safe-area-inset-bottom)) 6px;
+  max-height:78dvh;
+ }
+ .dialogue-box{
+  width:100%;
+  max-height:78dvh;
+  padding:12px 11px 6px;
+  gap:8px;
+ }
+ .dialogue-actions{
+  grid-template-columns:.85fr 1.4fr;
+  gap:8px;
+  margin:0 -2px;
+ }
+ .dialogue-actions button{
+  min-height:50px;
+  padding:10px 7px;
+  font-size:12px;
+  line-height:1.35;
+ }
+ #dialogue-accept{font-size:13px}
+}
