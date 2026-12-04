@@ -3,6 +3,14 @@ import './style.css';
 
 type Station = 'dough' | 'filling' | 'griddle' | 'serve';
 type GameStep = 0 | 1 | 2 | 3;
+type ProductId = 'classic' | 'chicken' | 'meat' | 'cheese';
+type OrderLine = { id: ProductId; name: string; quantity: number; price: number };
+const productMenu: Record<ProductId, { name: string; price: number }> = {
+  classic: { name: 'محجوبة عادية', price: 150 },
+  chicken: { name: 'محجوبة بالدجاج', price: 200 },
+  meat: { name: 'محجوبة باللحم', price: 250 },
+  cheese: { name: 'محجوبة بالجبن', price: 180 }
+};
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const moneyEl = document.querySelector<HTMLSpanElement>('#money')!;
@@ -157,7 +165,7 @@ function makeCustomer(shirt:THREE.Material, pants:THREE.Material) {
  box(g,0,.42,0,.33,.65,.28,pants);
  return g;
 }
-type Customer={group:THREE.Group; state:'arriving'|'waiting'|'leaving'; target:THREE.Vector3; patience:number; color:number};
+type Customer={group:THREE.Group; state:'arriving'|'waiting'|'leaving'; target:THREE.Vector3; patience:number; color:number; order:OrderLine[]};
 const customers:Customer[]=[];
 const customerColors=[mat('#8d4638'),mat('#426c50'),mat('#66558b'),mat('#b17a32')];
 let customerTimer=3;
@@ -165,7 +173,11 @@ function spawnCustomer(){
  if(customers.length>=3)return;
  const c=makeCustomer(customerColors[Math.floor(Math.random()*customerColors.length)],materials.pants);
  c.position.set((Math.random()-.5)*2,0,10.2);scene.add(c);
- const customer={group:c,state:'arriving' as const,target:new THREE.Vector3((customers.length-1)*1.1-1.1,0,1.0),patience:90,color:0};
+ const ids: ProductId[]=['classic','chicken','meat','cheese'];
+ const lineCount=1+Math.floor(Math.random()*3);
+ const chosen=ids.sort(()=>Math.random()-.5).slice(0,lineCount);
+ const order=chosen.map(id=>({id,name:productMenu[id].name,price:productMenu[id].price,quantity:1+Math.floor(Math.random()*3)}));
+ const customer={group:c,state:'arriving' as const,target:new THREE.Vector3((customers.length-1)*1.1-1.1,0,1.0),patience:120,color:0,order};
  customers.push(customer);
  showToast('زبون جديد وصل إلى المحل!');
 }
@@ -193,10 +205,15 @@ addStation('serve','التقديم',-1.8,-4.1,'قدّم الطلب للزبون'
 // Game state
 let money=0, reputation=100, completed=0, gameStep:GameStep=0, started=false;
 let currentCustomer:Customer|null=null;
+let orderTotal=0;
+let cashTendered=0;
+let changeDue=0;
 let cookingTime=0;
 let isCooked=false;
 let toastCooldown=0;
 const keys=new Set<string>();
+let touchLookX=0,touchLookY=0;
+let joystickVector={x:0,y:0};
 let yaw=0, pitch=.22, pointerLocked=false;
 const clock=new THREE.Clock();
 const desiredCamera=new THREE.Vector3();
@@ -204,7 +221,11 @@ const desiredCamera=new THREE.Vector3();
 function updateHud(){
  moneyEl.textContent=String(money);repEl.textContent=String(reputation);ordersEl.textContent=String(completed);
  const names=['افرد العجينة','أضف الحشوة','اطهُ المحجوبة','قدّم الطلب'];
- orderText.textContent=currentCustomer?`محجوبة واحدة · ${names[gameStep]}`:'بانتظار زبون جديد';
+ if(currentCustomer){
+  orderTotal=currentCustomer.order.reduce((sum,line)=>sum+line.price*line.quantity,0);
+  const lines=currentCustomer.order.map(line=>`${line.name} × ${line.quantity} = ${line.price*line.quantity} دج`).join(' · ');
+  orderText.textContent=`${lines} | المجموع: ${orderTotal} دج | ${names[gameStep]}`;
+ }else orderText.textContent='بانتظار زبون جديد';
  stepsEl.innerHTML='';
  for(let i=0;i<4;i++){const d=document.createElement('div');d.className='step'+(i<gameStep?' done':'');stepsEl.append(d);}
 }
@@ -223,8 +244,10 @@ function stationAction(station:StationData){
  }
  if(station.id==='serve'){
    if(!isCooked){showToast('انتظر حتى تنضج المحجوبة على الطاجين!');return;}
-   money+=150;completed++;reputation=Math.min(100,reputation+2);
-   showToast('صحة! تم بيع المحجوبة مقابل 150 دج.');
+   money+=orderTotal;completed++;reputation=Math.min(100,reputation+2);
+   cashTendered=Math.ceil(orderTotal/100)*100;
+   changeDue=cashTendered-orderTotal;
+   showToast(`تم البيع: ${orderTotal} دج · استلمت ${cashTendered} دج · أعد ${changeDue} دج`);
    currentCustomer.state='leaving';currentCustomer.target.set(currentCustomer.group.position.x,0,10.5);
    currentCustomer=null;gameStep=0;
  }
@@ -249,6 +272,33 @@ document.addEventListener('mousemove',e=>{
  if(!pointerLocked)return;
  yaw-=e.movementX*.0025;pitch=THREE.MathUtils.clamp(pitch+e.movementY*.0018,-.1,.75);
 });
+// Touch-friendly virtual joystick and camera drag.
+const mobileControls=document.createElement('div');
+mobileControls.id='mobile-controls';
+mobileControls.innerHTML='<div id="move-pad"><button data-dir="up" aria-label="للأمام">▲</button><div><button data-dir="left" aria-label="يسار">◀</button><button data-dir="down" aria-label="للخلف">▼</button><button data-dir="right" aria-label="يمين">▶</button></div></div><button id="mobile-action">تفاعل</button>';
+app.append(mobileControls);
+const setDirection=(dir:string,on:boolean)=>{
+ const amount=on?1:0;
+ if(dir==='up')joystickVector.y=-amount;
+ if(dir==='down')joystickVector.y=amount;
+ if(dir==='left')joystickVector.x=-amount;
+ if(dir==='right')joystickVector.x=amount;
+};
+mobileControls.querySelectorAll<HTMLButtonElement>('[data-dir]').forEach(button=>{
+ const dir=button.dataset.dir!;
+ button.addEventListener('pointerdown',e=>{e.preventDefault();button.setPointerCapture(e.pointerId);setDirection(dir,true);});
+ const stop=()=>setDirection(dir,false);
+ button.addEventListener('pointerup',stop);button.addEventListener('pointercancel',stop);button.addEventListener('lostpointercapture',stop);
+});
+mobileControls.querySelector<HTMLButtonElement>('#mobile-action')!.addEventListener('click',()=>{if(started)interact();});
+let lastTouchX=0,lastTouchY=0;
+renderer.domElement.addEventListener('touchstart',e=>{if(e.touches.length){lastTouchX=e.touches[0].clientX;lastTouchY=e.touches[0].clientY;}},{passive:true});
+renderer.domElement.addEventListener('touchmove',e=>{
+ if(!started||e.touches.length!==1)return;
+ const touch=e.touches[0];const dx=touch.clientX-lastTouchX,dy=touch.clientY-lastTouchY;
+ if(touch.clientX>innerWidth*.35){yaw-=dx*.006;pitch=THREE.MathUtils.clamp(pitch+dy*.004,-.1,.75);}
+ lastTouchX=touch.clientX;lastTouchY=touch.clientY;
+},{passive:true});
 startButton.addEventListener('click',()=>{
  started=true;startScreen.classList.add('hidden');renderer.domElement.requestPointerLock();
  showToast('أهلاً بك! استعد لخدمة أول زبون.');
@@ -256,8 +306,8 @@ startButton.addEventListener('click',()=>{
 
 function updatePlayer(dt:number){
  if(!started)return;
- const forward=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0);
- const side=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0);
+ const forward=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0)-joystickVector.y;
+ const side=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)+joystickVector.x;
  const moving=forward!==0||side!==0;
  const speed=(keys.has('shift')?5.5:3.4);
  const direction=new THREE.Vector3(side,0,-forward);
@@ -290,13 +340,13 @@ function updateCustomers(dt:number){
   if(delta.length()>.08){c.group.position.addScaledVector(delta.normalize(),dt*1.35);c.group.rotation.y=Math.atan2(delta.x,delta.z);}
   else if(c.state==='arriving'){
     c.state='waiting';
-    if(!currentCustomer){currentCustomer=c;gameStep=0;updateHud();showToast('طلب جديد: محجوبة واحدة!');}
+    if(!currentCustomer){currentCustomer=c;gameStep=0;updateHud();showToast('طلب الزبون جاهز! راجع الأصناف والكميات في لوحة الطلب.');}
   }
   if(c.state==='leaving'&&c.group.position.z>9.5){scene.remove(c.group);customers.splice(customers.indexOf(c),1);}
  }
  if(!currentCustomer){
   const next=customers.find(c=>c.state==='waiting');
-  if(next){currentCustomer=next;gameStep=0;updateHud();showToast('الزبون التالي، طلب جديد!');}
+  if(next){currentCustomer=next;gameStep=0;updateHud();showToast('الزبون التالي: طلب متعدد الأصناف.');}
  }
  if(currentCustomer&&currentCustomer.state==='waiting'){
   currentCustomer.patience-=dt;
