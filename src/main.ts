@@ -164,11 +164,32 @@ for(const x of [-.42,.42]){
 // Customer builder
 function makeCustomer(shirt:THREE.Material, pants:THREE.Material) {
  const g=new THREE.Group();
- const body=new THREE.Mesh(new THREE.CapsuleGeometry(.27,.5,4,8),shirt);body.position.y=1.05;body.castShadow=true;g.add(body);
+ const body=new THREE.Mesh(new THREE.CapsuleGeometry(.27,.5,5,10),shirt);body.position.y=1.05;body.castShadow=true;g.add(body);
  sphere(g,0,1.78,0,.23,materials.skin);
  const hair=sphere(g,0,1.91,-.015,.235,materials.dark);hair.scale.y=.45;
- box(g,0,.42,0,.33,.65,.28,pants);
+ const legs:THREE.Group[]=[];
+ for(const x of[-.13,.13]){
+  const leg=new THREE.Group();leg.position.set(x,.7,0);g.add(leg);
+  box(leg,0,-.2,0,.14,.46,.16,pants);box(leg,0,-.44,.045,.17,.1,.25,materials.black);legs.push(leg);
+ }
+ const arms:THREE.Group[]=[];
+ for(const x of[-.32,.32]){
+  const arm=new THREE.Group();arm.position.set(x,1.42,0);g.add(arm);
+  const sleeve=cylinder(arm,0,-.2,0,.085,.095,.38,shirt,12);sleeve.rotation.z=x<0?-.12:.12;
+  sphere(arm,0,-.42,0,.085,materials.skin);arms.push(arm);
+ }
+ g.userData.walkLegs=legs;g.userData.walkArms=arms;
  return g;
+}
+// Waiting corner: a low wooden table and four sturdy chairs.
+const waitingSet=new THREE.Group();scene.add(waitingSet);
+box(waitingSet,5.45,.72,1.35,1.75,.14,1.25,materials.woodLight);
+for(const x of[4.72,6.18])for(const z of[.88,1.82])box(waitingSet,x,.34,z,.12,.68,.12,materials.wood);
+for(const [x,z,rot] of [[5.45,.35,0],[5.45,2.35,Math.PI],[4.35,1.35,Math.PI/2],[6.55,1.35,-Math.PI/2]] as [number,number,number][]){
+ const chair=new THREE.Group();chair.position.set(x,0,z);chair.rotation.y=rot;waitingSet.add(chair);
+ box(chair,0,.48,0,.72,.12,.7,materials.woodLight);
+ box(chair,0,.95,-.29,.72,.82,.12,materials.wood);
+ for(const lx of[-.28,.28])for(const lz of[-.25,.25])box(chair,lx,.23,lz,.09,.46,.09,materials.wood);
 }
 type SpeechBubble={sprite:THREE.Sprite;canvas:HTMLCanvasElement;ctx:CanvasRenderingContext2D;texture:THREE.CanvasTexture};
 type Customer={group:THREE.Group; state:'arriving'|'waiting'|'leaving'; target:THREE.Vector3; patience:number; color:number; order:OrderLine[]; bubble:SpeechBubble};
@@ -419,7 +440,20 @@ function updateCustomers(dt:number){
  if(customerTimer<=0){spawnCustomer();customerTimer=12+Math.random()*8;}
  for(const c of [...customers]){
   const delta=c.target.clone().sub(c.group.position);delta.y=0;
-  if(delta.length()>.08){c.group.position.addScaledVector(delta.normalize(),dt*1.9);c.group.rotation.y=Math.atan2(delta.x,delta.z);c.group.position.y=Math.abs(Math.sin(clock.elapsedTime*7+c.group.position.x))*.035;}
+  if(delta.length()>.08){
+   c.group.position.addScaledVector(delta.normalize(),dt*1.9);c.group.rotation.y=Math.atan2(delta.x,delta.z);
+   const walk=clock.elapsedTime*9+c.group.position.x;
+   const legs=c.group.userData.walkLegs as THREE.Group[]|undefined;
+   const arms=c.group.userData.walkArms as THREE.Group[]|undefined;
+   legs?.forEach((leg,i)=>leg.rotation.x=Math.sin(walk+i*Math.PI)*.62);
+   arms?.forEach((arm,i)=>arm.rotation.x=-Math.sin(walk+i*Math.PI)*.38);
+   c.group.position.y=Math.abs(Math.sin(walk*2))*.035;
+  }else{
+   const legs=c.group.userData.walkLegs as THREE.Group[]|undefined;
+   const arms=c.group.userData.walkArms as THREE.Group[]|undefined;
+   legs?.forEach(leg=>leg.rotation.x=THREE.MathUtils.damp(leg.rotation.x,0,9,dt));
+   arms?.forEach(arm=>arm.rotation.x=THREE.MathUtils.damp(arm.rotation.x,0,9,dt));
+  }
   else if(c.state==='arriving'){
     c.state='waiting';
     if(!currentCustomer){currentCustomer=c;gameStep=0;drawSpeechBubble(c.bubble,c.order.map(line=>line.name+' × '+line.quantity).join('، '));updateHud();showToast('الزبون: السلام عليكم! هذا هو طلبي، من فضلك.');}
