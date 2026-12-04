@@ -151,7 +151,7 @@ for(let i=0;i<4;i++){
 box(scene,5.9,.08,-1.0,.1,.1,8,materials.wood,false);
 
 // Player model
-const player=new THREE.Group();scene.add(player);player.position.set(0,0,2.5);
+const player=new THREE.Group();scene.add(player);player.position.set(2.05,0,-1.75);player.rotation.y=-Math.PI/4;
 const playerBody=new THREE.Group();player.add(playerBody);
 const torso= new THREE.Mesh(new THREE.CapsuleGeometry(.32,.55,5,10),materials.shirt);
 torso.position.y=1.18;torso.castShadow=true;playerBody.add(torso);
@@ -262,6 +262,8 @@ function drawSpeechBubble(bubble:SpeechBubble,message:string){
  lines.slice(0,3).forEach((part,i)=>ctx.fillText(part,256,58+i*42));
  texture.needsUpdate=true;
 }
+const sellerBubble=createSpeechBubble(player);
+drawSpeechBubble(sellerBubble,'دروك حبيبي!');
 const audioContext=new (window.AudioContext|| (window as any).webkitAudioContext)();
 function playShopSound(kind:'arrival'|'cook'|'cash'){
  if(audioContext.state==='suspended')void audioContext.resume();
@@ -337,7 +339,7 @@ const desiredCamera=new THREE.Vector3();
 
 function updateHud(){
  moneyEl.textContent=String(money);repEl.textContent=String(reputation);ordersEl.textContent=String(completed);
- const names=['افرد العجينة','أضف الحشوة','اطهُ المحجوبة','قدّم الطلب'];
+ const names=['استقبال الطلب','تحضير العجين والحشوة','الطهي','استلام الدفع'];
  if(currentCustomer){
   orderTotal=currentCustomer.order.reduce((sum,line)=>sum+line.price*line.quantity,0);
   const lines=currentCustomer.order.map(line=>`${line.name} × ${line.quantity} = ${line.price*line.quantity} دج`).join(' · ');
@@ -368,8 +370,9 @@ function renderDialogueOrder(){
 function openOrderDialogue(customer:Customer){
  if(document.pointerLockElement)document.exitPointerLock();
  currentCustomer=customer;orderAccepted=false;gameStep=0;
- dialogueText.textContent='السلام عليكم! نحب نطلب: '+customer.order.map(line=>line.name+'، '+line.quantity).join('؛ ')+'.';
- dialogueMessage.textContent='يمكنك تعديل الأصناف والكميات قبل قبول الطلب.';
+ dialogueText.textContent='السلام عليكم! أعطيني '+customer.order.map(line=>line.name+'، '+line.quantity).join(' و')+' من فضلك.';
+  drawSpeechBubble(sellerBubble,'مرحبا بيك! واش تحب؟');
+  dialogueMessage.textContent='راجع الطلب ثم اقبله، والطاهي يتكفل بالتحضير والطهي تلقائياً.';
  renderDialogueOrder();dialoguePanel.classList.remove('hidden');
  setCustomerGesture(customer,'order');
  updateHud();
@@ -405,10 +408,12 @@ suggestionReject.addEventListener('click',()=>{
 dialogueAccept.addEventListener('click',()=>{
  if(!currentCustomer||currentCustomer.order.length===0)return;
  orderAccepted=true;dialoguePanel.classList.add('hidden');
- drawSpeechBubble(currentCustomer.bubble,'يعطيك الصحة! حضّرلي طلبي من فضلك.');
- setCustomerGesture(currentCustomer,'order');
- showToast('تم قبول الطلب! ابدأ بتحضير المحاجب.');
- updateHud();
+  drawSpeechBubble(currentCustomer.bubble,'يعطيك الصحة، نستنى محاجبي!');
+  drawSpeechBubble(sellerBubble,'دروك حبيبي، نحضرهالك سخونة!');
+  setCustomerGesture(currentCustomer,'order');
+  gameStep=2;isCooked=false;cookingTime=3.2;griddleGlow.intensity=4;playShopSound('cook');
+  showToast('الطاهي بدأ التحضير والطهي تلقائياً!');
+  updateHud();
 });
 dialogueCancel.addEventListener('click',()=>{
  if(!currentCustomer)return;
@@ -425,8 +430,8 @@ function openPayment(){
  setCustomerGesture(currentCustomer,'pay');
  drawSpeechBubble(currentCustomer.bubble,'تفضل، هذا المبلغ. شكراً!');
  cashInput.value=String(Math.ceil(orderTotal/100)*100);
- paymentMessage.textContent='أدخل المبلغ الذي سلّمه الزبون ثم أكد استلامه.';
- paymentMessage.className='';
+ paymentMessage.textContent='المبلغ مضبوط تلقائياً على قيمة الطلب. يمكنك تغييره إذا دفع الزبون أكثر.';
+  paymentMessage.className='';
  paymentPanel.classList.remove('hidden');
  cashInput.focus();
 }
@@ -451,39 +456,20 @@ paymentForm.addEventListener('submit',e=>{
   paymentMessage.className='error';return;
  }
  changeDue=cashTendered-orderTotal;
- paymentMessage.textContent=`الباقي للزبون: ${changeDue} دج. اضغط تأكيد لإنهاء البيع.`;
- paymentMessage.className='success';
- const confirm=paymentForm.querySelector<HTMLButtonElement>('[type="submit"]')!;
- if(confirm.dataset.confirming==='true'){finishSale();confirm.dataset.confirming='false';confirm.textContent='تأكيد استلام المبلغ';return;}
- confirm.dataset.confirming='true';confirm.textContent='تأكيد البيع وإرجاع الباقي';
+ paymentMessage.textContent=`الباقي للزبون: ${changeDue} دج.`;
+  paymentMessage.className='success';
+  finishSale();
 });
 cashInput.addEventListener('input',()=>{
  const confirm=paymentForm.querySelector<HTMLButtonElement>('[type="submit"]')!;
  confirm.dataset.confirming='false';confirm.textContent='تأكيد استلام المبلغ';
 });
-function stationAction(station:StationData){
- if(!currentCustomer){showToast('انتظر وصول زبون لبدء الطلب.');return;}
- if(!orderAccepted){showToast('تحدث مع الزبون واقبل طلبه أولاً.');return;}
- const expected:Station[]=['dough','filling','griddle','serve'];
- if(station.id!==expected[gameStep]){
-  showToast('ليس هذا هو المكان الصحيح للخطوة التالية!');
-  reputation=Math.max(0,reputation-1);updateHud();return;
- }
- if(station.id==='dough'){isCooked=false;showToast('رائع! فردت العجينة بنجاح.');}
- if(station.id==='filling')showToast('أضفت الطماطم والبصل والفلفل.');
- if(station.id==='griddle'){
-   showToast('المحجوبة على الطاجين... انتظر لحظة!');
-   cookingTime=1.5;isCooked=false;griddleGlow.intensity=4;
- }
- if(station.id==='serve'){
-   if(!isCooked){showToast('انتظر حتى تنضج المحجوبة على الطاجين!');return;}
-   openPayment();
-   updateHud();
-   return;
- }
- if(station.id!=='griddle')gameStep=(gameStep+1) as GameStep;
- else gameStep=3;
- updateHud();
+function stationAction(_station:StationData){
+ if(!currentCustomer){showToast('انتظر الزبون القادم.');return;}
+ if(!orderAccepted){showToast('اقبل طلب الزبون أولاً.');return;}
+ if(cookingTime>0){showToast('الطاهي يخدم، المحجوبة راهي تطيب!');return;}
+ if(isCooked){openPayment();return;}
+ showToast('الطاهي يتكفل بالتحضير والطهي تلقائياً.');
 }
 function interact(){
  if(!dialoguePanel.classList.contains('hidden')||!paymentPanel.classList.contains('hidden'))return;
@@ -531,13 +517,17 @@ renderer.domElement.addEventListener('touchmove',e=>{
  lastTouchX=touch.clientX;lastTouchY=touch.clientY;
 },{passive:true});
 startButton.addEventListener('click',()=>{
- started=true;startScreen.classList.add('hidden');renderer.domElement.requestPointerLock();
+ started=true;startScreen.classList.add('hidden');
  customerTimer=14;spawnCustomer();
- void audioContext.resume();showToast('أهلاً بك! أول زبون دخل المحل، اقترب منه وانتظر ظهور طلبه.');
+ void audioContext.resume();drawSpeechBubble(sellerBubble,'مرحبا بيكم! راني هنا عند الطاجين.');
+ showToast('أهلاً بك! الطاهي جاهز لاستقبال الطلبات من مكانه.');
 });
 
 function updatePlayer(dt:number){
- if(!started||!paymentPanel.classList.contains('hidden')||!dialoguePanel.classList.contains('hidden'))return;
+ if(!started)return;
+ legs.forEach(l=>l.rotation.x=THREE.MathUtils.damp(l.rotation.x,0,10,dt));
+ arms.forEach((a,i)=>a.rotation.x=THREE.MathUtils.damp(a.rotation.x,i===1?-0.12:0.08,8,dt));
+ return;
  const forward=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0)+joystickVector.y;
  const side=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)+joystickVector.x;
  const moving=forward!==0||side!==0;
@@ -629,7 +619,7 @@ function updateStations(){
  let nearest:StationData|null=null;let dmin=2.1;
  for(const s of stations){const d=player.position.distanceTo(s.position);if(d<dmin){nearest=s;dmin=d;}}
  if(nearest){
-  promptEl.textContent=`اضغط E — ${nearest.hint}`;
+  promptEl.textContent=currentCustomer?(cookingTime>0?'الطاهي يحضّر طلب الزبون...':isCooked?'المحجوبة جاهزة للدفع':'استقبل الزبون من مكان الطهي'):'الطاهي في انتظار الزبون';
   promptEl.classList.remove('hidden');
  }else promptEl.classList.add('hidden');
 }
@@ -639,7 +629,13 @@ function animate(){
  updatePlayer(dt);updateCamera(dt);updateCustomers(dt);updateStations();
  if(cookingTime>0){
   cookingTime-=dt;
-  if(cookingTime<=0){isCooked=true;griddleGlow.intensity=0;playShopSound('cook');showToast('نضجت المحجوبة! انتقل إلى محطة التقديم.');}
+  if(cookingTime<=0){
+   isCooked=true;griddleGlow.intensity=0;playShopSound('cook');
+   drawSpeechBubble(sellerBubble,'تفضل حبيبي، محجوبتك سخونة!');
+   if(currentCustomer)drawSpeechBubble(currentCustomer.bubble,'يعطيك الصحة!');
+   showToast('المحاجب جاهزة! استلم المبلغ من الزبون.');
+   openPayment();
+  }
  }
  // Station markers gently float
  for(const s of stations)s.mesh.position.y=.2+Math.sin(clock.elapsedTime*2+s.position.x)*.08;
