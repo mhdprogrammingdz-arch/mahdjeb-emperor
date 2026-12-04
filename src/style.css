@@ -74,3 +74,23 @@ body:has(#dialogue-panel:not(.hidden)){overflow:hidden}
 .price-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 9px;border-radius:9px;background:#ffffff0b;font-size:12px}
 .price-row input{width:92px;padding:6px;border:1px solid #9b7544;border-radius:7px;background:#fff8ed;color:#21170e;font:800 14px Cairo;text-align:center}
 @media(max-width:800px),(pointer:coarse){#management-toggle{top:82px;left:8px;padding:8px 10px;font-size:11px}#management-panel{top:120px;left:8px;width:min(330px,calc(100vw - 16px));max-height:62vh;padding:11px;gap:8px}.management-actions button{font-size:11px;padding:8px}}
+
+
+/* Staff recruitment and playful management */
+#staff-list{display:grid;gap:8px}
+.staff-card{display:grid;gap:7px;padding:9px;border-radius:10px;background:#ffffff0b;border:1px solid #d8a85b33;font-size:12px}
+.staff-actions{display:flex;gap:7px}
+.staff-actions button{flex:1;margin:0;padding:7px 5px;font-size:11px}
+.staff-actions button:first-child{background:linear-gradient(135deg,#efb86a,#bd7141)}
+.staff-actions button:last-child{background:#70413a;color:#fff0d1}
+#applicant-panel{position:absolute;inset:0;z-index:20;display:grid;place-items:center;padding:14px;background:#100b08b8}
+#applicant-panel.hidden{display:none!important}
+.applicant-box{width:min(92vw,410px);padding:22px;border:1px solid #d8a85b;border-radius:19px;background:linear-gradient(145deg,#392719,#17110d);box-shadow:0 24px 80px #000b;display:grid;gap:12px;text-align:right;color:#fff0d1}
+.applicant-box>strong{font-size:21px;color:#ffd27f}
+.applicant-box p{margin:0;line-height:1.9}
+.applicant-box label{font-size:13px;color:#e8d4b2}
+.applicant-box textarea{width:100%;min-height:76px;resize:vertical;padding:10px;border:1px solid #b78b50;border-radius:10px;background:#fff8ed;color:#24170d;font:600 14px Cairo}
+.applicant-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.applicant-actions button{margin:0;padding:11px 6px;font-size:13px}
+.applicant-actions button:first-child{background:#604039;color:#fff0d1}
+@media(max-width:520px){.staff-actions button{font-size:10px;padding:7px 3px}.applicant-box{padding:17px}.applicant-actions button{font-size:11px}}
