@@ -311,7 +311,8 @@ box(scene,10.55,1.18,-5.15,1.15,2.36,1.35,materials.cream);box(scene,9.955,1.18,
 for(const y of[.48,.98,1.48,1.92])box(scene,9.91,y,-5.15,.045,.045,1.0,materials.metal,false);
 for(const [x,z] of[[-10.1,-8.7],[10.1,7.2]] as [number,number][]) {cylinder(scene,x,.25,z,.34,.4,.5,materials.red);const leaves=mat('#527b43');for(let i=0;i<5;i++){const leaf=sphere(scene,x+Math.cos(i*Math.PI*2/5)*.2,.85+(i%2)*.12,z+Math.sin(i*Math.PI*2/5)*.2,.22,leaves);leaf.scale.set(.55,1.5,.55);}}
 type SpeechBubble={sprite:THREE.Sprite;canvas:HTMLCanvasElement;ctx:CanvasRenderingContext2D;texture:THREE.CanvasTexture};
-type Customer={group:THREE.Group; state:'arriving'|'waiting'|'dining'|'leaving'; target:THREE.Vector3; patience:number; patienceMax:number; serviceStartedAt:number; color:number; order:OrderLine[]; bubble:SpeechBubble;seatSlot:number;diningUntil:number;suggestion:ProductId|null;personality:'calm'|'energetic'|'impatient'|'friendly';walkSpeed:number};
+type CustomerKind='student'|'worker'|'family'|'negotiator'|'neighbor';
+type Customer={group:THREE.Group; state:'arriving'|'waiting'|'dining'|'leaving'; target:THREE.Vector3; patience:number; patienceMax:number; serviceStartedAt:number; color:number; order:OrderLine[]; bubble:SpeechBubble;seatSlot:number;diningUntil:number;suggestion:ProductId|null;personality:'calm'|'energetic'|'impatient'|'friendly';kind:CustomerKind;walkSpeed:number};
 function createSpeechBubble(parent:THREE.Group):SpeechBubble{
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=192;
  const ctx=canvas.getContext('2d')!;
@@ -358,18 +359,21 @@ function spawnCustomer(){
  const c=makeCustomer(look);c.scale.setScalar(look.height);
  c.position.set((Math.random()-.5)*2,0,7.8);scene.add(c);
  const ids: ProductId[]=['classic','chicken','meat','cheese'];
- const lineCount=1+Math.floor(Math.random()*3);
- const chosen=ids.sort(()=>Math.random()-.5).slice(0,lineCount);
- const order=chosen.map(id=>({id,name:productMenu[id].name,price:productMenu[id].price,quantity:1+Math.floor(Math.random()*3)}));
+ const kinds:CustomerKind[]=['student','worker','family','negotiator','neighbor'];
+ const kind=kinds[Math.floor(Math.random()*kinds.length)];
+ const lineCount=kind==='worker'||kind==='student'||kind==='negotiator'?1:kind==='family'?2+Math.floor(Math.random()*2):1+Math.floor(Math.random()*2);
+ const pool=kind==='student'?['classic','cheese'] as ProductId[]:ids;
+ const chosen=pool.sort(()=>Math.random()-.5).slice(0,lineCount);
+ const order=chosen.map(id=>({id,name:productMenu[id].name,price:productMenu[id].price,quantity:kind==='family'?2:kind==='student'||kind==='worker'?1:1+Math.floor(Math.random()*2)}));
  const occupiedDiningSeats=new Set(customers.filter(item=>item.state==='dining').map(item=>item.seatSlot));
  let seatSlot=diningSeats.findIndex((_,index)=>!occupiedDiningSeats.has(index));if(seatSlot<0)seatSlot=customers.length%diningSeats.length;
  const queueSlot=customers.filter(item=>item.state==='waiting').length%waitingSeats.length;
  const target=currentCustomer?waitingSeats[queueSlot].clone():new THREE.Vector3(-1.1,0,1.0);
  const availableSuggestions=ids.filter(id=>!chosen.includes(id));
  const suggestion=availableSuggestions[Math.floor(Math.random()*availableSuggestions.length)]??null;
- const personality=['calm','energetic','impatient','friendly'][Math.floor(Math.random()*4)] as Customer['personality'];
+ const personality:Customer['personality']=kind==='worker'?'impatient':kind==='family'?'energetic':kind==='neighbor'?'friendly':'calm';
  const patienceMax=personality==='impatient'?62:personality==='calm'?155:personality==='energetic'?92:125;
- const customer={group:c,state:'arriving' as const,target,patience:patienceMax,patienceMax,serviceStartedAt:clock.elapsedTime,color:0,order,bubble:createSpeechBubble(c),seatSlot,diningUntil:0,suggestion,personality,walkSpeed:personality==='energetic'?2.6:personality==='calm'?1.55:2.0};
+ const customer={group:c,state:'arriving' as const,target,patience:patienceMax,patienceMax,serviceStartedAt:clock.elapsedTime,color:0,order,bubble:createSpeechBubble(c),seatSlot,diningUntil:0,suggestion,personality,kind,walkSpeed:personality==='energetic'?2.6:personality==='calm'?1.55:2.0};
  drawSpeechBubble(customer.bubble,activeDialogue.customer);
  playShopSound('arrival');
  customers.push(customer);
@@ -650,9 +654,12 @@ function openOrderDialogue(customer:Customer){
  const banter=banterPairs[Math.floor(Math.random()*banterPairs.length)];
  activeDialogue={...baseDialogue,tease:banter.customer,comeback:banter.seller};
  const teaseLine='\nالزبون: «'+activeDialogue.tease+'»\nالبائع: «'+activeDialogue.comeback+'»';
- dialogueText.textContent='الزبون: «'+activeDialogue.customer+'»\nالبائع: «'+activeDialogue.seller+'»'+teaseLine+'\nالطلب: '+customer.order.map(line=>line.name+' × '+line.quantity).join('، ');
- drawSpeechBubble(customer.bubble,activeDialogue.tease ?? activeDialogue.customer);drawSpeechBubble(sellerBubble,activeDialogue.comeback ?? activeDialogue.seller);
-  dialogueMessage.textContent='راجع الطلب ثم اقبله، والطاهي يتكفل بالتحضير والطهي تلقائياً.';
+ const customerLines:Record<CustomerKind,{label:string;line:string}>={student:{label:'طالب جامعي',line:'خويا ديرلي حسابي، الميزانية تاع الطالب محدودة.'},worker:{label:'عامل مستعجل',line:'خويا راني داخل للخدمة، نحتاجها بسرعة.'},family:{label:'عائلة',line:'نحتاجو كمية تكفي العائلة كامل.'},negotiator:{label:'زبون يساوم',line:'السومة خويا؟ ما تديرليش تخفيض صغير؟'},neighbor:{label:'صديق الحومة',line:'واش راك جارنا؟ جيت نشوف الجديد ونشجعك!'}};
+ const customerKind=customerLines[customer.kind];
+ dialogueText.textContent='زبون: '+customerKind.label+'\nالزبون: «'+customerKind.line+'»\nالبائع: «'+activeDialogue.seller+'»'+teaseLine+'\nالطلب: '+customer.order.map(line=>line.name+' × '+line.quantity).join('، ');
+ drawSpeechBubble(customer.bubble,customerKind.line);drawSpeechBubble(sellerBubble,activeDialogue.comeback ?? activeDialogue.seller);
+ const tutorialTips=['تعليم 1/3: راجع الأصناف والكميات، واستعمل + و− لتعديل الطلب قبل القبول.','تعليم 2/3: جرّب اقتراح إضافة للزبون، فالطلبات العائلية تحتاج كمية أكبر.','تعليم 3/3: بعد الطهي استلم المبلغ، وإذا دفع أكثر احسب الباقي ثم أكد البيع.'];
+ dialogueMessage.textContent=completed<3?tutorialTips[completed]:'راجع الطلب ثم اقبله، والطاهي يتكفل بالتحضير والطهي تلقائياً.';
  renderDialogueOrder();dialoguePanel.classList.remove('hidden');
  setCustomerGesture(customer,'order');
  updateHud();
