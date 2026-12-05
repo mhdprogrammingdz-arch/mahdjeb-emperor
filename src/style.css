@@ -263,3 +263,7 @@ button{margin:8px 0;padding:10px 20px;font-size:13px}
 #start-screen .panel{max-width:420px;text-align:center;background:rgba(34,23,15,.92);border:1px solid rgba(232,184,112,.48);box-shadow:0 18px 60px #0008}
 #start-button{min-height:50px;padding:12px 24px;font-weight:900;letter-spacing:.1px}
 #start-button:disabled{opacity:.8;cursor:wait;filter:saturate(.8)}
+
+/* Cinematic, tactile cooking sequence */
+#cooking-hud{position:absolute;z-index:12;top:calc(env(safe-area-inset-top,0px) + 76px);left:50%;transform:translateX(-50%);width:min(440px,calc(100vw - 28px));padding:11px 14px;border:1px solid #e8bd7a88;border-radius:15px;background:linear-gradient(135deg,#21170feF,#51301feF);color:#fff3dc;box-shadow:0 8px 30px #0008;display:grid;gap:6px;pointer-events:none;text-align:center}#cooking-hud strong{font-size:15px;color:#ffd18a}#cooking-hud span{font-size:12px;line-height:1.5}.cook-progress{height:6px;border-radius:99px;background:#ffffff22;overflow:hidden}.cook-progress i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#e9a54b,#f5d38d);transition:width .25s}
+@media(max-width:600px){#cooking-hud{top:calc(env(safe-area-inset-top,0px) + 64px);padding:9px 11px}#cooking-hud strong{font-size:13px}#cooking-hud span{font-size:11px}}
