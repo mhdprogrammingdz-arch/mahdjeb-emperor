@@ -317,3 +317,7 @@ button{margin:8px 0;padding:10px 20px;font-size:13px}
 .game-over-box button{margin:0;min-height:48px;font-weight:900}
 
 #stock-warning-badge,#stock-alert{display:none!important}
+
+
+/* Remove nonessential static progression and order note cards. */
+#progress-card,#order-card{display:none!important}
