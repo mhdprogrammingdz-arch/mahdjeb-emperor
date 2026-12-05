@@ -376,7 +376,7 @@ function spawnCustomer(){
  refreshRequestInboxes();
  showToast('زبون جديد وصل إلى المحل!');
 }
-let toastTimeout:number|null=null;
+
 function showToast(_message:string){toastEl.classList.add('hidden');}
 
 // Stations with simple glowing markers
