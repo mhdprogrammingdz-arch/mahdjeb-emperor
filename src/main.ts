@@ -495,10 +495,9 @@ function prepareCookingScene(){
  addedCookingIngredients.clear();toppingGroup.clear();cookingDough.visible=true;cookingDough.rotation.set(0,0,0);doughBase.material=doughMaterial;doughSpots.forEach(s=>s.visible=false);
  const needed=new Set<IngredientId>();for(const line of currentCustomer?.order||[]){Object.keys(ingredientRecipes[line.id]).forEach(k=>needed.add(k as IngredientId));}
  requiredCookingIngredients=Array.from(needed).filter(id=>id!=='flour');
- cookingIngredientModels.forEach((model,id)=>{model.visible=needed.has(id);});
+ cookingIngredientModels.forEach((model,id)=>{model.visible=needed.has(id)&&id!=='flour';});
  ingredientTray.visible=true;griddleGlow.intensity=5;orbit.enabled=false;
  updateCookingHud(requiredCookingIngredients.length?'اختر المكونات الطازجة من الصينية وضعها على العجينة':'العجينة جاهزة للطهي');
- camera.position.copy(cookCameraPosition);orbit.target.copy(cookCameraTarget);camera.lookAt(cookCameraTarget);
 }
 function addCookingIngredient(id:IngredientId){
  if(!cookingView||cookingTime>0||isCooked||addedCookingIngredients.has(id)||!requiredCookingIngredients.includes(id))return;
@@ -748,7 +747,6 @@ dialogueCancel.addEventListener('click',()=>{
 
 function openPayment(){
  if(!currentCustomer)return;
- if(cookingView)finishCookingView();
  orderTotal=currentCustomer.order.reduce((sum,line)=>sum+line.price*line.quantity,0);
  paymentTotal.textContent=String(orderTotal);
  setCustomerGesture(currentCustomer,'pay');
@@ -761,6 +759,7 @@ function openPayment(){
 }
 function finishSale(){
  if(!currentCustomer)return;
+ if(cookingView)finishCookingView();
  playShopSound('cash');
  drawSpeechBubble(currentCustomer.bubble,activeDialogue.thanks);
  setCustomerGesture(currentCustomer,'thanks');
