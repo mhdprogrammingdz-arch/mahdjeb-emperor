@@ -132,6 +132,33 @@ const griddleGlow = new THREE.PointLight(0xff8b37, 0, 3);
 griddleGlow.position.set(3.4,1.65,-4.8);scene.add(griddleGlow);
 const steamParticles:THREE.Mesh[]=[];for(let i=0;i<12;i++){const puff=new THREE.Mesh(new THREE.SphereGeometry(.055+(i%3)*.012,10,8),new THREE.MeshBasicMaterial({color:0xf4eee5,transparent:true,opacity:0,depthWrite:false}));puff.position.set(3.4,1.48,-4.8);puff.visible=false;puff.userData={age:i/12,seed:i};scene.add(puff);steamParticles.push(puff);}
 function updateCookingSteam(dt:number){const active=cookingTime>0&&cookingView;steamParticles.forEach((puff,i)=>{if(!active){puff.visible=false;return;}puff.visible=true;let age=(puff.userData.age as number)+dt*(.48+(i%4)*.035);if(age>1)age-=1;puff.userData.age=age;const seed=puff.userData.seed as number,spread=age*.2;puff.position.set(3.4+Math.sin(seed*4+age*5)*spread,1.48+age*.95,-4.8+Math.cos(seed*3+age*4)*spread);const scale=.45+age*1.9;puff.scale.set(scale,scale*1.25,scale);const material=puff.material as THREE.MeshBasicMaterial;material.opacity=Math.sin(age*Math.PI)*.2;});}
+const oilFilmMaterial=new THREE.MeshPhysicalMaterial({color:0xd5a43c,roughness:.2,metalness:.22,transparent:true,opacity:.42,clearcoat:.9,clearcoatRoughness:.12,depthWrite:false});
+const oilFilm=new THREE.Mesh(new THREE.TorusGeometry(.535,.012,8,72),oilFilmMaterial);
+oilFilm.rotation.x=Math.PI/2;oilFilm.position.set(3.4,1.342,-4.8);oilFilm.visible=false;scene.add(oilFilm);
+const oilGlints:THREE.Mesh[]=[];
+for(let i=0;i<6;i++){
+ const glint=new THREE.Mesh(new THREE.SphereGeometry(.022,10,8),new THREE.MeshBasicMaterial({color:0xffe5a0,transparent:true,opacity:0,depthWrite:false}));
+ const a=i*Math.PI/3,r=.535;glint.position.set(3.4+Math.cos(a)*r,1.348,-4.8+Math.sin(a)*r);glint.scale.set(1.8,.12,.42);glint.visible=false;glint.userData={phase:i*.9};scene.add(glint);oilGlints.push(glint);
+}
+const fryingBubbles:THREE.Mesh[]=[];
+for(let i=0;i<14;i++){
+ const bubble=new THREE.Mesh(new THREE.SphereGeometry(.014+(i%3)*.004,10,8),new THREE.MeshPhysicalMaterial({color:0xf4d27a,roughness:.16,metalness:.12,transparent:true,opacity:0,clearcoat:1,depthWrite:false}));
+ const a=i*2.399,r=.505+(i%4)*.018;bubble.position.set(3.4+Math.cos(a)*r,1.35,-4.8+Math.sin(a)*r);bubble.visible=false;bubble.userData={phase:i*.73,angle:a,radius:r};scene.add(bubble);fryingBubbles.push(bubble);
+}
+function updateCookingOil(dt:number){
+ const active=cookingTime>0&&cookingView;
+ oilFilm.visible=active;oilGlints.forEach((glint,i)=>{glint.visible=active;if(!active)return;const phase=clock.elapsedTime*3.2+(glint.userData.phase as number);const material=glint.material as THREE.MeshBasicMaterial;material.opacity=.12+(.32*(.5+.5*Math.sin(phase)));glint.position.y=1.345+Math.sin(phase*1.7)*.002;});
+ if(!active){fryingBubbles.forEach(b=>b.visible=false);return;}
+ oilFilm.rotation.z=Math.sin(clock.elapsedTime*1.4)*.018;
+ oilFilmMaterial.opacity=.3+(.16*(.5+.5*Math.sin(clock.elapsedTime*2.1)));
+ fryingBubbles.forEach((bubble,i)=>{
+  const phase=clock.elapsedTime*4.4+(bubble.userData.phase as number),radius=bubble.userData.radius as number,angle=(bubble.userData.angle as number)+Math.sin(phase*.32)*.025;
+  const pulse=.55+.45*(.5+.5*Math.sin(phase));
+  bubble.visible=true;bubble.position.set(3.4+Math.cos(angle)*radius,1.345+Math.max(0,Math.sin(phase))* .018,-4.8+Math.sin(angle)*radius);
+  bubble.scale.setScalar(.55+pulse*.75);
+  (bubble.material as THREE.MeshPhysicalMaterial).opacity=.22+pulse*.48;
+ });
+}
 // Interactive 3D dough and ingredient tray.
 const doughMaterial=mat('#e8c78c',.68),cookedDoughMaterial=mat('#b8753d',.72),doughEdgeMaterial=mat('#d9ad70',.78);
 const cookingDough=new THREE.Group();cookingDough.position.set(3.4,1.39,-4.8);cookingDough.visible=false;scene.add(cookingDough);
@@ -929,7 +956,7 @@ function animate(){
  requestAnimationFrame(animate);
  const dt=Math.min(clock.getDelta(),.04);
  if(started){marketTimer-=dt;if(marketTimer<=0){marketTimer=90;updateMarketPrices();}}
- updatePlayer(dt);updateCamera(dt);updateCustomers(dt);updateHiring(dt);updatePayroll(dt);updateStations();updateServingHandoff(dt);updateCookingSteam(dt);
+ updatePlayer(dt);updateCamera(dt);updateCustomers(dt);updateHiring(dt);updatePayroll(dt);updateStations();updateServingHandoff(dt);updateCookingSteam(dt);updateCookingOil(dt);
  if(cookingTime>0){
   cookingElapsed+=dt;cookingTime-=dt;updateDoughAppearance(cookingElapsed/Math.max(.1,cookingElapsed+cookingTime));
   if(!cookingFlipDone&&cookingElapsed>=Math.max(1.2,(6.2-equipmentLevel*.3-staffMembers.length*.25)*.48)){cookingFlipDone=true;chefSpatula.visible=true;cookingDough.rotation.x=0;updateDoughAppearance(cookingElapsed/Math.max(.1,cookingElapsed+cookingTime));arms[0].rotation.x=-1.55;arms[0].rotation.z=-.42;arms[1].rotation.x=-1.45;arms[1].rotation.z=.3;updateCookingHud('يقلب الطاهي المحجوبة بالملعقة المعدنية...');let flipElapsed=0;const flipStep=()=>{if(!cookingView)return;flipElapsed+=.035;const p=Math.min(1,flipElapsed/.42);cookingDough.rotation.x=Math.sin(p*Math.PI)*Math.PI;cookingDough.rotation.z=Math.sin(p*Math.PI)*.12;if(p<1)window.setTimeout(flipStep,35);else{cookingDough.rotation.set(0,0,0);chefSpatula.visible=false;arms[0].rotation.z=0;arms[1].rotation.z=0;}};window.setTimeout(flipStep,80);}
