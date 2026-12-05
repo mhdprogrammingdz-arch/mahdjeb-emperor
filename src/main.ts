@@ -412,7 +412,6 @@ let ingredientStock:Record<IngredientId,number>={flour:24,oil:24,onion:24,tomato
 let equipmentLevel=validNumber(savedGame.equipmentLevel,0,0,5), helperLevel=validNumber(savedGame.helperLevel,0,0,10);
 const griddleUpgrades=[{level:1,required:2,cost:900,name:'طاجين حديدي محسّن',benefit:'تقليل وقت الطهي'},{level:2,required:4,cost:1600,name:'طاجين مزدوج',benefit:'طهي أسرع بكثير'},{level:3,required:6,cost:2600,name:'طاجين احترافي',benefit:'تحضير أسرع للطلبات'},{level:4,required:8,cost:4200,name:'مطبخ نصف احترافي',benefit:'أداء مطبخ أفضل'},{level:5,required:10,cost:6500,name:'مطبخ المحترفين',benefit:'أقصى سرعة للطهي'}];
 function orderRequirements(order:OrderLine[]){const required:Record<IngredientId,number>={flour:0,oil:0,onion:0,tomato:0,chicken:0,meat:0,cheese:0};for(const line of order){for(const [key,amount] of Object.entries(ingredientRecipes[line.id]))required[key as IngredientId]+=amount!*line.quantity;}return required;}
-function missingIngredients(order:OrderLine[]){const req=orderRequirements(order);return (Object.keys(req) as IngredientId[]).filter(id=>ingredientStock[id]<req[id]);}
 function consumeIngredients(order:OrderLine[]){const req=orderRequirements(order);(Object.keys(req) as IngredientId[]).forEach(id=>ingredientStock[id]-=req[id]);}
 function autoRestock(ids:IngredientId[]){
  const depleted=[...new Set(ids)].filter(id=>ingredientStock[id]<=0);
