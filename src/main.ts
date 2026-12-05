@@ -454,7 +454,7 @@ let cashTendered=0;
 let changeDue=0;
 let cookingTime=0,isCooked=false,cookingView=false,cookingFlipDone=false,cookingElapsed=0;
 let savedPlayerYaw=0,handoffActive=false,handoffShot=false,handoffElapsed=0;
-const handoffStart=new THREE.Vector3(3.4,1.38,-4.8),handoffEnd=new THREE.Vector3(2.35,1.18,-2.25);
+const handoffStart=new THREE.Vector3(3.4,1.38,-4.8),handoffEnd=new THREE.Vector3(2.85,1.18,-3.15);
 const handoffCameraPosition=new THREE.Vector3(6.6,3.45,.45),handoffCameraTarget=new THREE.Vector3(2.8,1.25,-3.15);
 let requiredCookingIngredients:IngredientId[]=[];const addedCookingIngredients=new Set<IngredientId>();
 const cookCameraTarget=new THREE.Vector3(4.25,1.25,-4.55),cookCameraPosition=new THREE.Vector3(7.75,3.75,-1.05);
@@ -760,6 +760,7 @@ startButton.addEventListener('click',()=>{
 });
 
 function updatePlayer(dt:number){
+ if(handoffActive){legs.forEach(l=>l.rotation.x=THREE.MathUtils.damp(l.rotation.x,0,8,dt));arms[0].rotation.x=THREE.MathUtils.damp(arms[0].rotation.x,-.35,7,dt);return;}
  if(enteringShop){
   doorOpen=Math.min(1,doorOpen+dt*1.65);
   doorLeft.position.x=THREE.MathUtils.damp(doorLeft.position.x,-3.15,5,dt);
