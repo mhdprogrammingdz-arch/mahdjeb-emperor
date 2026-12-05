@@ -359,9 +359,21 @@ addStation('griddle','الطاجين',3.4,-2.9,'اطهُ المحجوبة','0xff
 addStation('serve','التقديم',-1.8,-4.1,'قدّم الطلب للزبون','0x7ee0a0');
 
 // Game state
-let money=2000, reputation=100, completed=0, gameStep:GameStep=0, started=false;
-let ingredientStock:Record<IngredientId,number>={flour:24,oil:24,onion:24,tomato:12,chicken:8,meat:8,cheese:8};
-let equipmentLevel=0, helperLevel=0;
+const SAVE_KEY='mahjouba-simulator-save-v1';
+const levelThresholds=[0,50,130,240,380,550,760,1000,1280,1600];
+const levelNames=['بداية الحومة','محل معروف','محبوب الزبائن','ملك المحاجب','مطعم الحومة','اسم مشهور','علامة محلية','إمبراطور المحاجب','أسطورة المدينة','الاسم الأول'];
+type SavedGame={money:number;reputation:number;completed:number;xp:number;level:number;ingredientStock:Record<IngredientId,number>;equipmentLevel:number;helperLevel:number};
+function readSavedGame():Partial<SavedGame>{try{const raw=localStorage.getItem(SAVE_KEY);if(!raw)return {};const value=JSON.parse(raw) as Partial<SavedGame>;return value&&typeof value==='object'?value:{};}catch{return {};}}
+const savedGame=readSavedGame();
+function validNumber(value:unknown,fallback:number,min=0,max=1000000){return typeof value==='number'&&Number.isFinite(value)?Math.max(min,Math.min(max,Math.floor(value))):fallback;}
+let money=validNumber(savedGame.money,2000), reputation=validNumber(savedGame.reputation,100,0,100), completed=validNumber(savedGame.completed,0);
+let xp=validNumber(savedGame.xp,0), playerLevel=1, gameStep:GameStep=0, started=false;
+function levelForXp(value:number){let level=1;for(let i=1;i<levelThresholds.length;i++)if(value>=levelThresholds[i])level=i+1;return level;}
+playerLevel=levelForXp(xp);
+let ingredientStock:Record<IngredientId,number>={flour:24,oil:24,onion:24,tomato:12,chicken:8,meat:8,cheese:8,...(savedGame.ingredientStock||{})};
+(Object.keys(ingredientStock) as IngredientId[]).forEach(id=>{ingredientStock[id]=validNumber(ingredientStock[id],24,0,9999);});
+let equipmentLevel=validNumber(savedGame.equipmentLevel,0,0,5), helperLevel=validNumber(savedGame.helperLevel,0,0,10);
+const griddleUpgrades=[{level:1,required:2,cost:900,name:'طاجين حديدي محسّن',benefit:'تقليل وقت الطهي'},{level:2,required:4,cost:1600,name:'طاجين مزدوج',benefit:'طهي أسرع بكثير'},{level:3,required:6,cost:2600,name:'طاجين احترافي',benefit:'تحضير أسرع للطلبات'},{level:4,required:8,cost:4200,name:'مطبخ نصف احترافي',benefit:'أداء مطبخ أفضل'},{level:5,required:10,cost:6500,name:'مطبخ المحترفين',benefit:'أقصى سرعة للطهي'}];
 function orderRequirements(order:OrderLine[]){const required:Record<IngredientId,number>={flour:0,oil:0,onion:0,tomato:0,chicken:0,meat:0,cheese:0};for(const line of order){for(const [key,amount] of Object.entries(ingredientRecipes[line.id]))required[key as IngredientId]+=amount!*line.quantity;}return required;}
 function missingIngredients(order:OrderLine[]){const req=orderRequirements(order);return (Object.keys(req) as IngredientId[]).filter(id=>ingredientStock[id]<req[id]);}
 function consumeIngredients(order:OrderLine[]){const req=orderRequirements(order);(Object.keys(req) as IngredientId[]).forEach(id=>ingredientStock[id]-=req[id]);}
@@ -372,7 +384,7 @@ let payrollTimer=payrollInterval;
 const managementButton=document.createElement('button');
 managementButton.id='management-toggle';managementButton.type='button';managementButton.innerHTML='إدارة المحل <span id="stock-warning-badge" class="stock-warning-badge hidden">!</span>';
 const managementPanel=document.createElement('section');managementPanel.id='management-panel';managementPanel.className='hidden';
-managementPanel.innerHTML='<div class="management-head"><strong>إدارة محل المحاجب</strong><button id="management-close" type="button" aria-label="إغلاق">×</button></div><p>المخزون وأسعار السوق والمشتريات والتطوير</p><div id="stock-alert" class="stock-alert hidden" role="status"></div><div class="payroll-status" id="payroll-status">أجرة كل موظف: 80 دج كل 90 ثانية</div><h3>📦 مخزون المكونات</h3><div id="ingredient-list" class="ingredient-list"></div><small>تتغير أسعار الجملة كل 90 ثانية حسب السوق. كل صنف يحتاج مكونات مختلفة.</small><div class="management-actions"><button id="upgrade-griddle" type="button">تطوير الطاجين · 900 دج</button><button id="applicant-now" type="button">استقبال مترشح للعمل</button></div><h3>فريق العمل</h3><div id="staff-list"></div><h3>حدد أسعار المحاجب</h3><div id="price-editor"></div><small>المترشحون يزورون المحل تلقائياً أيضاً.</small>';
+managementPanel.innerHTML='<div class="management-head"><strong>إدارة محل المحاجب</strong><button id="management-close" type="button" aria-label="إغلاق">×</button></div><p>المخزون وأسعار السوق والمشتريات والتطوير</p><div id="stock-alert" class="stock-alert hidden" role="status"></div><div class="payroll-status" id="payroll-status">أجرة كل موظف: 80 دج كل 90 ثانية</div><h3>📦 مخزون المكونات</h3><div id="ingredient-list" class="ingredient-list"></div><small>تتغير أسعار الجملة كل 90 ثانية حسب السوق. كل صنف يحتاج مكونات مختلفة.</small><div class="management-actions"><button id="upgrade-griddle" type="button">تطوير الطاجين</button><div id="unlock-list" class="unlock-list"></div><button id="applicant-now" type="button">استقبال مترشح للعمل</button></div><h3>فريق العمل</h3><div id="staff-list"></div><h3>حدد أسعار المحاجب</h3><div id="price-editor"></div><small>المترشحون يزورون المحل تلقائياً أيضاً.</small>';
 app.append(managementButton,managementPanel);
 managementButton.addEventListener('click',()=>managementPanel.classList.toggle('hidden'));
 managementPanel.querySelector('#management-close')!.addEventListener('click',()=>managementPanel.classList.add('hidden'));
@@ -384,6 +396,9 @@ function refreshManagement(){
  if(stockAlert){stockAlert.classList.toggle('hidden',low.length===0);stockAlert.classList.toggle('out-of-stock',low.some(id=>ingredientStock[id]===0));stockAlert.textContent=low.length?'تنبيه المخزون: '+low.map(id=>ingredientLabels[id]+' ('+ingredientStock[id]+')').join('، ')+'. اشترِ النواقص قبل قبول طلب يحتاجها.':'';}
  const ingredientList=managementPanel.querySelector<HTMLElement>('#ingredient-list');
  if(ingredientList){ingredientList.innerHTML='';(Object.keys(ingredientLabels) as IngredientId[]).forEach(id=>{const row=document.createElement('div');row.className='ingredient-row';const info=document.createElement('span');info.textContent=ingredientLabels[id]+': '+ingredientStock[id]+' · '+marketPrices[id]+' دج/وحدة'+(ingredientStock[id]===0?' — نافد':'');const buy=document.createElement('button');buy.type='button';buy.textContent='شراء 10 · '+marketPrices[id]*10+' دج';buy.addEventListener('click',()=>{const cost=marketPrices[id]*10;if(money<cost){showToast('رأس المال لا يكفي لشراء '+ingredientLabels[id]+'.');return;}money-=cost;ingredientStock[id]+=10;updateHud();refreshManagement();showToast('اشتريت 10 من '+ingredientLabels[id]+'.');});row.append(info,buy);ingredientList.append(row);});}
+ const unlockList=managementPanel.querySelector<HTMLElement>('#unlock-list');
+ if(unlockList){unlockList.innerHTML='';const title=document.createElement('strong');title.textContent='تطويرات تُفتح مع تقدمك';unlockList.append(title);griddleUpgrades.forEach(item=>{const row=document.createElement('div');row.className='unlock-row'+(playerLevel>=item.required?' available':' locked');const name=document.createElement('b');name.textContent=item.name;const detail=document.createElement('span');detail.textContent=playerLevel>=item.required?item.benefit+' · '+item.cost+' دج':'يفتح في المستوى '+item.required;const state=document.createElement('small');state.textContent=equipmentLevel>=item.level?'تم الشراء':playerLevel>=item.required?'متاح للشراء':'مقفل';row.append(name,detail,state);unlockList.append(row);});}
+ const upgradeButton=managementPanel.querySelector<HTMLButtonElement>('#upgrade-griddle');if(upgradeButton){const next=griddleUpgrades[equipmentLevel];upgradeButton.disabled=!next||playerLevel<next.required||money<next.cost;upgradeButton.textContent=!next?'اكتمل تطوير المطبخ':playerLevel<next.required?'يفتح التطوير التالي في المستوى '+next.required:'شراء '+next.name+' · '+next.cost+' دج';}
  const payrollStatus=managementPanel.querySelector<HTMLElement>('#payroll-status');if(payrollStatus)payrollStatus.textContent=`راتب الموظف: ${salaryPerWorker} دج كل 90 ثانية · الدفعة القادمة بعد ${Math.ceil(payrollTimer)} ثانية`;
  const staffList=managementPanel.querySelector<HTMLElement>('#staff-list');if(staffList){staffList.innerHTML='';staffMembers.forEach(worker=>{const card=document.createElement('div');card.className='staff-card';const info=document.createElement('span');info.textContent=worker.name+' · '+worker.role+' · المعنويات '+worker.morale+'%';const actions=document.createElement('div');actions.className='staff-actions';const slap=document.createElement('button');slap.type='button';slap.textContent='صفعة كرتونية';slap.addEventListener('click',()=>slapEmployee(worker.id));const fire=document.createElement('button');fire.type='button';fire.textContent='طرد';fire.addEventListener('click',()=>fireEmployee(worker.id));actions.append(slap,fire);card.append(info,actions);staffList.append(card);});if(!staffMembers.length)staffList.textContent='لا يوجد موظفون حالياً.';}
  const editor=managementPanel.querySelector<HTMLElement>('#price-editor');if(!editor)return;editor.innerHTML='';
@@ -391,7 +406,7 @@ function refreshManagement(){
 }
 let marketTimer=90;
 function updateMarketPrices(){(Object.keys(marketPrices) as IngredientId[]).forEach(id=>{marketPrices[id]=Math.max(5,Math.round(ingredientBasePrice[id]*(.88+Math.random()*.25)));});refreshManagement();showToast('تغيّرت أسعار الجملة في السوق! راجع أسعار المكونات قبل الشراء.');}
-managementPanel.querySelector('#upgrade-griddle')!.addEventListener('click',()=>{if(equipmentLevel>=3){showToast('الطاجين وصل لأقصى تطوير!');return;}if(money<900){showToast('تحتاج 900 دج لتطوير الطاجين.');return;}money-=900;equipmentLevel++;updateHud();showToast('تم تطوير الطاجين! وقت الطهي أصبح أسرع.');});
+managementPanel.querySelector('#upgrade-griddle')!.addEventListener('click',()=>{const next=griddleUpgrades[equipmentLevel];if(!next){showToast('وصلت إلى أقصى تطوير للمطبخ!');return;}if(playerLevel<next.required){showToast('تحتاج إلى المستوى '+next.required+' لفتح هذا التطوير.');return;}if(money<next.cost){showToast('تحتاج '+next.cost+' دج لشراء '+next.name+'.');return;}money-=next.cost;equipmentLevel=next.level;updateHud();refreshManagement();showToast('تم فتح '+next.name+'! '+next.benefit+'.');});
 managementPanel.querySelector('#applicant-now')!.addEventListener('click',()=>{if(staffMembers.length>=2){showToast('الفريق مكتمل حالياً، لا توجد مناصب شاغرة.');return;}if(applicant){showToast('هناك مترشح ينتظر قرارك بالفعل.');applicantPanel.classList.remove('hidden');return;}applicantTimer=0;showToast('سيصل مترشح للعمل إلى باب المحل.');});
 let orderAccepted=false;
 let currentCustomer:Customer|null=null;
@@ -408,7 +423,22 @@ let yaw=0, pitch=.22, pointerLocked=false;
 const clock=new THREE.Clock();
 const desiredCamera=new THREE.Vector3();
 
+function saveGameState(){
+ try{const data:SavedGame={money,reputation,completed,xp,level:playerLevel,ingredientStock,equipmentLevel,helperLevel};localStorage.setItem(SAVE_KEY,JSON.stringify(data));}catch{showToast('تعذر حفظ التقدم على هذا الجهاز.');}
+}
+function renderProgressCard(){
+ let card=document.querySelector<HTMLElement>('#progress-card');
+ if(!card){card=document.createElement('section');card.id='progress-card';card.innerHTML='<div class="progress-top"><strong id="progress-level"></strong><span id="progress-title"></span></div><div class="progress-track"><span id="progress-fill"></span></div><div class="progress-bottom"><span id="progress-xp"></span><span id="progress-next"></span></div>';app.append(card);}
+ const current=levelThresholds[playerLevel-1]??0,next=levelThresholds[playerLevel]??current;
+ const gained=Math.max(0,xp-current),needed=Math.max(1,next-current),percent=playerLevel>=levelThresholds.length?100:Math.min(100,gained/needed*100);
+ card.querySelector('#progress-level')!.textContent='المستوى '+playerLevel;
+ card.querySelector('#progress-title')!.textContent=levelNames[playerLevel-1]||'أسطورة المحاجب';
+ card.querySelector<HTMLElement>('#progress-fill')!.style.width=percent+'%';
+ card.querySelector('#progress-xp')!.textContent=xp+' نقطة خبرة';
+ card.querySelector('#progress-next')!.textContent=playerLevel>=levelThresholds.length?'أعلى مستوى':(next-xp)+' نقطة للمستوى التالي';
+}
 function updateHud(){
+ saveGameState();renderProgressCard();
  moneyEl.textContent=String(money);repEl.textContent=String(reputation);ordersEl.textContent=String(completed);
  const names=['استقبال الطلب','تحضير العجين والحشوة','الطهي','استلام الدفع'];
  if(currentCustomer){
@@ -619,6 +649,8 @@ function finishSale(){
  const averagePriceRatio=servedCustomer.order.reduce((sum,line)=>sum+(line.price/fairPrices[line.id])*line.quantity,0)/totalServings;
  let rating=5;if(serviceSeconds>55)rating--;if(serviceSeconds>85)rating--;if(patienceRatio<.35)rating--;if(averagePriceRatio>1.2)rating--;if(averagePriceRatio>1.45)rating--;rating=Math.max(1,Math.min(5,rating));
  money+=orderTotal;completed++;reputation=Math.max(0,Math.min(100,reputation+(rating>=4?2:rating===3?0:-3)));
+ const oldLevel=playerLevel;xp+=10+rating*2;playerLevel=levelForXp(xp);
+ if(playerLevel>oldLevel){const reward=(playerLevel-oldLevel)*250;money+=reward;showToast('مبروك! وصلت للمستوى '+playerLevel+' وحصلت على مكافأة '+reward+' دج.');}
  const ratingText='تقييم الزبون: '+('★'.repeat(rating))+('☆'.repeat(5-rating))+' ('+rating+'/5) · الخدمة '+(serviceSeconds<45?'سريعة':serviceSeconds<80?'مقبولة':'بطيئة')+' · السعر '+(averagePriceRatio<=1.05?'مناسب':averagePriceRatio<=1.2?'مرتفع قليلاً':'غالي');
  drawSpeechBubble(servedCustomer.bubble,ratingText);refreshManagement();
  currentCustomer.state='leaving';
