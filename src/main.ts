@@ -361,7 +361,8 @@ for(const z of[1.1,2.55,3.95,5.35])for(const x of[-9.02,-8.28])box(scene,x,.23,z
 box(scene,10.55,1.18,-5.15,1.15,2.36,1.35,materials.cream);box(scene,9.955,1.18,-5.15,.055,2.16,1.12,mat('#9bc8c8',.22,.12));box(scene,9.91,1.18,-5.15,.035,2.12,.055,materials.metal);
 for(const y of[.48,.98,1.48,1.92])box(scene,9.91,y,-5.15,.045,.045,1.0,materials.metal,false);
 for(const [x,z] of[[-10.1,-8.7],[10.1,7.2]] as [number,number][]) {cylinder(scene,x,.25,z,.34,.4,.5,materials.red);const leaves=mat('#527b43');for(let i=0;i<5;i++){const leaf=sphere(scene,x+Math.cos(i*Math.PI*2/5)*.2,.85+(i%2)*.12,z+Math.sin(i*Math.PI*2/5)*.2,.22,leaves);leaf.scale.set(.55,1.5,.55);}}
-type SpeechBubble={sprite:THREE.Sprite;canvas:HTMLCanvasElement;ctx:CanvasRenderingContext2D;texture:THREE.CanvasTexture};
+type SpeechBubble={sprite:THREE.Sprite;canvas:HTMLCanvasElement;ctx:CanvasRenderingContext2D;texture:THREE.CanvasTexture;expiresAt:number};
+const speechBubbles:SpeechBubble[]=[];
 type CustomerKind='student'|'worker'|'family'|'negotiator'|'neighbor';
 type Customer={group:THREE.Group; state:'arriving'|'waiting'|'dining'|'leaving'; target:THREE.Vector3; patience:number; patienceMax:number; serviceStartedAt:number; color:number; order:OrderLine[]; bubble:SpeechBubble;seatSlot:number;diningUntil:number;suggestion:ProductId|null;personality:'calm'|'energetic'|'impatient'|'friendly';kind:CustomerKind;walkSpeed:number};
 function createSpeechBubble(parent:THREE.Group):SpeechBubble{
@@ -369,9 +370,9 @@ function createSpeechBubble(parent:THREE.Group):SpeechBubble{
  const ctx=canvas.getContext('2d')!;
  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
  const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthWrite:false}));
- sprite.position.set(0,2.65,0);sprite.scale.set(2.45,.92,1);parent.add(sprite);
- const bubble={sprite,canvas,ctx,texture};
- drawSpeechBubble(bubble,'السلام عليكم!');return bubble;
+ sprite.position.set(0,2.65,0);sprite.scale.set(2.45,.92,1);sprite.visible=false;parent.add(sprite);
+ const bubble={sprite,canvas,ctx,texture,expiresAt:0};
+ speechBubbles.push(bubble);return bubble;
 }
 function drawSpeechBubble(bubble:SpeechBubble,message:string){
  const {ctx,canvas,texture}=bubble;
@@ -384,9 +385,16 @@ function drawSpeechBubble(bubble:SpeechBubble,message:string){
  if(line)lines.push(line);
  lines.slice(0,3).forEach((part,i)=>ctx.fillText(part,256,58+i*42));
  texture.needsUpdate=true;
+ bubble.expiresAt=clock.elapsedTime+5;
+ bubble.sprite.visible=true;
+}
+function updateSpeechBubbles(){
+ for(const bubble of speechBubbles){
+  if(bubble.sprite.visible&&clock.elapsedTime>=bubble.expiresAt)bubble.sprite.visible=false;
+  if(cookingView)bubble.sprite.visible=false;
+ }
 }
 const sellerBubble=createSpeechBubble(player);
-drawSpeechBubble(sellerBubble,'دروك حبيبي!');
 const audioContext=new (window.AudioContext|| (window as any).webkitAudioContext)();
 let sizzleSource:AudioBufferSourceNode|null=null,sizzleGain:GainNode|null=null;
 function startCookingSizzle(){if(sizzleSource)return;if(audioContext.state==='suspended')void audioContext.resume();const length=audioContext.sampleRate*2,buffer=audioContext.createBuffer(1,length,audioContext.sampleRate),data=buffer.getChannelData(0);for(let i=0;i<length;i++)data[i]=(Math.random()*2-1)*(.35+Math.random()*.3);const source=audioContext.createBufferSource(),filter=audioContext.createBiquadFilter(),gain=audioContext.createGain();source.buffer=buffer;source.loop=true;filter.type='lowpass';filter.frequency.value=1450;filter.Q.value=.65;gain.gain.setValueAtTime(.0001,audioContext.currentTime);gain.gain.exponentialRampToValueAtTime(.035,audioContext.currentTime+.35);source.connect(filter);filter.connect(gain);gain.connect(audioContext.destination);source.start();sizzleSource=source;sizzleGain=gain;}
@@ -908,7 +916,7 @@ function updatePlayer(dt:number){
    arms.forEach((arm,i)=>arm.rotation.x=i===1?-.12:.08);
    enteringShop=false;started=true;startScreen.classList.add('hidden');
    customerTimer=34;applicantTimer=48;spawnCustomer();
-   drawSpeechBubble(sellerBubble,'مرحبا بيكم! راني هنا عند الطاجين والكاشير.');
+   drawSpeechBubble(sellerBubble,'صباح الخير! اليوم رانا فاتحين المحل، ربي يجيب الربح.');
    showToast('وصلت لمكان البائع: الطهي والبيع واستلام المال من نفس الركن.');
   }
   return;
@@ -1005,7 +1013,7 @@ function animate(){
  requestAnimationFrame(animate);
  const dt=Math.min(clock.getDelta(),.04);
  if(started){marketTimer-=dt;if(marketTimer<=0){marketTimer=90;updateMarketPrices();}}
- updatePlayer(dt);updateCamera(dt);updateCustomers(dt);updateHiring(dt);updatePayroll(dt);updateStations();updateServingHandoff(dt);updateCookingSteam(dt);updateCookingOil(dt);
+ updatePlayer(dt);updateCamera(dt);updateCustomers(dt);updateHiring(dt);updatePayroll(dt);updateStations();updateServingHandoff(dt);updateCookingSteam(dt);updateCookingOil(dt);updateSpeechBubbles();
  if(cookingTime>0){
   cookingElapsed+=dt;cookingTime-=dt;updateDoughAppearance(cookingElapsed/Math.max(.1,cookingElapsed+cookingTime));
   if(!cookingFlipDone&&cookingElapsed>=Math.max(1.2,(6.2-equipmentLevel*.3-staffMembers.length*.25)*.48)){cookingFlipDone=true;doughFlipActive=true;doughFlipProgress=0;chefSpatula.visible=true;updateDoughAppearance(cookingElapsed/Math.max(.1,cookingElapsed+cookingTime));arms[0].rotation.x=-1.55;arms[0].rotation.z=-.42;arms[1].rotation.x=-1.45;arms[1].rotation.z=.3;updateCookingHud('يرفع الطاهي المحجوبة بالملعقة ويقلبها في الهواء...');}
