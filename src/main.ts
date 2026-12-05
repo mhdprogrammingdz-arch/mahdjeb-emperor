@@ -290,23 +290,20 @@ function poseCustomer(group:THREE.Group,seated:boolean){
  group.position.y=seated?.48:0;
  group.userData.isSeated=seated;
 }
-const waitingSeats=[
- new THREE.Vector3(4.55,0,.35),
- new THREE.Vector3(6.35,0,1.35),
- new THREE.Vector3(4.55,0,2.35)
-];
-// Waiting corner: a low wooden table and four sturdy chairs.
-const waitingSet=new THREE.Group();scene.add(waitingSet);
-box(waitingSet,5.45,.72,1.35,1.75,.14,1.25,materials.woodLight);
-for(const x of[4.72,6.18])for(const z of[.88,1.82])box(waitingSet,x,.34,z,.12,.68,.12,materials.wood);
-for(const [x,z,rot] of [[5.45,.35,0],[5.45,2.35,Math.PI],[4.35,1.35,Math.PI/2],[6.55,1.35,-Math.PI/2]] as [number,number,number][]){
- const chair=new THREE.Group();chair.position.set(x,0,z);chair.rotation.y=rot;waitingSet.add(chair);
- box(chair,0,.48,0,.72,.12,.7,materials.woodLight);
- box(chair,0,.95,-.29,.72,.82,.12,materials.wood);
- for(const lx of[-.28,.28])for(const lz of[-.25,.25])box(chair,lx,.23,lz,.09,.46,.09,materials.wood);
-}
+// Separate queue and dine-in areas.
+const waitingSeats=[new THREE.Vector3(-8.3,0,1.25),new THREE.Vector3(-8.3,0,3.25),new THREE.Vector3(-8.3,0,5.25)];
+const diningSeats=[new THREE.Vector3(6.45,0,.72),new THREE.Vector3(6.45,0,2.92),new THREE.Vector3(9.35,0,.72),new THREE.Vector3(9.35,0,2.92)];
+const diningSet=new THREE.Group();scene.add(diningSet);
+for(const x of[6.45,9.35]){box(diningSet,x,.78,1.82,1.65,.14,1.25,materials.woodLight);for(const lx of[-.62,.62])for(const z of[1.34,2.30])box(diningSet,x+lx,.38,z,.11,.76,.11,materials.wood);box(diningSet,x,.86,1.82,1.18,.025,.12,materials.red,false);cylinder(diningSet,x,.91,1.82,.22,.22,.045,materials.cream,20);}
+function addDiningChair(parent:THREE.Object3D,x:number,z:number,rot:number){const chair=new THREE.Group();chair.position.set(x,0,z);chair.rotation.y=rot;parent.add(chair);box(chair,0,.48,0,.72,.12,.7,materials.woodLight);box(chair,0,.95,-.29,.72,.82,.12,materials.wood);for(const lx of[-.28,.28])for(const lz of[-.25,.25])box(chair,lx,.23,lz,.09,.46,.09,materials.wood);}
+for(const x of[6.45,9.35]){addDiningChair(diningSet,x,.55,0);addDiningChair(diningSet,x,3.08,Math.PI);}
+box(scene,-8.65,.48,3.25,1.0,.16,4.9,materials.woodLight);box(scene,-8.65,.91,3.25,1.0,.72,.12,materials.wood);
+for(const z of[1.1,2.55,3.95,5.35])for(const x of[-9.02,-8.28])box(scene,x,.23,z,.09,.46,.09,materials.wood);
+box(scene,10.55,1.18,-5.15,1.15,2.36,1.35,materials.cream);box(scene,9.955,1.18,-5.15,.055,2.16,1.12,mat('#9bc8c8',.22,.12));box(scene,9.91,1.18,-5.15,.035,2.12,.055,materials.metal);
+for(const y of[.48,.98,1.48,1.92])box(scene,9.91,y,-5.15,.045,.045,1.0,materials.metal,false);
+for(const [x,z] of[[-10.1,-8.7],[10.1,7.2]] as [number,number][]) {cylinder(scene,x,.25,z,.34,.4,.5,materials.red);const leaves=mat('#527b43');for(let i=0;i<5;i++){const leaf=sphere(scene,x+Math.cos(i*Math.PI*2/5)*.2,.85+(i%2)*.12,z+Math.sin(i*Math.PI*2/5)*.2,.22,leaves);leaf.scale.set(.55,1.5,.55);}}
 type SpeechBubble={sprite:THREE.Sprite;canvas:HTMLCanvasElement;ctx:CanvasRenderingContext2D;texture:THREE.CanvasTexture};
-type Customer={group:THREE.Group; state:'arriving'|'waiting'|'leaving'; target:THREE.Vector3; patience:number; patienceMax:number; serviceStartedAt:number; color:number; order:OrderLine[]; bubble:SpeechBubble;seatSlot:number;suggestion:ProductId|null;personality:'calm'|'energetic'|'impatient'|'friendly';walkSpeed:number};
+type Customer={group:THREE.Group; state:'arriving'|'waiting'|'dining'|'leaving'; target:THREE.Vector3; patience:number; patienceMax:number; serviceStartedAt:number; color:number; order:OrderLine[]; bubble:SpeechBubble;seatSlot:number;diningUntil:number;suggestion:ProductId|null;personality:'calm'|'energetic'|'impatient'|'friendly';walkSpeed:number};
 function createSpeechBubble(parent:THREE.Group):SpeechBubble{
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=192;
  const ctx=canvas.getContext('2d')!;
@@ -356,13 +353,15 @@ function spawnCustomer(){
  const lineCount=1+Math.floor(Math.random()*3);
  const chosen=ids.sort(()=>Math.random()-.5).slice(0,lineCount);
  const order=chosen.map(id=>({id,name:productMenu[id].name,price:productMenu[id].price,quantity:1+Math.floor(Math.random()*3)}));
- const seatSlot=customers.length%waitingSeats.length;
- const target=currentCustomer?waitingSeats[seatSlot].clone():new THREE.Vector3(-1.1,0,1.0);
+ const occupiedDiningSeats=new Set(customers.filter(item=>item.state==='dining').map(item=>item.seatSlot));
+ let seatSlot=diningSeats.findIndex((_,index)=>!occupiedDiningSeats.has(index));if(seatSlot<0)seatSlot=customers.length%diningSeats.length;
+ const queueSlot=customers.filter(item=>item.state==='waiting').length%waitingSeats.length;
+ const target=currentCustomer?waitingSeats[queueSlot].clone():new THREE.Vector3(-1.1,0,1.0);
  const availableSuggestions=ids.filter(id=>!chosen.includes(id));
  const suggestion=availableSuggestions[Math.floor(Math.random()*availableSuggestions.length)]??null;
  const personality=['calm','energetic','impatient','friendly'][Math.floor(Math.random()*4)] as Customer['personality'];
  const patienceMax=personality==='impatient'?62:personality==='calm'?155:personality==='energetic'?92:125;
- const customer={group:c,state:'arriving' as const,target,patience:patienceMax,patienceMax,serviceStartedAt:clock.elapsedTime,color:0,order,bubble:createSpeechBubble(c),seatSlot,suggestion,personality,walkSpeed:personality==='energetic'?2.6:personality==='calm'?1.55:2.0};
+ const customer={group:c,state:'arriving' as const,target,patience:patienceMax,patienceMax,serviceStartedAt:clock.elapsedTime,color:0,order,bubble:createSpeechBubble(c),seatSlot,diningUntil:0,suggestion,personality,walkSpeed:personality==='energetic'?2.6:personality==='calm'?1.55:2.0};
  drawSpeechBubble(customer.bubble,activeDialogue.customer);
  playShopSound('arrival');
  customers.push(customer);
@@ -695,8 +694,9 @@ function finishSale(){
  if(playerLevel>oldLevel){const reward=(playerLevel-oldLevel)*250;money+=reward;showToast('مبروك! وصلت للمستوى '+playerLevel+' وحصلت على مكافأة '+reward+' دج.');}
  const ratingText='تقييم الزبون: '+('★'.repeat(rating))+('☆'.repeat(5-rating))+' ('+rating+'/5) · الخدمة '+(serviceSeconds<45?'سريعة':serviceSeconds<80?'مقبولة':'بطيئة')+' · السعر '+(averagePriceRatio<=1.05?'مناسب':averagePriceRatio<=1.2?'مرتفع قليلاً':'غالي');
  drawSpeechBubble(servedCustomer.bubble,ratingText);refreshManagement();
- currentCustomer.state='leaving';
- currentCustomer.target.set(currentCustomer.group.position.x,0,10.5);
+ currentCustomer.state='dining';currentCustomer.diningUntil=0;
+ currentCustomer.target.copy(diningSeats[currentCustomer.seatSlot]);
+ drawSpeechBubble(currentCustomer.bubble,'يعطيكم الصحة! نروح ناكلها هنا.');
  currentCustomer=null;orderAccepted=false;gameStep=0;paymentPanel.classList.add('hidden');dialoguePanel.classList.add('hidden');
  showToast(`تم البيع · تقييم الزبون ${rating}/5 ⭐ · ${rating>=4?'رضي بالخدمة!':rating===3?'كان عنده بعض الملاحظات.':'لم يعجبه التأخير أو السعر.'}`);refreshRequestInboxes();
  updateHud();
@@ -804,6 +804,10 @@ function updateCustomers(dt:number){
    const arms=c.group.userData.walkArms as THREE.Group[];
    legs.forEach(leg=>leg.rotation.x=THREE.MathUtils.damp(leg.rotation.x,0,9,dt));
    arms.forEach(arm=>arm.rotation.x=THREE.MathUtils.damp(arm.rotation.x,0,9,dt));
+   if(c.state==='dining'){
+    if(!c.group.userData.isSeated){poseCustomer(c.group,true);c.group.rotation.y=Math.PI;c.diningUntil=clock.elapsedTime+7+Math.random()*5;drawSpeechBubble(c.bubble,'بسم الله، المحجوبة بنينة!');}
+    if(c.diningUntil>0&&clock.elapsedTime>=c.diningUntil){c.state='leaving';c.target.set(c.group.position.x,0,10.5);poseCustomer(c.group,false);drawSpeechBubble(c.bubble,'يعطيكم الصحة، نشوفكم على خير!');}
+   }
    if(c.state==='waiting'&&c!==currentCustomer&&!c.group.userData.isSeated){
     poseCustomer(c.group,true);
     c.group.rotation.y=Math.PI;
