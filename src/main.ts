@@ -194,7 +194,7 @@ servingMahjouba.visible=false;scene.add(servingMahjouba);
 const servingCutter=new THREE.Group();
 box(servingCutter,0,0,0,.025,.28,.025,materials.wood);
 box(servingCutter,0,-.17,0,.22,.025,.035,materials.metal);
-servingCutter.visible=false;servingCutter.position.set(0,-.48,.13);arms[1].add(servingCutter);
+servingCutter.visible=false;servingCutter.position.set(0,-.48,.13);
 function coneFood(parent:THREE.Object3D,x:number,y:number,z:number,r:number,h:number,material:THREE.Material){const o=new THREE.Mesh(new THREE.ConeGeometry(r,h,8),material);o.position.set(x,y,z);parent.add(o);return o;}
 function makeFoodModel(id:IngredientId){const g=new THREE.Group(),m=foodMaterials[id];if(id==='oil'){cylinder(g,0,.25,0,.14,.16,.5,m);cylinder(g,0,.53,0,.05,.05,.1,materials.cream);}else if(id==='flour'){cylinder(g,0,.08,0,.28,.3,.16,materials.metal);sphere(g,0,.19,0,.21,m);}else if(id==='onion'){const b=sphere(g,0,.2,0,.22,m);b.scale.y=.8;}else if(id==='tomato'){const b=sphere(g,0,.2,0,.22,m);b.scale.y=.8;for(let i=0;i<4;i++)coneFood(g,Math.cos(i*Math.PI/2)*.08,.38,Math.sin(i*Math.PI/2)*.08,.04,.1,foodMat('#557a37'));}else if(id==='pepper'){const b=sphere(g,0,.19,0,.2,m);b.scale.set(.82,1.15,.72);cylinder(g,0,.42,0,.025,.025,.12,foodMat('#426b32'));}else if(id==='sardine'){const body=sphere(g,0,.17,0,.19,m);body.scale.set(1.55,.58,.62);const tail=new THREE.Mesh(new THREE.ConeGeometry(.105,.22,3),m);tail.position.set(-.31,.17,0);tail.rotation.z=Math.PI/2;g.add(tail);const eye=sphere(g,.23,.2,.105,.025,foodMat('#171717'));}else if(id==='merguez'){for(let i=0;i<3;i++){const sausage=new THREE.Mesh(new THREE.CapsuleGeometry(.065,.22,4,8),m);sausage.rotation.z=Math.PI/2;sausage.position.set((i-1)*.17,.13,Math.sin(i)*.08);g.add(sausage);}}else if(id==='harissa'){cylinder(g,0,.08,0,.22,.24,.12,materials.cream);cylinder(g,0,.17,0,.19,.2,.045,m);const oilDot=sphere(g,.06,.2,.05,.035,foodMat('#e6a52f'));}else if(id==='chicken'||id==='meat'){for(let i=0;i<4;i++){const p=sphere(g,(i%2-.5)*.16,.13,(Math.floor(i/2)-.5)*.16,.12,m);p.scale.set(1.2,.7,.8);}}else for(let i=0;i<4;i++)box(g,(i-1.5)*.075,.12,0,.06,.045,.32,m);return g;}
 const cookingIngredientIds:IngredientId[]=['oil','onion','tomato','pepper','chicken','meat','cheese','sardine','merguez','harissa','flour'];
@@ -284,6 +284,7 @@ for(const x of [-.42,.42]){
  sphere(arm,0,-.51,.015,.105,materials.skin);
  arms.push(arm);
 }
+servingCutter.position.set(0,-.48,.13);arms[1].add(servingCutter);
 
 // Customer builder
 type CustomerLook={skin:THREE.Material;hair:THREE.Material;shirt:THREE.Material;pants:THREE.Material;height:number;hat:boolean;beard:boolean};
