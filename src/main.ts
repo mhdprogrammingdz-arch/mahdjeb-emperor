@@ -359,9 +359,20 @@ addStation('griddle','الطاجين',3.4,-2.9,'اطهُ المحجوبة','0xff
 addStation('serve','التقديم',-1.8,-4.1,'قدّم الطلب للزبون','0x7ee0a0');
 
 // Game state
-let money=2000, reputation=100, completed=0, gameStep:GameStep=0, started=false;
-let ingredientStock:Record<IngredientId,number>={flour:24,oil:24,onion:24,tomato:12,chicken:8,meat:8,cheese:8};
-let equipmentLevel=0, helperLevel=0;
+const SAVE_KEY='mahjouba-simulator-save-v1';
+const levelThresholds=[0,50,130,240,380,550,760,1000,1280,1600];
+const levelNames=['بداية الحومة','محل معروف','محبوب الزبائن','ملك المحاجب','مطعم الحومة','اسم مشهور','علامة محلية','إمبراطور المحاجب','أسطورة المدينة','الاسم الأول'];
+type SavedGame={money:number;reputation:number;completed:number;xp:number;level:number;ingredientStock:Record<IngredientId,number>;equipmentLevel:number;helperLevel:number};
+function readSavedGame():Partial<SavedGame>{try{const raw=localStorage.getItem(SAVE_KEY);if(!raw)return {};const value=JSON.parse(raw) as Partial<SavedGame>;return value&&typeof value==='object'?value:{};}catch{return {};}}
+const savedGame=readSavedGame();
+function validNumber(value:unknown,fallback:number,min=0,max=1000000){return typeof value==='number'&&Number.isFinite(value)?Math.max(min,Math.min(max,Math.floor(value))):fallback;}
+let money=validNumber(savedGame.money,2000), reputation=validNumber(savedGame.reputation,100,0,100), completed=validNumber(savedGame.completed,0);
+let xp=validNumber(savedGame.xp,0), playerLevel=1, gameStep:GameStep=0, started=false;
+function levelForXp(value:number){let level=1;for(let i=1;i<levelThresholds.length;i++)if(value>=levelThresholds[i])level=i+1;return level;}
+playerLevel=levelForXp(xp);
+let ingredientStock:Record<IngredientId,number>={flour:24,oil:24,onion:24,tomato:12,chicken:8,meat:8,cheese:8,...(savedGame.ingredientStock||{})};
+(Object.keys(ingredientStock) as IngredientId[]).forEach(id=>{ingredientStock[id]=validNumber(ingredientStock[id],24,0,9999);});
+let equipmentLevel=validNumber(savedGame.equipmentLevel,0,0,10), helperLevel=validNumber(savedGame.helperLevel,0,0,10);
 function orderRequirements(order:OrderLine[]){const required:Record<IngredientId,number>={flour:0,oil:0,onion:0,tomato:0,chicken:0,meat:0,cheese:0};for(const line of order){for(const [key,amount] of Object.entries(ingredientRecipes[line.id]))required[key as IngredientId]+=amount!*line.quantity;}return required;}
 function missingIngredients(order:OrderLine[]){const req=orderRequirements(order);return (Object.keys(req) as IngredientId[]).filter(id=>ingredientStock[id]<req[id]);}
 function consumeIngredients(order:OrderLine[]){const req=orderRequirements(order);(Object.keys(req) as IngredientId[]).forEach(id=>ingredientStock[id]-=req[id]);}
@@ -408,7 +419,22 @@ let yaw=0, pitch=.22, pointerLocked=false;
 const clock=new THREE.Clock();
 const desiredCamera=new THREE.Vector3();
 
+function saveGameState(){
+ try{const data:SavedGame={money,reputation,completed,xp,level:playerLevel,ingredientStock,equipmentLevel,helperLevel};localStorage.setItem(SAVE_KEY,JSON.stringify(data));}catch{showToast('تعذر حفظ التقدم على هذا الجهاز.');}
+}
+function renderProgressCard(){
+ let card=document.querySelector<HTMLElement>('#progress-card');
+ if(!card){card=document.createElement('section');card.id='progress-card';card.innerHTML='<div class="progress-top"><strong id="progress-level"></strong><span id="progress-title"></span></div><div class="progress-track"><span id="progress-fill"></span></div><div class="progress-bottom"><span id="progress-xp"></span><span id="progress-next"></span></div>';app.append(card);}
+ const current=levelThresholds[playerLevel-1]??0,next=levelThresholds[playerLevel]??current;
+ const gained=Math.max(0,xp-current),needed=Math.max(1,next-current),percent=playerLevel>=levelThresholds.length?100:Math.min(100,gained/needed*100);
+ card.querySelector('#progress-level')!.textContent='المستوى '+playerLevel;
+ card.querySelector('#progress-title')!.textContent=levelNames[playerLevel-1]||'أسطورة المحاجب';
+ card.querySelector<HTMLElement>('#progress-fill')!.style.width=percent+'%';
+ card.querySelector('#progress-xp')!.textContent=xp+' نقطة خبرة';
+ card.querySelector('#progress-next')!.textContent=playerLevel>=levelThresholds.length?'أعلى مستوى':(next-xp)+' نقطة للمستوى التالي';
+}
 function updateHud(){
+ saveGameState();renderProgressCard();
  moneyEl.textContent=String(money);repEl.textContent=String(reputation);ordersEl.textContent=String(completed);
  const names=['استقبال الطلب','تحضير العجين والحشوة','الطهي','استلام الدفع'];
  if(currentCustomer){
@@ -619,6 +645,8 @@ function finishSale(){
  const averagePriceRatio=servedCustomer.order.reduce((sum,line)=>sum+(line.price/fairPrices[line.id])*line.quantity,0)/totalServings;
  let rating=5;if(serviceSeconds>55)rating--;if(serviceSeconds>85)rating--;if(patienceRatio<.35)rating--;if(averagePriceRatio>1.2)rating--;if(averagePriceRatio>1.45)rating--;rating=Math.max(1,Math.min(5,rating));
  money+=orderTotal;completed++;reputation=Math.max(0,Math.min(100,reputation+(rating>=4?2:rating===3?0:-3)));
+ const oldLevel=playerLevel;xp+=10+rating*2;playerLevel=levelForXp(xp);
+ if(playerLevel>oldLevel){const reward=(playerLevel-oldLevel)*250;money+=reward;showToast('مبروك! وصلت للمستوى '+playerLevel+' وحصلت على مكافأة '+reward+' دج.');}
  const ratingText='تقييم الزبون: '+('★'.repeat(rating))+('☆'.repeat(5-rating))+' ('+rating+'/5) · الخدمة '+(serviceSeconds<45?'سريعة':serviceSeconds<80?'مقبولة':'بطيئة')+' · السعر '+(averagePriceRatio<=1.05?'مناسب':averagePriceRatio<=1.2?'مرتفع قليلاً':'غالي');
  drawSpeechBubble(servedCustomer.bubble,ratingText);refreshManagement();
  currentCustomer.state='leaving';
