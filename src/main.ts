@@ -134,8 +134,8 @@ for (let i=0;i<3;i++) {
   cylinder(scene,x,1.48,-3.05,.31,.31,.035,[materials.tomato,materials.onion,materials.green][i]);
 }
 // Register and display
-box(scene,-5.3,1.45,-3.0,.65,.42,.48,materials.dark);
-box(scene,-5.3,1.68,-3.0,.5,.05,.36,materials.green);
+box(scene,1.25,1.45,-3.0,.65,.42,.48,materials.dark);
+box(scene,1.25,1.68,-3.0,.5,.05,.36,materials.green);
 box(scene,-1.8,1.62,-3.68,3.8,.42,.06,materials.dark);
 for(let i=0;i<5;i++) box(scene,-3.2+i*.7,1.64,-3.63,.55,.22,.035,materials.gold,false);
 // Menu board
@@ -156,8 +156,24 @@ box(scene,0,4.15,10.95,6.5,.35,.3,materials.wood);
 for(let x=-9;x<=9;x+=1) {
   if(Math.abs(x)>3.2) box(scene,x,2.05,10.85,.12,4.0,.18,materials.woodLight);
 }
-// Outside pavement
+// Outside pavement and a proper double-leaf entrance door.
 box(scene,0,-.24,14,24,.15,7,mat('#77716a'));
+const entranceDoor=new THREE.Group();scene.add(entranceDoor);
+const doorLeft=new THREE.Group();doorLeft.position.set(-1.55,0,10.72);entranceDoor.add(doorLeft);
+const doorRight=new THREE.Group();doorRight.position.set(1.55,0,10.72);entranceDoor.add(doorRight);
+for(const panel of [doorLeft,doorRight]){
+ box(panel,0,1.9,0,1.52,3.75,.16,materials.wood);
+ box(panel,0,2.85,.1,1.22,1.35,.05,materials.woodLight);
+ box(panel,0,1.05,.1,1.22,1.15,.05,materials.woodLight);
+ cylinder(panel,.58,1.85,.18,.055,.055,.09,materials.gold,12);
+}
+const entranceSignCanvas=document.createElement('canvas');entranceSignCanvas.width=512;entranceSignCanvas.height=128;
+const entranceCtx=entranceSignCanvas.getContext('2d')!;
+entranceCtx.fillStyle='#3b2416';entranceCtx.fillRect(0,0,512,128);
+entranceCtx.fillStyle='#ffe0a0';entranceCtx.font='bold 54px Cairo,sans-serif';entranceCtx.textAlign='center';entranceCtx.fillText('محل المحاجب',256,82);
+const entranceSignTexture=new THREE.CanvasTexture(entranceSignCanvas);entranceSignTexture.colorSpace=THREE.SRGBColorSpace;
+const entranceSign=new THREE.Mesh(new THREE.PlaneGeometry(3.4,.8),new THREE.MeshBasicMaterial({map:entranceSignTexture}));
+entranceSign.position.set(0,3.45,10.48);scene.add(entranceSign);
 
 // Lamps
 for(const x of [-5,0,5]){
@@ -173,7 +189,9 @@ for(let i=0;i<4;i++){
 box(scene,5.9,.08,-1.0,.1,.1,8,materials.wood,false);
 
 // Player model
-const player=new THREE.Group();scene.add(player);player.position.set(3.0,0,-3.35);player.rotation.y=0;
+const player=new THREE.Group();scene.add(player);player.position.set(0,0,13.0);player.rotation.y=Math.PI;
+const shopEntryTarget=new THREE.Vector3(2.25,0,-4.0);
+let enteringShop=false,doorOpen=0;
 const playerBody=new THREE.Group();player.add(playerBody);
 const torso= new THREE.Mesh(new THREE.CapsuleGeometry(.32,.55,5,10),materials.shirt);
 torso.position.y=1.18;torso.castShadow=true;playerBody.add(torso);
@@ -353,10 +371,10 @@ function addStation(id:Station,name:string,x:number,z:number,hint:string,color:s
  const orb=sphere(marker,0,.7,0,.13,new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.8}));
  stations.push({id,name,position:new THREE.Vector3(x,0,z),mesh:marker,hint});
 }
-addStation('dough','محطة العجين',-3.6,-1.7,'افرد العجينة','0xffc66d');
-addStation('filling','محطة الحشوة',-1.2,-1.7,'أضف الحشوة','0xe78b54');
-addStation('griddle','الطاجين',3.4,-2.9,'اطهُ المحجوبة','0xff7040');
-addStation('serve','التقديم',-1.8,-4.1,'قدّم الطلب للزبون','0x7ee0a0');
+addStation('dough','العجين · خلف الطاولة',-3.8,-4.15,'افرد العجينة','0xffc66d');
+addStation('filling','الحشوة · خلف الطاولة',-1.45,-4.15,'أضف الحشوة','0xe78b54');
+addStation('griddle','الطاجين · موقد البائع',3.4,-4.8,'اطهُ المحجوبة','0xff7040');
+addStation('serve','الكاشير · بجانب الطاجين',1.25,-3.75,'قدّم الطلب واستلم المال','0x7ee0a0');
 
 // Game state
 const SAVE_KEY='mahjouba-simulator-save-v1';
@@ -697,15 +715,37 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 // The chef stays at the griddle; the player can orbit the camera freely from inside the shop.
 startButton.addEventListener('click',()=>{
- started=true;startScreen.classList.add('hidden');
- customerTimer=34;applicantTimer=48;spawnCustomer();
- void audioContext.resume();drawSpeechBubble(sellerBubble,'مرحبا بيكم! راني هنا عند الطاجين.');
- showToast('أهلاً بك! الطاهي جاهز لاستقبال الطلبات من مكانه.');
+ if(enteringShop||started)return;
+ enteringShop=true;startButton.disabled=true;
+ startButton.textContent='الباب يفتح... ادخل إلى المحل';
+ void audioContext.resume();
+ showToast('فتحت باب المحل. ادخل إلى مكان العمل!');
 });
 
 function updatePlayer(dt:number){
+ if(enteringShop){
+  doorOpen=Math.min(1,doorOpen+dt*1.65);
+  doorLeft.position.x=THREE.MathUtils.damp(doorLeft.position.x,-3.15,5,dt);
+  doorRight.position.x=THREE.MathUtils.damp(doorRight.position.x,3.15,5,dt);
+  const delta=shopEntryTarget.clone().sub(player.position);delta.y=0;
+  if(doorOpen>.72&&delta.length()>.12){
+   player.position.addScaledVector(delta.normalize(),Math.min(delta.length(),dt*2.5));
+   player.rotation.y=Math.atan2(delta.x,delta.z);
+   const walk=clock.elapsedTime*9;
+   legs.forEach((leg,i)=>leg.rotation.x=Math.sin(walk+i*Math.PI)*.62);
+   arms.forEach((arm,i)=>arm.rotation.x=-Math.sin(walk+i*Math.PI)*.25);
+  }else if(delta.length()<=.12){
+   player.position.copy(shopEntryTarget);player.rotation.y=0;
+   legs.forEach(leg=>leg.rotation.x=0);
+   arms.forEach((arm,i)=>arm.rotation.x=i===1?-.12:.08);
+   enteringShop=false;started=true;startScreen.classList.add('hidden');
+   customerTimer=34;applicantTimer=48;spawnCustomer();
+   drawSpeechBubble(sellerBubble,'مرحبا بيكم! راني هنا عند الطاجين والكاشير.');
+   showToast('وصلت لمكان البائع: الطهي والبيع واستلام المال من نفس الركن.');
+  }
+  return;
+ }
  if(!started)return;
- // Keep the cook beside the griddle; the player serves customers from one simple spot.
  legs.forEach(l=>l.rotation.x=THREE.MathUtils.damp(l.rotation.x,0,8,dt));
  arms.forEach((a,i)=>a.rotation.x=THREE.MathUtils.damp(a.rotation.x,i===1?-.12:.08,8,dt));
 }
@@ -713,8 +753,8 @@ function updateCamera(_dt:number){
  // Keep the orbit target on the chef and constrain the camera to the shop interior.
  orbit.target.set(player.position.x, player.position.y + 1.2, player.position.z);
  orbit.update();
- camera.position.x=THREE.MathUtils.clamp(camera.position.x,-11.1,11.1);
- camera.position.z=THREE.MathUtils.clamp(camera.position.z,-10.1,10.1);
+ camera.position.x=THREE.MathUtils.clamp(camera.position.x,-10.7,10.7);
+ camera.position.z=THREE.MathUtils.clamp(camera.position.z,-9.9,17.0);
  camera.position.y=THREE.MathUtils.clamp(camera.position.y,1.65,6.4);
 }
 function updateCustomers(dt:number){
@@ -807,8 +847,8 @@ function animate(){
 }
 updateHud();
 camera.fov=isMobileDevice?68:60;
-camera.position.set(3,4.8,3.7);
-orbit.target.set(3,1.2,-3.35);
+camera.position.set(0,4.8,19.2);
+orbit.target.set(0,1.2,10.5);
 camera.updateProjectionMatrix();
 orbit.update();
 animate();
