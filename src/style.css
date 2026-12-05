@@ -277,3 +277,28 @@ button{margin:8px 0;padding:10px 20px;font-size:13px}
 
 /* Compact mobile order panel with dine-in area visible. */
 @media(max-width:800px),(pointer:coarse){#order-card{max-height:14vh}}
+
+
+/* Cleaner play view: keep only essential order and action information. */
+#dialogue-panel .dialogue-kicker,
+#dialogue-panel .dialogue-subtitle,
+#dialogue-message,
+#order-card .order-title,
+#start-screen .eyebrow,
+#start-screen .panel p,
+#start-screen .panel small,
+.brand small{display:none!important}
+.dialogue-box{gap:6px}
+.dialogue-box h2{margin:0 0 4px}
+#dialogue-text{margin:0 0 5px;line-height:1.55}
+#dialogue-lines{margin:3px 0}
+#dialogue-total{padding-top:4px}
+#cooking-hud{width:min(330px,calc(100vw - 32px));padding:8px 12px;gap:5px}
+#cooking-hud span{font-size:12px;line-height:1.35}
+.cook-progress{height:5px}
+#toast{padding:8px 12px;line-height:1.4}
+@media(max-width:800px),(pointer:coarse){
+ #cooking-hud{top:calc(env(safe-area-inset-top,0px) + 55px);width:min(290px,calc(100vw - 24px));padding:7px 9px}
+ #cooking-hud span{font-size:10px}
+ #order-card{padding:5px 7px}
+}
