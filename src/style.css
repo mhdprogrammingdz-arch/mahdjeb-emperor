@@ -315,3 +315,5 @@ button{margin:8px 0;padding:10px 20px;font-size:13px}
 .game-over-box p{margin:0;font-size:15px;line-height:1.8}
 .game-over-box span{font-size:13px;color:#d8c5a7}
 .game-over-box button{margin:0;min-height:48px;font-weight:900}
+
+#stock-warning-badge,#stock-alert{display:none!important}
