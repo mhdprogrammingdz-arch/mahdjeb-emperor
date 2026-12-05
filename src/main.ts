@@ -118,8 +118,8 @@ for (let x=-11;x<12;x+=1.4) box(scene,x,.15,-10.65,.06,3.8,.08,materials.woodLig
 box(scene,0,1.1,-10.62,23.5,.12,.12,materials.wood);
 
 // Front counter and cooking line
-box(scene,-1.8,.65,-3.1,5.8,1.1,1.0,materials.wood);
-box(scene,-1.8,1.23,-3.1,6.0,.12,1.12,materials.woodLight);
+box(scene,-.2,.65,-3.1,9.2,1.1,1.0,materials.wood);
+box(scene,-.2,1.23,-3.1,9.4,.12,1.12,materials.woodLight);
 box(scene,3.4,.55,-4.8,2.5,1.0,1.0,materials.wood);
 box(scene,3.4,1.08,-4.8,2.65,.12,1.1,materials.metal);
 // Griddle
@@ -133,7 +133,7 @@ const cookingDough=new THREE.Group();cookingDough.position.set(3.4,1.39,-4.8);co
 const doughBase=new THREE.Mesh(new THREE.CylinderGeometry(.49,.51,.045,64),doughMaterial);doughBase.castShadow=true;cookingDough.add(doughBase);
 const doughEdge=new THREE.Mesh(new THREE.TorusGeometry(.49,.025,10,64),mat('#d9ad70'));doughEdge.rotation.x=Math.PI/2;doughEdge.position.y=.018;cookingDough.add(doughEdge);
 const doughSpots:THREE.Mesh[]=[];for(let i=0;i<13;i++){const s=new THREE.Mesh(new THREE.CircleGeometry(.03,12),mat('#9c6038'));s.rotation.x=-Math.PI/2;s.position.set((Math.random()-.5)*.72,.027,(Math.random()-.5)*.72);s.visible=false;cookingDough.add(s);doughSpots.push(s);}
-const ingredientTray=new THREE.Group();ingredientTray.position.set(4.95,1.32,-4.55);scene.add(ingredientTray);box(ingredientTray,0,-.08,0,3.35,.14,1.75,materials.woodLight);
+const ingredientTray=new THREE.Group();ingredientTray.position.set(4.35,1.32,-4.15);scene.add(ingredientTray);box(ingredientTray,0,-.08,0,2.9,.14,1.5,materials.woodLight);
 const foodMat=(color:string)=>new THREE.MeshStandardMaterial({color,roughness:.8});
 const foodMaterials:Record<IngredientId,THREE.Material>={flour:foodMat('#ead9b7'),oil:foodMat('#d7a92e'),onion:foodMat('#c99bb7'),tomato:foodMat('#bd3928'),chicken:foodMat('#d5a16c'),meat:foodMat('#8b392d'),cheese:foodMat('#f2c94d')};
 const cookingIngredientModels=new Map<IngredientId,THREE.Group>(),toppingGroup=new THREE.Group();cookingDough.add(toppingGroup);
@@ -148,7 +148,7 @@ servingBag.position.set(3.4,1.38,-4.8);servingBag.visible=false;scene.add(servin
 function coneFood(parent:THREE.Object3D,x:number,y:number,z:number,r:number,h:number,material:THREE.Material){const o=new THREE.Mesh(new THREE.ConeGeometry(r,h,8),material);o.position.set(x,y,z);parent.add(o);return o;}
 function makeFoodModel(id:IngredientId){const g=new THREE.Group(),m=foodMaterials[id];if(id==='oil'){cylinder(g,0,.25,0,.14,.16,.5,m);cylinder(g,0,.53,0,.05,.05,.1,materials.cream);}else if(id==='flour'){cylinder(g,0,.08,0,.28,.3,.16,materials.metal);sphere(g,0,.19,0,.21,m);}else if(id==='onion'){const b=sphere(g,0,.2,0,.22,m);b.scale.y=.8;}else if(id==='tomato'){const b=sphere(g,0,.2,0,.22,m);b.scale.y=.8;for(let i=0;i<4;i++)coneFood(g,Math.cos(i*Math.PI/2)*.08,.38,Math.sin(i*Math.PI/2)*.08,.04,.1,foodMat('#557a37'));}else if(id==='chicken'||id==='meat'){for(let i=0;i<4;i++){const p=sphere(g,(i%2-.5)*.16,.13,(Math.floor(i/2)-.5)*.16,.12,m);p.scale.set(1.2,.7,.8);}}else for(let i=0;i<4;i++)box(g,(i-1.5)*.075,.12,0,.06,.045,.32,m);return g;}
 const cookingIngredientIds:IngredientId[]=['oil','onion','tomato','chicken','meat','cheese','flour'];
-cookingIngredientIds.forEach((id,i)=>{const g=makeFoodModel(id);g.position.set(-1.18+(i%4)*.78,.12,Math.floor(i/4)*.66-.34);g.scale.setScalar(.9);g.userData.ingredientId=id;g.traverse(o=>{if(o instanceof THREE.Mesh){o.castShadow=true;o.userData.ingredientId=id;}});ingredientTray.add(g);cookingIngredientModels.set(id,g);g.visible=false;});
+cookingIngredientIds.forEach((id,i)=>{const g=makeFoodModel(id);g.position.set(-.98+(i%4)*.64,.12,Math.floor(i/4)*.56-.28);g.scale.setScalar(.9);g.userData.ingredientId=id;g.traverse(o=>{if(o instanceof THREE.Mesh){o.castShadow=true;o.userData.ingredientId=id;}});ingredientTray.add(g);cookingIngredientModels.set(id,g);g.visible=false;});
 // Ingredient bowls
 for (let i=0;i<3;i++) {
   const x=-3.7+i*1.15;
@@ -376,9 +376,11 @@ function spawnCustomer(){
  refreshRequestInboxes();
  showToast('زبون جديد وصل إلى المحل!');
 }
+let toastTimeout:ReturnType<typeof window.setTimeout>|null=null;
 function showToast(message:string){
+ if(toastTimeout!==null)window.clearTimeout(toastTimeout);
  toastEl.textContent=message;toastEl.classList.remove('hidden');
- window.setTimeout(()=>toastEl.classList.add('hidden'),1900);
+ toastTimeout=window.setTimeout(()=>{toastEl.classList.add('hidden');toastTimeout=null;},1900);
 }
 
 // Stations with simple glowing markers
@@ -454,7 +456,7 @@ let cashTendered=0;
 let changeDue=0;
 let cookingTime=0,isCooked=false,cookingView=false,cookingFlipDone=false,cookingElapsed=0;
 let savedPlayerYaw=0,handoffActive=false,handoffShot=false,handoffElapsed=0;
-const handoffStart=new THREE.Vector3(3.4,1.38,-4.8),handoffEnd=new THREE.Vector3(2.85,1.18,-3.15);
+const handoffStart=new THREE.Vector3(3.4,1.38,-4.8),handoffEnd=new THREE.Vector3(2.55,1.12,-2.75);
 const handoffCameraPosition=new THREE.Vector3(6.6,3.45,.45),handoffCameraTarget=new THREE.Vector3(2.8,1.25,-3.15);
 let requiredCookingIngredients:IngredientId[]=[];const addedCookingIngredients=new Set<IngredientId>();
 const cookCameraTarget=new THREE.Vector3(4.25,1.25,-4.55),cookCameraPosition=new THREE.Vector3(7.75,3.75,-1.05);
@@ -466,7 +468,7 @@ const cookRaycaster=new THREE.Raycaster(),cookPointer=new THREE.Vector2();let co
 renderer.domElement.addEventListener('pointerdown',e=>{if(cookingView)cookPointerDown={x:e.clientX,y:e.clientY};});
 renderer.domElement.addEventListener('pointerup',e=>{if(!cookingView||!cookPointerDown)return;const moved=Math.hypot(e.clientX-cookPointerDown.x,e.clientY-cookPointerDown.y);cookPointerDown=null;if(moved>9||cookingTime>0)return;const r=renderer.domElement.getBoundingClientRect();cookPointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);cookRaycaster.setFromCamera(cookPointer,camera);for(const hit of cookRaycaster.intersectObjects(ingredientTray.children,true)){let n:THREE.Object3D|null=hit.object;while(n&&n!==ingredientTray&&!n.userData.ingredientId)n=n.parent;if(n?.userData.ingredientId){addCookingIngredient(n.userData.ingredientId as IngredientId);return;}}});
 function startServingHandoff(){cookingView=false;ingredientTray.visible=false;if(cookingHud)cookingHud.classList.add('hidden');handoffActive=true;handoffShot=true;handoffElapsed=0;servingBag.position.copy(handoffStart);servingBag.visible=true;player.rotation.y=Math.atan2(handoffEnd.x-player.position.x,-2.25-player.position.z);if(currentCustomer){currentCustomer.target.set(2.35,0,-2.25);setCustomerGesture(currentCustomer,'order');}camera.position.copy(handoffCameraPosition);orbit.target.copy(handoffCameraTarget);orbit.enabled=false;arms[0].rotation.x=-.35;arms[1].rotation.x=-.9;updateCookingHud('');}
-function updateServingHandoff(dt:number){if(!handoffActive)return;handoffElapsed+=dt;const reach=THREE.MathUtils.clamp((handoffElapsed-2.05)/1.05,0,1);const eased=reach*reach*(3-2*reach);servingBag.position.lerpVectors(handoffStart,handoffEnd,eased);servingBag.rotation.y=Math.sin(handoffElapsed*2)*.04;arms[1].rotation.x=THREE.MathUtils.damp(arms[1].rotation.x,-1.35+Math.sin(handoffElapsed*7)*.12,8,dt);arms[1].rotation.z=THREE.MathUtils.damp(arms[1].rotation.z,-.2,8,dt);if(handoffElapsed>=3.45){handoffActive=false;arms[1].rotation.x=-.12;arms[1].rotation.z=0;if(currentCustomer){drawSpeechBubble(currentCustomer.bubble,'تفضل، محاجبك سخونة!');setCustomerGesture(currentCustomer,'thanks');}openPayment();}}
+function updateServingHandoff(dt:number){if(!handoffActive)return;handoffElapsed+=dt;const reach=THREE.MathUtils.clamp((handoffElapsed-2.05)/1.05,0,1);const eased=reach*reach*(3-2*reach);servingBag.position.lerpVectors(handoffStart,handoffEnd,eased);servingBag.rotation.y=Math.sin(handoffElapsed*2)*.04;arms[1].rotation.x=THREE.MathUtils.damp(arms[1].rotation.x,-1.35+Math.sin(handoffElapsed*7)*.12,8,dt);arms[1].rotation.z=THREE.MathUtils.damp(arms[1].rotation.z,-.2,8,dt);if(handoffElapsed>=3.45){handoffActive=false;servingBag.visible=false;arms[1].rotation.x=-.12;arms[1].rotation.z=0;if(currentCustomer){drawSpeechBubble(currentCustomer.bubble,'تفضل، محاجبك سخونة!');setCustomerGesture(currentCustomer,'thanks');}openPayment();}}
 function finishCookingView(){handoffActive=false;handoffShot=false;servingBag.visible=false;cookingView=false;ingredientTray.visible=false;cookingDough.visible=false;player.rotation.y=savedPlayerYaw;playerBody.rotation.x=0;arms.forEach((a,i)=>{a.rotation.x=i===1?-.12:.08;a.rotation.z=0;});if(cookingHud)cookingHud.classList.add('hidden');orbit.enabled=true;if(savedCameraPosition&&savedCameraTarget){camera.position.copy(savedCameraPosition);orbit.target.copy(savedCameraTarget);savedCameraPosition=null;savedCameraTarget=null;}orbit.update();griddleGlow.intensity=0;}
 let toastCooldown=0;
 const keys=new Set<string>();
@@ -691,7 +693,7 @@ function openPayment(){
 }
 function finishSale(){
  if(!currentCustomer)return;
- if(cookingView)finishCookingView();
+ if(cookingView||handoffShot||servingBag.visible)finishCookingView();
  playShopSound('cash');
  drawSpeechBubble(currentCustomer.bubble,activeDialogue.thanks);
  setCustomerGesture(currentCustomer,'thanks');
@@ -754,9 +756,9 @@ window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 startButton.addEventListener('click',()=>{
  if(enteringShop||started)return;
  enteringShop=true;startButton.disabled=true;
- startButton.textContent='الباب يفتح... ادخل إلى المحل';
  void audioContext.resume();
- showToast('فتحت باب المحل. ادخل إلى مكان العمل!');
+ startScreen.classList.add('hidden');
+ showToast('يتم فتح باب المحل...');
 });
 
 function updatePlayer(dt:number){
