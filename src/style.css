@@ -302,3 +302,18 @@ button{margin:8px 0;padding:10px 20px;font-size:13px}
  #cooking-hud span{font-size:10px}
  #order-card{padding:5px 7px}
 }
+
+
+/* Minimal game UI: no routine toast notes; show only essential game-over state. */
+#toast{display:none!important}
+#cooking-hud span{display:none!important}
+#cooking-hud{padding:7px 10px;min-height:14px;background:rgba(33,23,15,.72)}
+#game-over-panel{position:absolute;inset:0;z-index:1000;display:grid;place-items:center;padding:18px;background:rgba(10,7,5,.88)}
+#game-over-panel.hidden{display:none!important}
+.game-over-box{width:min(92vw,390px);padding:25px 20px;border:1px solid #d8a85b;border-radius:18px;background:linear-gradient(145deg,#392719,#17110d);box-shadow:0 20px 70px #000c;color:#fff0d1;text-align:center;display:grid;gap:13px}
+.game-over-box strong{font-size:29px;color:#ffcf78}
+.game-over-box p{margin:0;font-size:15px;line-height:1.8}
+.game-over-box span{font-size:13px;color:#d8c5a7}
+.game-over-box button{margin:0;min-height:48px;font-weight:900}
+
+#stock-warning-badge,#stock-alert{display:none!important}
