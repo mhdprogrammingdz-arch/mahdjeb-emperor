@@ -376,7 +376,7 @@ function spawnCustomer(){
  refreshRequestInboxes();
  showToast('زبون جديد وصل إلى المحل!');
 }
-let toastTimeout:ReturnType<typeof window.setTimeout>|null=null;
+let toastTimeout:number|null=null;
 function showToast(message:string){
  if(toastTimeout!==null)window.clearTimeout(toastTimeout);
  toastEl.textContent=message;toastEl.classList.remove('hidden');
