@@ -4,18 +4,21 @@ import './style.css';
 
 type Station = 'dough' | 'filling' | 'griddle' | 'serve';
 type GameStep = 0 | 1 | 2 | 3;
-type ProductId = 'classic' | 'chicken' | 'meat' | 'cheese';
+type ProductId = 'classic' | 'chicken' | 'meat' | 'cheese' | 'sardine' | 'merguez' | 'harissa';
 type OrderLine = { id: ProductId; name: string; quantity: number; price: number };
-type IngredientId = 'flour'|'oil'|'onion'|'tomato'|'chicken'|'meat'|'cheese';
-const ingredientLabels:Record<IngredientId,string>={flour:'الدقيق',oil:'الزيت',onion:'البصل',tomato:'الطماطم',chicken:'الدجاج',meat:'اللحم',cheese:'الجبن'};
-const ingredientBasePrice:Record<IngredientId,number>={flour:18,oil:20,onion:12,tomato:10,chicken:40,meat:55,cheese:25};
+type IngredientId = 'flour'|'oil'|'onion'|'tomato'|'pepper'|'chicken'|'meat'|'cheese'|'sardine'|'merguez'|'harissa';
+const ingredientLabels:Record<IngredientId,string>={flour:'السميد',oil:'الزيت',onion:'البصل',tomato:'الطماطم',pepper:'الفلفل',chicken:'الدجاج',meat:'اللحم',cheese:'الجبن',sardine:'السردين',merguez:'المرقاز',harissa:'الهريسة'};
+const ingredientBasePrice:Record<IngredientId,number>={flour:18,oil:20,onion:12,tomato:10,pepper:9,chicken:40,meat:55,cheese:25,sardine:38,merguez:42,harissa:12};
 const marketPrices:Record<IngredientId,number>={...ingredientBasePrice};
-const ingredientRecipes:Record<ProductId,Partial<Record<IngredientId,number>>>={classic:{flour:1,oil:1,onion:1,tomato:1},chicken:{flour:1,oil:1,onion:1,chicken:1},meat:{flour:1,oil:1,onion:1,meat:1},cheese:{flour:1,oil:1,onion:1,cheese:1}};
+const ingredientRecipes:Record<ProductId,Partial<Record<IngredientId,number>>>={classic:{flour:1,oil:1,onion:1,tomato:1,pepper:1},chicken:{flour:1,oil:1,onion:1,chicken:1},meat:{flour:1,oil:1,onion:1,meat:1},cheese:{flour:1,oil:1,onion:1,cheese:1},sardine:{flour:1,oil:1,onion:1,tomato:1,sardine:1},merguez:{flour:1,oil:1,onion:1,pepper:1,merguez:1},harissa:{flour:1,oil:1,onion:1,tomato:1,pepper:1,harissa:1}};
 const productMenu: Record<ProductId, { name: string; price: number }> = {
   classic: { name: 'محجوبة عادية', price: 150 },
   chicken: { name: 'محجوبة بالدجاج', price: 200 },
   meat: { name: 'محجوبة باللحم', price: 250 },
-  cheese: { name: 'محجوبة بالجبن', price: 180 }
+  cheese: { name: 'محجوبة بالجبن', price: 180 },
+  sardine: { name: 'محجوبة بالسردين', price: 220 },
+  merguez: { name: 'محجوبة بالمرقاز', price: 230 },
+  harissa: { name: 'محجوبة حارة بالهريسة', price: 170 }
 };
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -133,9 +136,9 @@ const cookingDough=new THREE.Group();cookingDough.position.set(3.4,1.39,-4.8);co
 const doughBase=new THREE.Mesh(new THREE.CylinderGeometry(.49,.51,.045,64),doughMaterial);doughBase.castShadow=true;cookingDough.add(doughBase);
 const doughEdge=new THREE.Mesh(new THREE.TorusGeometry(.49,.025,10,64),mat('#d9ad70'));doughEdge.rotation.x=Math.PI/2;doughEdge.position.y=.018;cookingDough.add(doughEdge);
 const doughSpots:THREE.Mesh[]=[];for(let i=0;i<13;i++){const s=new THREE.Mesh(new THREE.CircleGeometry(.03,12),mat('#9c6038'));s.rotation.x=-Math.PI/2;s.position.set((Math.random()-.5)*.72,.027,(Math.random()-.5)*.72);s.visible=false;cookingDough.add(s);doughSpots.push(s);}
-const ingredientTray=new THREE.Group();ingredientTray.position.set(4.35,1.32,-4.15);scene.add(ingredientTray);box(ingredientTray,0,-.08,0,2.9,.14,1.5,materials.woodLight);
+const ingredientTray=new THREE.Group();ingredientTray.position.set(4.35,1.32,-4.15);scene.add(ingredientTray);box(ingredientTray,0,-.08,0,3.0,.14,2.0,materials.woodLight);
 const foodMat=(color:string)=>new THREE.MeshStandardMaterial({color,roughness:.8});
-const foodMaterials:Record<IngredientId,THREE.Material>={flour:foodMat('#ead9b7'),oil:foodMat('#d7a92e'),onion:foodMat('#c99bb7'),tomato:foodMat('#bd3928'),chicken:foodMat('#d5a16c'),meat:foodMat('#8b392d'),cheese:foodMat('#f2c94d')};
+const foodMaterials:Record<IngredientId,THREE.Material>={flour:foodMat('#ead9b7'),oil:foodMat('#d7a92e'),onion:foodMat('#c99bb7'),tomato:foodMat('#bd3928'),pepper:foodMat('#4d963f'),chicken:foodMat('#d5a16c'),meat:foodMat('#8b392d'),cheese:foodMat('#f2c94d'),sardine:foodMat('#8cabb5'),merguez:foodMat('#a83e2e'),harissa:foodMat('#a92920')};
 const cookingIngredientModels=new Map<IngredientId,THREE.Group>(),toppingGroup=new THREE.Group();cookingDough.add(toppingGroup);
 // A visible paper takeaway bag used in the final hand-off scene.
 const servingBag=new THREE.Group();
@@ -146,9 +149,9 @@ const bagHandle=new THREE.Mesh(new THREE.TorusGeometry(.105,.018,8,24,Math.PI),p
 const bagLogo=box(servingBag,0,.29,.132,.22,.12,.012,materials.red,false);
 servingBag.position.set(3.4,1.38,-4.8);servingBag.visible=false;scene.add(servingBag);
 function coneFood(parent:THREE.Object3D,x:number,y:number,z:number,r:number,h:number,material:THREE.Material){const o=new THREE.Mesh(new THREE.ConeGeometry(r,h,8),material);o.position.set(x,y,z);parent.add(o);return o;}
-function makeFoodModel(id:IngredientId){const g=new THREE.Group(),m=foodMaterials[id];if(id==='oil'){cylinder(g,0,.25,0,.14,.16,.5,m);cylinder(g,0,.53,0,.05,.05,.1,materials.cream);}else if(id==='flour'){cylinder(g,0,.08,0,.28,.3,.16,materials.metal);sphere(g,0,.19,0,.21,m);}else if(id==='onion'){const b=sphere(g,0,.2,0,.22,m);b.scale.y=.8;}else if(id==='tomato'){const b=sphere(g,0,.2,0,.22,m);b.scale.y=.8;for(let i=0;i<4;i++)coneFood(g,Math.cos(i*Math.PI/2)*.08,.38,Math.sin(i*Math.PI/2)*.08,.04,.1,foodMat('#557a37'));}else if(id==='chicken'||id==='meat'){for(let i=0;i<4;i++){const p=sphere(g,(i%2-.5)*.16,.13,(Math.floor(i/2)-.5)*.16,.12,m);p.scale.set(1.2,.7,.8);}}else for(let i=0;i<4;i++)box(g,(i-1.5)*.075,.12,0,.06,.045,.32,m);return g;}
-const cookingIngredientIds:IngredientId[]=['oil','onion','tomato','chicken','meat','cheese','flour'];
-cookingIngredientIds.forEach((id,i)=>{const g=makeFoodModel(id);g.position.set(-.98+(i%4)*.64,.12,Math.floor(i/4)*.56-.28);g.scale.setScalar(.9);g.userData.ingredientId=id;g.traverse(o=>{if(o instanceof THREE.Mesh){o.castShadow=true;o.userData.ingredientId=id;}});ingredientTray.add(g);cookingIngredientModels.set(id,g);g.visible=false;});
+function makeFoodModel(id:IngredientId){const g=new THREE.Group(),m=foodMaterials[id];if(id==='oil'){cylinder(g,0,.25,0,.14,.16,.5,m);cylinder(g,0,.53,0,.05,.05,.1,materials.cream);}else if(id==='flour'){cylinder(g,0,.08,0,.28,.3,.16,materials.metal);sphere(g,0,.19,0,.21,m);}else if(id==='onion'){const b=sphere(g,0,.2,0,.22,m);b.scale.y=.8;}else if(id==='tomato'){const b=sphere(g,0,.2,0,.22,m);b.scale.y=.8;for(let i=0;i<4;i++)coneFood(g,Math.cos(i*Math.PI/2)*.08,.38,Math.sin(i*Math.PI/2)*.08,.04,.1,foodMat('#557a37'));}else if(id==='pepper'){const b=sphere(g,0,.19,0,.2,m);b.scale.set(.82,1.15,.72);cylinder(g,0,.42,0,.025,.025,.12,foodMat('#426b32'));}else if(id==='sardine'){const body=sphere(g,0,.17,0,.19,m);body.scale.set(1.55,.58,.62);const tail=new THREE.Mesh(new THREE.ConeGeometry(.105,.22,3),m);tail.position.set(-.31,.17,0);tail.rotation.z=Math.PI/2;g.add(tail);const eye=sphere(g,.23,.2,.105,.025,foodMat('#171717'));}else if(id==='merguez'){for(let i=0;i<3;i++){const sausage=new THREE.Mesh(new THREE.CapsuleGeometry(.065,.22,4,8),m);sausage.rotation.z=Math.PI/2;sausage.position.set((i-1)*.17,.13,Math.sin(i)*.08);g.add(sausage);}}else if(id==='harissa'){cylinder(g,0,.08,0,.22,.24,.12,materials.cream);cylinder(g,0,.17,0,.19,.2,.045,m);const oilDot=sphere(g,.06,.2,.05,.035,foodMat('#e6a52f'));}else if(id==='chicken'||id==='meat'){for(let i=0;i<4;i++){const p=sphere(g,(i%2-.5)*.16,.13,(Math.floor(i/2)-.5)*.16,.12,m);p.scale.set(1.2,.7,.8);}}else for(let i=0;i<4;i++)box(g,(i-1.5)*.075,.12,0,.06,.045,.32,m);return g;}
+const cookingIngredientIds:IngredientId[]=['oil','onion','tomato','pepper','chicken','meat','cheese','sardine','merguez','harissa','flour'];
+cookingIngredientIds.forEach((id,i)=>{const g=makeFoodModel(id);g.position.set(-1.05+(i%4)*.7,.12,-.68+Math.floor(i/4)*.62);g.scale.setScalar(.82);g.userData.ingredientId=id;g.traverse(o=>{if(o instanceof THREE.Mesh){o.castShadow=true;o.userData.ingredientId=id;}});ingredientTray.add(g);cookingIngredientModels.set(id,g);g.visible=false;});
 // Ingredient bowls
 for (let i=0;i<3;i++) {
   const x=-3.7+i*1.15;
@@ -358,7 +361,7 @@ function spawnCustomer(){
  const look=customerLooks[Math.floor(Math.random()*customerLooks.length)];
  const c=makeCustomer(look);c.scale.setScalar(look.height);
  c.position.set((Math.random()-.5)*2,0,7.8);scene.add(c);
- const ids: ProductId[]=['classic','chicken','meat','cheese'];
+ const ids: ProductId[]=['classic','chicken','meat','cheese','sardine','merguez','harissa'];
  const kinds:CustomerKind[]=['student','worker','family','negotiator','neighbor'];
  const kind=kinds[Math.floor(Math.random()*kinds.length)];
  const lineCount=kind==='worker'||kind==='student'||kind==='negotiator'?1:kind==='family'?2+Math.floor(Math.random()*2):1+Math.floor(Math.random()*2);
@@ -411,11 +414,11 @@ let money=validNumber(savedGame.money,2000), reputation=validNumber(savedGame.re
 let xp=validNumber(savedGame.xp,0), playerLevel=1, gameStep:GameStep=0, started=false;
 function levelForXp(value:number){let level=1;for(let i=1;i<levelThresholds.length;i++)if(value>=levelThresholds[i])level=i+1;return level;}
 playerLevel=levelForXp(xp);
-let ingredientStock:Record<IngredientId,number>={flour:24,oil:24,onion:24,tomato:12,chicken:8,meat:8,cheese:8,...(savedGame.ingredientStock||{})};
+let ingredientStock:Record<IngredientId,number>={flour:24,oil:24,onion:24,tomato:12,pepper:12,chicken:8,meat:8,cheese:8,sardine:8,merguez:8,harissa:12,...(savedGame.ingredientStock||{})};
 (Object.keys(ingredientStock) as IngredientId[]).forEach(id=>{ingredientStock[id]=validNumber(ingredientStock[id],24,0,9999);});
 let equipmentLevel=validNumber(savedGame.equipmentLevel,0,0,5), helperLevel=validNumber(savedGame.helperLevel,0,0,10);
 const griddleUpgrades=[{level:1,required:2,cost:900,name:'طاجين حديدي محسّن',benefit:'تقليل وقت الطهي'},{level:2,required:4,cost:1600,name:'طاجين مزدوج',benefit:'طهي أسرع بكثير'},{level:3,required:6,cost:2600,name:'طاجين احترافي',benefit:'تحضير أسرع للطلبات'},{level:4,required:8,cost:4200,name:'مطبخ نصف احترافي',benefit:'أداء مطبخ أفضل'},{level:5,required:10,cost:6500,name:'مطبخ المحترفين',benefit:'أقصى سرعة للطهي'}];
-function orderRequirements(order:OrderLine[]){const required:Record<IngredientId,number>={flour:0,oil:0,onion:0,tomato:0,chicken:0,meat:0,cheese:0};for(const line of order){for(const [key,amount] of Object.entries(ingredientRecipes[line.id]))required[key as IngredientId]+=amount!*line.quantity;}return required;}
+function orderRequirements(order:OrderLine[]){const required:Record<IngredientId,number>={flour:0,oil:0,onion:0,tomato:0,pepper:0,chicken:0,meat:0,cheese:0,sardine:0,merguez:0,harissa:0};for(const line of order){for(const [key,amount] of Object.entries(ingredientRecipes[line.id]))required[key as IngredientId]+=amount!*line.quantity;}return required;}
 function consumeIngredients(order:OrderLine[]){const req=orderRequirements(order);(Object.keys(req) as IngredientId[]).forEach(id=>ingredientStock[id]-=req[id]);}
 function autoRestock(ids:IngredientId[]){
  const depleted=[...new Set(ids)].filter(id=>ingredientStock[id]<=0);
@@ -734,7 +737,7 @@ function finishSale(){
  const servedCustomer=currentCustomer;
  const serviceSeconds=Math.max(0,clock.elapsedTime-servedCustomer.serviceStartedAt);
  const patienceRatio=servedCustomer.patience/servedCustomer.patienceMax;
- const fairPrices:Record<ProductId,number>={classic:150,chicken:200,meat:250,cheese:180};
+ const fairPrices:Record<ProductId,number>={classic:150,chicken:200,meat:250,cheese:180,sardine:220,merguez:230,harissa:170};
  const totalServings=Math.max(1,servedCustomer.order.reduce((sum,line)=>sum+line.quantity,0));
  const averagePriceRatio=servedCustomer.order.reduce((sum,line)=>sum+(line.price/fairPrices[line.id])*line.quantity,0)/totalServings;
  let rating=5;if(serviceSeconds>55)rating--;if(serviceSeconds>85)rating--;if(patienceRatio<.35)rating--;if(averagePriceRatio>1.2)rating--;if(averagePriceRatio>1.45)rating--;rating=Math.max(1,Math.min(5,rating));
