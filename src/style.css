@@ -400,3 +400,26 @@ button{margin:8px 0;padding:10px 20px;font-size:13px}
 #market-buy{min-width:150px;margin:0;padding:13px 18px;border:0;border-radius:13px;background:linear-gradient(135deg,#d8a65b,#9a642f);color:#21170d;font-weight:900}
 #market-buy:disabled{opacity:.48;filter:grayscale(.7)}
 @media(max-width:560px){#market-panel{padding:8px}.market-shell{width:100%;max-height:92vh;border-radius:18px}.market-header{padding:16px}.market-header h2{font-size:22px}.market-catalog{grid-template-columns:1fr;padding:10px;gap:7px}.market-item{padding:10px}.market-footer{padding:12px}.market-footer strong{font-size:18px}#market-buy{min-width:125px;padding:12px;font-size:12px}}
+
+/* Professional financial ledger */
+.finance-toggle{width:100%;margin:4px 0 12px;padding:12px 14px;border:1px solid #b98a4c88;border-radius:13px;background:linear-gradient(135deg,#40301e,#25251b);color:#f8d99e;font-weight:900;text-align:right;cursor:pointer}
+.finance-panel{margin:0 0 16px;padding:14px;border:1px solid #b98a4c66;border-radius:16px;background:linear-gradient(145deg,#211e17,#151813);color:#f5ead6}
+.finance-panel-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
+.finance-panel-heading strong{font-size:16px;color:#f8d99e}
+.finance-panel-heading span{font-size:10px;color:#a99d89}
+.finance-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.finance-metric{display:grid;gap:6px;min-width:0;padding:11px;border:1px solid #ffffff16;border-radius:12px;background:#ffffff08}
+.finance-metric small{font-size:11px;color:#b9ae9c}
+.finance-metric strong{font-size:16px;color:#f1e8d8;overflow-wrap:anywhere}
+.finance-metric.income strong{color:#8ed6a0}
+.finance-metric.expense strong{color:#f0a18e}
+.finance-metric.reward strong{color:#f2cc78}
+.finance-transactions-heading{margin:15px 0 8px;color:#e9d4ad;font-size:12px;font-weight:900}
+.finance-transactions{display:grid;gap:6px}
+.finance-entry{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 10px;border-radius:10px;background:#ffffff08;font-size:11px}
+.finance-entry span{color:#d5c9b7}
+.finance-entry b{white-space:nowrap;font-size:11px}
+.finance-entry.income b{color:#8ed6a0}
+.finance-entry.expense b{color:#f0a18e}
+.finance-empty{padding:10px;color:#aaa08e;line-height:1.7}
+@media(max-width:560px){.finance-panel{padding:10px}.finance-metric{padding:9px}.finance-metric strong{font-size:14px}.finance-panel-heading{align-items:flex-start;flex-direction:column}}
