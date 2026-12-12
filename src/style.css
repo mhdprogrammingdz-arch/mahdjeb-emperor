@@ -555,3 +555,13 @@ button{margin:8px 0;padding:10px 20px;font-size:13px}
 .vip-card-gold{border-color:#e5bd6399;background:linear-gradient(110deg,#81602e66,#34291e)}
 .vip-card-diamond{border-color:#9adbe8aa;background:linear-gradient(110deg,#27657877,#1d3342)}
 @media(max-width:600px){.loyalty-tier-summary{gap:4px}.loyalty-tier-summary span{font-size:8px;padding:7px 3px}.vip-card{padding:9px}.vip-card-identity strong{font-size:11px}}
+
+/* Prestige guests and high-value order presentation */
+.prestige-guest-panel{display:grid;gap:8px;margin:10px 0;padding:12px;border:1px solid #d9b35f88;border-radius:12px;background:linear-gradient(120deg,#5d431f44,#171d1b)}
+.prestige-guest-panel>strong{font-size:12px;color:#f4d58f}
+.prestige-guest-panel>small{font-size:10px;line-height:1.8;color:#d7c5a1}
+.prestige-guest-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 9px;border-radius:8px;background:#ffffff0b}
+.prestige-guest-row span{font-size:11px;color:#f5e3bd}
+.prestige-guest-row b{font-size:10px;color:#edc56e;white-space:nowrap}
+.service-order-card:has(strong:first-child){border-color:#d8ad56}
+@media(max-width:600px){.prestige-guest-panel{padding:10px}.prestige-guest-row span{font-size:10px}}
