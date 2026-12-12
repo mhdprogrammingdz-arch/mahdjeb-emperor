@@ -50,9 +50,9 @@ const dialogueCancel = document.querySelector<HTMLButtonElement>('#dialogue-canc
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xb9c5c7);
-scene.fog = new THREE.Fog(0xb9c5c7, 24, 55);
+scene.fog = new THREE.Fog(0xb9c5c7, 35, 88);
 
-const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 100);
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 150);
 const isMobileDevice = matchMedia('(max-width: 800px), (pointer: coarse)').matches;
 const renderer = new THREE.WebGLRenderer({ antialias: !isMobileDevice, powerPreference: 'high-performance' });
 renderer.setSize(innerWidth, innerHeight);
@@ -233,12 +233,12 @@ for(let x=-9;x<=9;x+=1) {
 box(scene,0,-.24,14,24,.15,7,mat('#77716a'));
 // Algerian neighborhood street outside the shop: road, pavements, homes and local storefronts.
 const streetAsphalt=mat('#34383a'),streetConcrete=mat('#a69d8d'),streetCurb=mat('#d4c9b5'),streetWhite=mat('#e7dfce');
-box(scene,0,-.31,35,15,.12,42,streetAsphalt,false);
-box(scene,-9.1,-.22,35,3.2,.18,42,streetConcrete,false);
-box(scene,9.1,-.22,35,3.2,.18,42,streetConcrete,false);
+box(scene,0,-.31,43,15,.12,58,streetAsphalt,false);
+box(scene,-9.1,-.22,43,3.2,.18,58,streetConcrete,false);
+box(scene,9.1,-.22,43,3.2,.18,58,streetConcrete,false);
 box(scene,0,-.20,18.2,24,.16,1.2,streetCurb,false);
-for(let z=21;z<55;z+=5.5)box(scene,0,-.235,z,.14,.025,2.4,streetWhite,false);
-for(const x of [-7.55,7.55])box(scene,x,-.17,35,.16,.18,42,streetCurb,false);
+for(let z=21;z<77;z+=5.5)box(scene,0,-.235,z,.14,.025,2.4,streetWhite,false);
+for(const x of [-7.55,7.55])box(scene,x,-.17,43,.16,.18,58,streetCurb,false);
 
 // Small shop signs use real Arabic lettering rather than placeholder labels.
 function streetSign(x:number,y:number,z:number,label:string,color:string){
@@ -354,6 +354,26 @@ const branchSign=new THREE.Mesh(new THREE.PlaneGeometry(4.5,.92),new THREE.MeshB
 branchSign.position.set(0,3.62,2.92);branchStore.add(branchSign);
 const branchStatusLamp=sphere(branchStore,2.05,2.68,2.88,.12,mat('#c85b43'));
 const branchLocation=new THREE.Vector3(8.15,0,34.15);
+branchDoorLeft.name='branch-door-left';branchDoorRight.name='branch-door-right';branchSign.name='branch-sign';branchStatusLamp.name='branch-lamp';
+type BranchWorld={id:number;group:THREE.Group;left:THREE.Group;right:THREE.Group;sign:THREE.Mesh;signContext:CanvasRenderingContext2D;signTexture:THREE.CanvasTexture;lamp:THREE.Mesh;location:THREE.Vector3};
+const branchWorlds:BranchWorld[]=[{id:2,group:branchStore,left:branchDoorLeft,right:branchDoorRight,sign:branchSign,signContext:branchSignCtx,signTexture:branchSignTexture,lamp:branchStatusLamp,location:branchLocation}];
+function addBranchWorld(id:number,x:number,z:number,name:string){
+ const group=branchStore.clone(true);group.position.set(x,0,z);scene.add(group);
+ const left=group.getObjectByName('branch-door-left') as THREE.Group;
+ const right=group.getObjectByName('branch-door-right') as THREE.Group;
+ const sign=group.getObjectByName('branch-sign') as THREE.Mesh;
+ const lamp=group.getObjectByName('branch-lamp') as THREE.Mesh;
+ const signMaterial=(sign.material as THREE.MeshBasicMaterial).clone();
+ const canvas=document.createElement('canvas');canvas.width=640;canvas.height=150;
+ const ctx=canvas.getContext('2d')!;
+ ctx.fillStyle='#263c2b';ctx.fillRect(0,0,640,150);ctx.fillStyle='#ffebc4';ctx.font='bold 58px Cairo,sans-serif';ctx.textAlign='center';ctx.fillText(name,320,98);
+ const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;signMaterial.map=texture;signMaterial.needsUpdate=true;sign.material=signMaterial;
+ lamp.material=(lamp.material as THREE.Material).clone();
+ const world={id,group,left,right,sign,signContext:ctx,signTexture:texture,lamp,location:new THREE.Vector3(x,0,z+3.65)};
+ branchWorlds.push(world);
+}
+addBranchWorld(3,8.15,50.5,'فرع المنصورة 03');
+addBranchWorld(4,-8.15,65.5,'فرع إمامة 04');
 
 
 const entranceDoor=new THREE.Group();scene.add(entranceDoor);
@@ -641,8 +661,9 @@ type CustomerProfile={visits:number;lastRating:number;totalSpent:number};
 type FinanceCategory='sales'|'supplies'|'payroll'|'upgrades'|'rewards';
 type FinanceEntry={kind:'income'|'expense';category:FinanceCategory;label:string;amount:number;at:number};
 type FinanceLedger={sales:number;supplies:number;payroll:number;upgrades:number;rewards:number;entries:FinanceEntry[]};
-type BranchState={open:boolean;manager:boolean;paused:boolean;stock:number;totalSales:number;totalExpenses:number;investment:number;ordersServed:number;cycleProgress:number};
-type SavedGame={money:number;reputation:number;completed:number;xp:number;level:number;ingredientStock:Record<IngredientId,number>;equipmentLevel:number;helperLevel:number;shopUpgrades?:string[];staff?:{name:string;role:string;morale:number}[];customerProfiles?:Record<string,CustomerProfile>;finance?:Partial<FinanceLedger>;branch?:Partial<BranchState>};
+type BranchState={open:boolean;manager:boolean;paused:boolean;managerSkill:number;managerName:string;stock:number;totalSales:number;totalExpenses:number;investment:number;ordersServed:number;customerVisits:number;cycleProgress:number};
+type EmpireBranch=BranchState&{id:number;name:string;neighborhood:string};
+type SavedGame={money:number;reputation:number;completed:number;xp:number;level:number;ingredientStock:Record<IngredientId,number>;equipmentLevel:number;helperLevel:number;shopUpgrades?:string[];staff?:{name:string;role:string;morale:number}[];customerProfiles?:Record<string,CustomerProfile>;finance?:Partial<FinanceLedger>;branch?:Partial<BranchState>;empireBranches?:Partial<EmpireBranch>[]};
 function readSavedGame():Partial<SavedGame>{try{const raw=localStorage.getItem(SAVE_KEY);if(!raw)return {};const value=JSON.parse(raw) as Partial<SavedGame>;return value&&typeof value==='object'?value:{};}catch{return {};}}
 const savedGame=readSavedGame();
 function validNumber(value:unknown,fallback:number,min=0,max=1000000){return typeof value==='number'&&Number.isFinite(value)?Math.max(min,Math.min(max,Math.floor(value))):fallback;}
@@ -659,13 +680,35 @@ const branch:BranchState={
  open:savedGame.branch?.open===true,
  manager:savedGame.branch?.manager===true,
  paused:savedGame.branch?.paused===true,
+ managerSkill:validNumber(savedGame.branch?.managerSkill,1,1,3),
+ managerName:typeof savedGame.branch?.managerName==='string'?savedGame.branch.managerName:'سفيان',
  stock:validNumber(savedGame.branch?.stock,0,0,300),
  totalSales:validNumber(savedGame.branch?.totalSales,0,0,1000000000),
  totalExpenses:validNumber(savedGame.branch?.totalExpenses,0,0,1000000000),
  investment:validNumber(savedGame.branch?.investment,0,0,1000000000),
  ordersServed:validNumber(savedGame.branch?.ordersServed,0,0,10000000),
+ customerVisits:validNumber(savedGame.branch?.customerVisits,0,0,10000000),
  cycleProgress:validNumber(savedGame.branch?.cycleProgress,0,0,59)
 };
+const empireBranchDefaults:EmpireBranch[]=[
+ {id:3,name:'فرع المنصورة',neighborhood:'المنصورة',open:false,manager:false,paused:false,managerSkill:1,managerName:'مراد',stock:0,totalSales:0,totalExpenses:0,investment:0,ordersServed:0,customerVisits:0,cycleProgress:0},
+ {id:4,name:'فرع إمامة',neighborhood:'إمامة',open:false,manager:false,paused:false,managerSkill:1,managerName:'ياسين',stock:0,totalSales:0,totalExpenses:0,investment:0,ordersServed:0,customerVisits:0,cycleProgress:0}
+];
+const empireBranches:EmpireBranch[]=empireBranchDefaults.map(defaults=>{
+ const saved=savedGame.empireBranches?.find(item=>item.id===defaults.id);
+ return {...defaults,
+  open:saved?.open===true,manager:saved?.manager===true,paused:saved?.paused===true,
+  managerSkill:validNumber(saved?.managerSkill,1,1,3),
+  managerName:typeof saved?.managerName==='string'?saved.managerName:defaults.managerName,
+  stock:validNumber(saved?.stock,0,0,300),
+  totalSales:validNumber(saved?.totalSales,0,0,1000000000),
+  totalExpenses:validNumber(saved?.totalExpenses,0,0,1000000000),
+  investment:validNumber(saved?.investment,0,0,1000000000),
+  ordersServed:validNumber(saved?.ordersServed,0,0,10000000),
+  customerVisits:validNumber(saved?.customerVisits,0,0,10000000),
+  cycleProgress:validNumber(saved?.cycleProgress,0,0,59)
+ };
+});
 const customerProfiles:Record<string,CustomerProfile>={};
 if(savedGame.customerProfiles&&typeof savedGame.customerProfiles==='object')Object.entries(savedGame.customerProfiles).forEach(([name,profile])=>{if(profile&&typeof profile==='object')customerProfiles[name]={visits:validNumber(profile.visits,0,0,9999),lastRating:validNumber(profile.lastRating,3,1,5),totalSpent:validNumber(profile.totalSpent,0,0,100000000)};});
 let xp=validNumber(savedGame.xp,0), playerLevel=1, gameStep:GameStep=0, started=false;
@@ -745,21 +788,22 @@ function refreshFinancePanel(){
   row.append(label,amount);list.append(row);
  });
 }
-function updateBranchStoreVisual(){
- branchDoorLeft.position.x=branch.open?-1.18:-.52;
- branchDoorRight.position.x=branch.open?1.18:.52;
- const lampMaterial=branchStatusLamp.material as THREE.MeshStandardMaterial;
- lampMaterial.color.set(branch.open?'#55c77b':'#c85b43');
- lampMaterial.emissive.set(branch.open?'#1e6b36':'#68251c');
- lampMaterial.emissiveIntensity=branch.open?.65:.18;
- branchSignCtx.fillStyle=branch.open?'#244a32':'#493326';
- branchSignCtx.fillRect(0,0,640,150);
- branchSignCtx.fillStyle='#ffebc4';
- branchSignCtx.font='bold 58px Cairo,sans-serif';
- branchSignCtx.textAlign='center';
- branchSignCtx.fillText(branch.open?'فرع المحاجب · مفتوح':'فرع جديد · قريباً',320,98);
- branchSignTexture.needsUpdate=true;
+function getEmpireBranch(id:number):BranchState{return id===2?branch:empireBranches.find(item=>item.id===id)!;}
+function getBranchWorld(id:number){return branchWorlds.find(item=>item.id===id)!;}
+function updateOneBranchVisual(id:number){
+ const state=getEmpireBranch(id),world=getBranchWorld(id);
+ world.left.position.x=state.open?-1.18:-.52;world.right.position.x=state.open?1.18:.52;
+ const lampMaterial=world.lamp.material as THREE.MeshStandardMaterial;
+ lampMaterial.color.set(state.open?'#55c77b':'#c85b43');
+ lampMaterial.emissive.set(state.open?'#1e6b36':'#68251c');
+ lampMaterial.emissiveIntensity=state.open?.65:.18;
+ world.signContext.fillStyle=state.open?'#244a32':'#493326';
+ world.signContext.fillRect(0,0,640,150);world.signContext.fillStyle='#ffebc4';
+ world.signContext.font='bold 58px Cairo,sans-serif';world.signContext.textAlign='center';
+ world.signContext.fillText(state.open?'فرع المحاجب · مفتوح':'فرع جديد · قريباً',320,98);
+ world.signTexture.needsUpdate=true;
 }
+function updateBranchStoreVisual(){branchWorlds.forEach(world=>updateOneBranchVisual(world.id));}
 updateBranchStoreVisual();
 function recordFinance(kind:'income'|'expense',category:FinanceCategory,label:string,amount:number){
  const value=Math.max(0,Math.round(amount));if(!value)return;
@@ -1030,7 +1074,7 @@ const clock=new THREE.Clock();
 const desiredCamera=new THREE.Vector3();
 
 function saveGameState(){
- try{const data:SavedGame={money,reputation,completed,xp,level:playerLevel,ingredientStock,equipmentLevel,helperLevel,shopUpgrades:[...purchasedShopUpgrades],staff:staffMembers.map(worker=>({name:worker.name,role:worker.role,morale:worker.morale})),customerProfiles,finance,branch};localStorage.setItem(SAVE_KEY,JSON.stringify(data));}catch{showToast('تعذر حفظ التقدم على هذا الجهاز.');}
+ try{const data:SavedGame={money,reputation,completed,xp,level:playerLevel,ingredientStock,equipmentLevel,helperLevel,shopUpgrades:[...purchasedShopUpgrades],staff:staffMembers.map(worker=>({name:worker.name,role:worker.role,morale:worker.morale})),customerProfiles,finance,branch,empireBranches};localStorage.setItem(SAVE_KEY,JSON.stringify(data));}catch{showToast('تعذر حفظ التقدم على هذا الجهاز.');}
 }
 function renderProgressCard(){
  let card=document.querySelector<HTMLElement>('#progress-card');
@@ -1421,7 +1465,7 @@ function updatePlayer(dt:number){
    const speed=keys.has('shift')?5.6:3.8;
    player.position.addScaledVector(direction,dt*speed);
    player.position.x=THREE.MathUtils.clamp(player.position.x,-10.4,10.4);
-   player.position.z=THREE.MathUtils.clamp(player.position.z,-8.4,51.5);
+   player.position.z=THREE.MathUtils.clamp(player.position.z,-8.4,75.5);
    player.rotation.y=Math.atan2(direction.x,-direction.z);
    const walk=clock.elapsedTime*10;
    legs.forEach((leg,i)=>leg.rotation.x=Math.sin(walk+i*Math.PI)*.62);
