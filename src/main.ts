@@ -1051,16 +1051,41 @@ function stationAction(_station:StationData){
 }
 function interact(){
  if(!dialoguePanel.classList.contains('hidden')||!paymentPanel.classList.contains('hidden'))return;
+ if(player.position.z>16){
+  let nearestPerson:THREE.Group|null=null,personDistance=2.7;
+  for(const person of streetWalkers){const d=player.position.distanceTo(person.position);if(d<personDistance){nearestPerson=person;personDistance=d;}}
+  if(nearestPerson){
+   const lines=['السلام عليكم خويا! واش راك؟','ربي يبارك، المحل تاعك راهو معروف في الحومة!','واش كاين جديد اليوم؟ ريحة المحاجب وصلت حتى لزنقة!','صحا فطورك خويا، ربي يسهّل عليك التجارة!'];
+   showToast(lines[Math.floor(Math.random()*lines.length)]);
+   nearestPerson.rotation.y=Math.atan2(player.position.x-nearestPerson.position.x,player.position.z-nearestPerson.position.z);
+   return;
+  }
+ }
  let nearest:StationData|null=null;let distance=2.1;
- for(const s of stations){const d=player.position.distanceTo(s.position);if(d<distance){nearest=s;distance=d;}}
- if(nearest)stationAction(nearest);else showToast('اقترب من إحدى محطات العمل للتفاعل معها.');
+ for(const station of stations){const d=player.position.distanceTo(station.position);if(d<distance){nearest=station;distance=d;}}
+ if(nearest)stationAction(nearest);else showToast('اقترب من شخص في الحومة أو من محطة العمل واضغط E.');
 }
-
 window.addEventListener('keydown',e=>{
- keys.add(e.key.toLowerCase());
- if(e.key.toLowerCase()==='e'&&started&&paymentPanel.classList.contains('hidden'))interact();
+ const key=e.key.toLowerCase();
+ if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' '].includes(key))e.preventDefault();
+ keys.add(key);
+ if(key==='e'&&started&&paymentPanel.classList.contains('hidden'))interact();
 });
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+// Touch D-pad for walking around the neighborhood on phones.
+const streetControls=document.createElement('div');
+streetControls.id='street-controls';
+streetControls.innerHTML='<button data-move="w" aria-label="إلى الأمام">▲</button><div><button data-move="a" aria-label="يسار">◀</button><button data-move="s" aria-label="إلى الخلف">▼</button><button data-move="d" aria-label="يمين">▶</button></div><small>التجول · E للتفاعل</small>';
+app.append(streetControls);
+streetControls.querySelectorAll<HTMLButtonElement>('[data-move]').forEach(button=>{
+ const key=button.dataset.move!,release=()=>keys.delete(key);
+ button.addEventListener('pointerdown',event=>{event.preventDefault();keys.add(key);button.setPointerCapture(event.pointerId);});
+ button.addEventListener('pointerup',release);button.addEventListener('pointercancel',release);button.addEventListener('lostpointercapture',release);
+});
+const streetInteractButton=document.createElement('button');
+streetInteractButton.id='street-interact';streetInteractButton.type='button';streetInteractButton.textContent='E · تفاعل';
+streetInteractButton.addEventListener('click',()=>{if(started)interact();});
+app.append(streetInteractButton);
 // The chef stays at the griddle; the player can orbit the camera freely from inside the shop.
 startButton.addEventListener('click',()=>{
  if(enteringShop||started)return;
@@ -1180,14 +1205,18 @@ function updateCustomers(dt:number){
  }
 }
 function updateStations(){
+ if(player.position.z>16){
+  let nearby=false;for(const person of streetWalkers){if(player.position.distanceTo(person.position)<3.1){nearby=true;break;}}
+  promptEl.textContent=nearby?'اضغط E للتحدث مع جار من الحومة':'WASD أو الأسهم للتجول · اقترب من المارة واضغط E';
+  promptEl.classList.remove('hidden');return;
+ }
  let nearest:StationData|null=null;let dmin=2.1;
- for(const s of stations){const d=player.position.distanceTo(s.position);if(d<dmin){nearest=s;dmin=d;}}
+ for(const station of stations){const d=player.position.distanceTo(station.position);if(d<dmin){nearest=station;dmin=d;}}
  if(nearest){
   promptEl.textContent=currentCustomer?(cookingTime>0?'الطاهي يحضّر طلب الزبون...':isCooked?'المحجوبة جاهزة للدفع':'استقبل الزبون من مكان الطهي'):'الطاهي في انتظار الزبون';
   promptEl.classList.remove('hidden');
  }else promptEl.classList.add('hidden');
 }
-
 const streetWalkers:THREE.Group[]=[];
 function createStreetWalker(x:number,z:number,shirtColor:string,phase:number){
  const person=new THREE.Group();scene.add(person);person.position.set(x,0,z);
