@@ -221,6 +221,11 @@ ctx.fillStyle='#ffe2a2';ctx.font='bold 62px Cairo, sans-serif';ctx.textAlign='ce
 const signTex=new THREE.CanvasTexture(signCanvas);signTex.colorSpace=THREE.SRGBColorSpace;
 const sign=new THREE.Mesh(new THREE.PlaneGeometry(3.4,.95),new THREE.MeshBasicMaterial({map:signTex}));
 sign.position.set(-5.1,3.25,-5.91);scene.add(sign);
+const brandSignCanvas=document.createElement('canvas');brandSignCanvas.width=640;brandSignCanvas.height=150;
+const brandSignCtx=brandSignCanvas.getContext('2d')!;
+const brandSignTexture=new THREE.CanvasTexture(brandSignCanvas);brandSignTexture.colorSpace=THREE.SRGBColorSpace;
+const brandSignMesh=new THREE.Mesh(new THREE.PlaneGeometry(5.8,1.12),new THREE.MeshBasicMaterial({map:brandSignTexture}));
+brandSignMesh.position.set(0,3.48,11.14);scene.add(brandSignMesh);
 // Door opening / storefront
 box(scene,-7.2,2.1,10.95,5,.35,.3,materials.wood);
 box(scene,7.2,2.1,10.95,5,.35,.3,materials.wood);
@@ -602,7 +607,7 @@ function updateNeighborhoodEvent(dt:number){
 function spawnCustomer(){
  if(!started||customers.length>=(isMobileDevice?2:3+helperLevel))return;
  const look=customerLooks[Math.floor(Math.random()*customerLooks.length)];
- const c=makeCustomer(look);c.scale.setScalar(look.height);
+ const c=makeCustomer(look);c.scale.setScalar(look.height);c.userData.brandReferral=brandLevel()>=3&&Math.random()<Math.min(.32,.08+brand.referrals*.003);
  c.position.set((Math.random()-.5)*2,0,7.8);scene.add(c);
  const ids: ProductId[]=['classic','chicken','meat','cheese','sardine','merguez','harissa'];
  const kinds:CustomerKind[]=['student','worker','family','negotiator','neighbor'];
@@ -617,7 +622,9 @@ function spawnCustomer(){
  const lineCount=kind==='worker'||kind==='student'||kind==='negotiator'?1:kind==='family'?2+Math.floor(Math.random()*2):1+Math.floor(Math.random()*2);
  const pool=kind==='student'?['classic','cheese'] as ProductId[]:ids;
  const chosen=pool.sort(()=>Math.random()-.5).slice(0,lineCount);
- const order=chosen.map(id=>({id,name:productMenu[id].name,price:productMenu[id].price,quantity:kind==='family'?2:kind==='student'||kind==='worker'?1:1+Math.floor(Math.random()*2)}));
+ const signatureRequest=brandLevel()>=2&&Math.random()<Math.min(.62,.16+brandLevel()*.11);
+ const order=chosen.map((id,index)=>({id,name:signatureRequest&&index===0?'محجوبة إمضاء «'+brand.name+'» · '+productMenu[id].name:productMenu[id].name,price:productMenu[id].price,quantity:kind==='family'?2:kind==='student'||kind==='worker'?1:1+Math.floor(Math.random()*2)}));
+ if(signatureRequest)brand.requests++;
  const occupiedDiningSeats=new Set(customers.filter(item=>item.state==='dining').map(item=>item.seatSlot));
  let seatSlot=diningSeats.findIndex((_,index)=>!occupiedDiningSeats.has(index));if(seatSlot<0)seatSlot=customers.length%diningSeats.length;
  const queueSlot=customers.filter(item=>item.state==='waiting').length%waitingSeats.length;
@@ -665,7 +672,8 @@ type BranchState={open:boolean;manager:boolean;paused:boolean;managerSkill:numbe
 type EmpireBranch=BranchState&{id:number;name:string;neighborhood:string};
 type Competitor={id:string;name:string;neighborhood:string;priceFactor:number;quality:number;reputation:number;stock:number;sales:number;customers:number;cycleProgress:number;campaignTime:number};
 type CompetitionState={qualityLevel:number;marketingTime:number;marketCycle:number;competitors:Competitor[]};
-type SavedGame={money:number;reputation:number;completed:number;xp:number;level:number;ingredientStock:Record<IngredientId,number>;equipmentLevel:number;helperLevel:number;shopUpgrades?:string[];staff?:{name:string;role:string;morale:number}[];customerProfiles?:Record<string,CustomerProfile>;finance?:Partial<FinanceLedger>;branch?:Partial<BranchState>;empireBranches?:Partial<EmpireBranch>[];competition?:Partial<CompetitionState>};
+type BrandState={name:string;slogan:string;awareness:number;requests:number;sales:number;referrals:number;campaignTime:number};
+type SavedGame={money:number;reputation:number;completed:number;xp:number;level:number;ingredientStock:Record<IngredientId,number>;equipmentLevel:number;helperLevel:number;shopUpgrades?:string[];staff?:{name:string;role:string;morale:number}[];customerProfiles?:Record<string,CustomerProfile>;finance?:Partial<FinanceLedger>;branch?:Partial<BranchState>;empireBranches?:Partial<EmpireBranch>[];competition?:Partial<CompetitionState>;brand?:Partial<BrandState>};
 function readSavedGame():Partial<SavedGame>{try{const raw=localStorage.getItem(SAVE_KEY);if(!raw)return {};const value=JSON.parse(raw) as Partial<SavedGame>;return value&&typeof value==='object'?value:{};}catch{return {};}}
 const savedGame=readSavedGame();
 function validNumber(value:unknown,fallback:number,min=0,max=1000000){return typeof value==='number'&&Number.isFinite(value)?Math.max(min,Math.min(max,Math.floor(value))):fallback;}
@@ -708,6 +716,7 @@ const competition:CompetitionState={
  marketCycle:typeof savedGame.competition?.marketCycle==='number'?Math.max(0,Math.min(59,savedGame.competition.marketCycle)):0,
  competitors:competitionDefaults.map(defaults=>{const saved=savedGame.competition?.competitors?.find(item=>item.id===defaults.id);return {...defaults,priceFactor:typeof saved?.priceFactor==='number'?Math.max(.75,Math.min(1.4,saved.priceFactor)):defaults.priceFactor,quality:typeof saved?.quality==='number'?Math.max(1,Math.min(5,saved.quality)):defaults.quality,reputation:validNumber(saved?.reputation,defaults.reputation,0,100),stock:validNumber(saved?.stock,defaults.stock,0,200),sales:validNumber(saved?.sales,0,0,1000000000),customers:validNumber(saved?.customers,0,0,10000000),cycleProgress:typeof saved?.cycleProgress==='number'?Math.max(0,Math.min(59,saved.cycleProgress)):0,campaignTime:typeof saved?.campaignTime==='number'?Math.max(0,Math.min(90,saved.campaignTime)):0};})
 };
+const brand:BrandState={name:typeof savedGame.brand?.name==='string'&&savedGame.brand.name.trim().length>=2?savedGame.brand.name.trim().slice(0,28):'محاجب الإمبراطور',slogan:typeof savedGame.brand?.slogan==='string'&&savedGame.brand.slogan.trim().length>=2?savedGame.brand.slogan.trim().slice(0,56):'الذوق اللي يجمع الحومة',awareness:validNumber(savedGame.brand?.awareness,0,0,100000),requests:validNumber(savedGame.brand?.requests,0,0,10000000),sales:validNumber(savedGame.brand?.sales,0,0,10000000),referrals:validNumber(savedGame.brand?.referrals,0,0,10000000),campaignTime:typeof savedGame.brand?.campaignTime==='number'?Math.max(0,Math.min(240,savedGame.brand.campaignTime)):0};
 const empireBranches:EmpireBranch[]=empireBranchDefaults.map(defaults=>{
  const saved=savedGame.empireBranches?.find(item=>item.id===defaults.id);
  return {...defaults,
@@ -765,7 +774,7 @@ let payrollTimer=payrollInterval;
 const managementButton=document.createElement('button');
 managementButton.id='management-toggle';managementButton.type='button';managementButton.innerHTML='إدارة المحل <span id="stock-warning-badge" class="stock-warning-badge hidden">!</span>';
 const managementPanel=document.createElement('section');managementPanel.id='management-panel';managementPanel.className='hidden';
-managementPanel.innerHTML='<div class="management-head"><strong>إدارة محل المحاجب</strong><button id="management-close" type="button" aria-label="إغلاق">×</button></div><p>المخزون والتطوير</p><button id="branch-manage-toggle" class="branch-manage-toggle" type="button">🏬 إمبراطورية المحاجب · إدارة الفروع</button><button id="finance-toggle" class="finance-toggle" type="button">📊 دفتر الحسابات والأرباح</button><button id="competition-toggle" class="competition-toggle" type="button">⚔️ سوق المنافسة · منافسو الحومة</button><section id="competition-panel" class="competition-panel hidden"><div class="competition-heading"><strong>⚔️ نبض السوق والمنافسة</strong><span>أسعار المنافسين · الجودة · السمعة · حركة الزبائن</span></div><div id="competition-overview" class="competition-overview"></div><div id="competitor-list" class="competitor-list"></div><div class="competition-actions"><button id="competition-advertise" type="button">📣 حملة إشهارية · 1,800 دج</button><button id="competition-quality" type="button">⭐ تحسين الجودة · 5,000 دج</button></div><small id="competition-feedback" class="competition-feedback">راقب السوق، اضبط أسعارك، وحافظ على جودة محاجبك لتكسب زبائن الحومة.</small></section><section id="finance-panel" class="finance-panel hidden"><div class="finance-panel-heading"><strong>الحسابات المالية</strong><span>ملخص محفوظ لتجارتك</span></div><div id="finance-metrics" class="finance-metrics"></div><div class="finance-transactions-heading">آخر الحركات المالية</div><div id="finance-transactions" class="finance-transactions"></div></section><h3>🏪 تطوير المحل</h3><div id="shop-upgrade-list" class="shop-upgrade-list"></div><div id="stock-alert" class="stock-alert hidden" role="status"></div><div class="payroll-status" id="payroll-status">أجرة كل موظف: 80 دج كل 90 ثانية</div><h3>📦 مخزون المكونات</h3><div id="ingredient-list" class="ingredient-list"></div><small>تتغير أسعار الجملة كل 90 ثانية حسب السوق. كل صنف يحتاج مكونات مختلفة.</small><div class="management-actions"><button id="upgrade-griddle" type="button">تطوير الطاجين</button><div id="unlock-list" class="unlock-list"></div><button id="applicant-now" type="button">استقبال مترشح للعمل</button></div><h3>فريق العمل</h3><div id="staff-list"></div><h3>حدد أسعار المحاجب</h3><div id="price-editor"></div><small>المترشحون يزورون المحل تلقائياً أيضاً.</small>';
+managementPanel.innerHTML='<div class="management-head"><strong>إدارة محل المحاجب</strong><button id="management-close" type="button" aria-label="إغلاق">×</button></div><p>المخزون والتطوير</p><button id="branch-manage-toggle" class="branch-manage-toggle" type="button">🏬 إمبراطورية المحاجب · إدارة الفروع</button><button id="finance-toggle" class="finance-toggle" type="button">📊 دفتر الحسابات والأرباح</button><button id="competition-toggle" class="competition-toggle" type="button">⚔️ سوق المنافسة · منافسو الحومة</button><section id="competition-panel" class="competition-panel hidden"><div class="competition-heading"><strong>⚔️ نبض السوق والمنافسة</strong><span>أسعار المنافسين · الجودة · السمعة · حركة الزبائن</span></div><div id="competition-overview" class="competition-overview"></div><div id="competitor-list" class="competitor-list"></div><div class="competition-actions"><button id="competition-advertise" type="button">📣 حملة إشهارية · 1,800 دج</button><button id="competition-quality" type="button">⭐ تحسين الجودة · 5,000 دج</button></div><small id="competition-feedback" class="competition-feedback">راقب السوق، اضبط أسعارك، وحافظ على جودة محاجبك لتكسب زبائن الحومة.</small></section><button id="brand-toggle" class="brand-toggle" type="button">🏆 العلامة التجارية · سمعة الإمبراطورية</button><section id="brand-panel" class="brand-panel hidden"><div class="brand-panel-heading"><strong>🏆 هوية العلامة التجارية</strong><span id="brand-level"></span></div><div class="brand-preview"><div class="brand-preview-emblem">🥘</div><div><strong id="brand-preview-name">محاجب الإمبراطور</strong><small id="brand-preview-slogan">الذوق اللي يجمع الحومة</small></div></div><label class="brand-field">اسم العلامة<input id="brand-name" maxlength="28" /></label><label class="brand-field">شعار العلامة<input id="brand-slogan" maxlength="56" /></label><button id="brand-save" class="brand-save" type="button">حفظ الهوية وتحديث لافتات الفروع</button><div class="brand-progress-track"><span id="brand-progress-fill"></span></div><small id="brand-awareness"></small><div id="brand-stats" class="brand-stats"></div><button id="brand-campaign" class="brand-campaign" type="button">📣 إشهار العلامة · 2,500 دج</button><small id="brand-explanation" class="brand-explanation"></small></section><section id="finance-panel" class="finance-panel hidden"><div class="finance-panel-heading"><strong>الحسابات المالية</strong><span>ملخص محفوظ لتجارتك</span></div><div id="finance-metrics" class="finance-metrics"></div><div class="finance-transactions-heading">آخر الحركات المالية</div><div id="finance-transactions" class="finance-transactions"></div></section><h3>🏪 تطوير المحل</h3><div id="shop-upgrade-list" class="shop-upgrade-list"></div><div id="stock-alert" class="stock-alert hidden" role="status"></div><div class="payroll-status" id="payroll-status">أجرة كل موظف: 80 دج كل 90 ثانية</div><h3>📦 مخزون المكونات</h3><div id="ingredient-list" class="ingredient-list"></div><small>تتغير أسعار الجملة كل 90 ثانية حسب السوق. كل صنف يحتاج مكونات مختلفة.</small><div class="management-actions"><button id="upgrade-griddle" type="button">تطوير الطاجين</button><div id="unlock-list" class="unlock-list"></div><button id="applicant-now" type="button">استقبال مترشح للعمل</button></div><h3>فريق العمل</h3><div id="staff-list"></div><h3>حدد أسعار المحاجب</h3><div id="price-editor"></div><small>المترشحون يزورون المحل تلقائياً أيضاً.</small>';
 app.append(managementButton,managementPanel);
 managementButton.addEventListener('click',()=>managementPanel.classList.toggle('hidden'));
 managementPanel.querySelector('#management-close')!.addEventListener('click',()=>managementPanel.classList.add('hidden'));
@@ -777,6 +786,21 @@ managementPanel.querySelector<HTMLButtonElement>('#finance-toggle')!.addEventLis
 const competitionToggle=managementPanel.querySelector<HTMLButtonElement>('#competition-toggle')!;
 const competitionPanel=managementPanel.querySelector<HTMLElement>('#competition-panel')!;
 competitionToggle.addEventListener('click',()=>{competitionPanel.classList.toggle('hidden');refreshCompetitionPanel();});
+const brandToggle=managementPanel.querySelector<HTMLButtonElement>('#brand-toggle')!;
+const brandPanel=managementPanel.querySelector<HTMLElement>('#brand-panel')!;
+brandToggle.addEventListener('click',()=>{brandPanel.classList.toggle('hidden');refreshBrandPanel();});
+managementPanel.querySelector<HTMLButtonElement>('#brand-save')!.addEventListener('click',()=>{
+ const nameInput=brandPanel.querySelector<HTMLInputElement>('#brand-name')!;
+ const sloganInput=brandPanel.querySelector<HTMLInputElement>('#brand-slogan')!;
+ const name=nameInput.value.trim(),slogan=sloganInput.value.trim();
+ if(name.length<2||name.length>28||slogan.length<2||slogan.length>56){showToast('اكتب اسماً من 2 إلى 28 حرفاً وشعاراً من 2 إلى 56 حرفاً.');return;}
+ brand.name=name;brand.slogan=slogan;drawBrandIdentity();saveGameState();refreshBrandPanel();showToast('تم تحديث هوية العلامة التجارية على محلك وفروعك.');
+});
+managementPanel.querySelector<HTMLButtonElement>('#brand-campaign')!.addEventListener('click',()=>{
+ if(brand.campaignTime>0){showToast('حملة العلامة التجارية ما زالت نشطة.');return;}
+ if(money<2500){showToast('تحتاج 2,500 دج لإطلاق حملة العلامة التجارية.');return;}
+ money-=2500;brand.awareness=Math.min(100000,brand.awareness+18);brand.campaignTime=180;recordFinance('expense','upgrades','حملة إشهارية للعلامة التجارية '+brand.name,2500);drawBrandIdentity();updateHud();refreshBrandPanel();showToast('انطلقت حملة '+brand.name+' في أحياء المدينة!');
+});
 managementPanel.querySelector<HTMLButtonElement>('#competition-advertise')!.addEventListener('click',()=>{
  if(money<1800){showToast('تحتاج 1,800 دج لإطلاق الحملة الإشهارية.');return;}
  money-=1800;competition.marketingTime=120;recordFinance('expense','upgrades','حملة إشهارية لمواجهة المنافسين',1800);
@@ -794,10 +818,10 @@ function averagePlayerPrice(){const values=Object.values(productMenu).map(item=>
 function competitorAveragePrice(rival:Competitor){return Math.round(190*rival.priceFactor);}
 function getCompetitionMetrics(){
  const ownPrice=averagePlayerPrice();
- const ownQuality=Math.min(5,3+competition.qualityLevel*.35+equipmentLevel*.08+staffMembers.length*.035);
+ const ownQuality=Math.min(5,3+competition.qualityLevel*.35+equipmentLevel*.08+staffMembers.length*.035+brandLevel()*.04);
  const ownRating=Math.min(100,reputation*.85+Math.min(10,completed/12));
  const ownPriceAppeal=Math.max(.65,Math.min(1.3,1+(ownPrice-Object.values(competition.competitors).reduce((sum,r)=>sum+competitorAveragePrice(r),0)/3)/-350));
- const ownAppeal=(ownRating*.55+ownQuality*8)*ownPriceAppeal*(competition.marketingTime>0?1.22:1);
+ const ownAppeal=(ownRating*.55+ownQuality*8)*ownPriceAppeal*(competition.marketingTime>0?1.22:1)*(1+brandLevel()*.075);
  const rivals=competition.competitors.map(rival=>{const rivalAppeal=(rival.reputation*.55+rival.quality*8)*Math.max(.65,Math.min(1.3,1+(competitorAveragePrice(rival)-ownPrice)/-350))*(rival.campaignTime>0?1.18:1);return {rival,appeal:rivalAppeal};});
  const total=ownAppeal+rivals.reduce((sum,item)=>sum+item.appeal,0);
  return {ownPrice,ownQuality,ownRating,ownShare:total?ownAppeal/total*100:0,rivals:rivals.map(item=>({...item,share:total?item.appeal/total*100:0}))};
@@ -825,6 +849,41 @@ function refreshCompetitionPanel(){
  const quality=panel.querySelector<HTMLButtonElement>('#competition-quality')!;quality.disabled=money<5000||competition.qualityLevel>=5;quality.textContent=competition.qualityLevel>=5?'⭐ الجودة القصوى · 5/5':'⭐ تحسين الجودة · 5,000 دج ('+competition.qualityLevel+'/5)';
  const feedback=panel.querySelector<HTMLElement>('#competition-feedback')!;
  feedback.textContent=metrics.ownShare>=40?'أداؤك قوي! حافظ على الجودة والمخزون لتوسيع حصتك.':metrics.ownShare>=30?'منافسة متوازنة؛ الإشهار أو تحسين الجودة قد يرفعان إقبال الزبائن.':'المنافسون يجذبون حصة أكبر حالياً؛ راجع أسعارك وجودة منتجاتك.';
+}
+function brandLevel(){return brand.awareness>=260?4:brand.awareness>=140?3:brand.awareness>=65?2:brand.awareness>=20?1:0;}
+function brandLevelName(){return ['علامة جديدة','معروفة في الحومة','منتج بإمضاء العلامة','شهرة على مستوى المدينة','علامة أسطورية'][brandLevel()];}
+function refreshBrandPanel(){
+ const panel=managementPanel.querySelector<HTMLElement>('#brand-panel');if(!panel)return;
+ const level=brandLevel(),next=[20,65,140,260][level]??260;
+ const title=panel.querySelector<HTMLElement>('#brand-level');if(title)title.textContent=brandLevelName()+' · المستوى '+level+'/4';
+ const awareness=panel.querySelector<HTMLElement>('#brand-awareness');if(awareness)awareness.textContent=brand.awareness.toLocaleString('fr-FR')+' / '+(level>=4?'MAX':next)+' نقطة شهرة';
+ const fill=panel.querySelector<HTMLElement>('#brand-progress-fill');if(fill){const base=[0,20,65,140,260][level]??260;fill.style.width=(level>=4?100:Math.max(0,Math.min(100,(brand.awareness-base)/(next-base)*100)))+'%';}
+ const stats=panel.querySelector<HTMLElement>('#brand-stats');if(stats){stats.innerHTML='';[{label:'طلبات بالاسم',value:brand.requests},{label:'مبيعات العلامة',value:brand.sales},{label:'زبائن جدد بالتوصية',value:brand.referrals}].forEach(item=>{const card=document.createElement('div');card.className='brand-stat';const label=document.createElement('small');label.textContent=item.label;const value=document.createElement('strong');value.textContent=item.value.toLocaleString('fr-FR');card.append(label,value);stats.append(card);});}
+ const name=panel.querySelector<HTMLInputElement>('#brand-name')!;if(document.activeElement!==name)name.value=brand.name;
+ const slogan=panel.querySelector<HTMLInputElement>('#brand-slogan')!;if(document.activeElement!==slogan)slogan.value=brand.slogan;
+ const previewName=panel.querySelector<HTMLElement>('#brand-preview-name');if(previewName)previewName.textContent=brand.name;
+ const previewSlogan=panel.querySelector<HTMLElement>('#brand-preview-slogan');if(previewSlogan)previewSlogan.textContent=brand.slogan;
+ const campaign=panel.querySelector<HTMLButtonElement>('#brand-campaign')!;campaign.disabled=money<2500||brand.campaignTime>0;campaign.textContent=brand.campaignTime>0?'📣 حملة العلامة نشطة · '+Math.ceil(brand.campaignTime)+' ث':'📣 إشهار العلامة · 2,500 دج';
+ const explanation=panel.querySelector<HTMLElement>('#brand-explanation')!;
+ explanation.textContent=level<2?'قدّم خدمة ممتازة وارفع شهرة العلامة. عند المستوى 2 سيبدأ الزبائن بطلب محاجبك بالاسم.':level<3?'الزبائن بدأوا يطلبون منتجاتك بالاسم؛ واصل بناء السمعة للوصول إلى أحياء المدينة.':level<4?'علامتك مشهورة في المدينة. الزبائن يوصون بها وتستفيد فروعك من قوة الاسم.':'أصبحت علامتك أسطورية! حافظ على الجودة والخدمة في كل الفروع.';
+}
+function drawBrandIdentity(){
+ const draw=(ctx:CanvasRenderingContext2D,width:number,height:number,subtitle:string)=>{
+  const gradient=ctx.createLinearGradient(0,0,width,height);gradient.addColorStop(0,'#173d30');gradient.addColorStop(.55,'#28563d');gradient.addColorStop(1,'#132c25');ctx.fillStyle=gradient;ctx.fillRect(0,0,width,height);
+  ctx.strokeStyle='#d9b36a';ctx.lineWidth=7;ctx.strokeRect(9,9,width-18,height-18);
+  const cx=height*.52,cy=height*.5,r=height*.34;ctx.fillStyle='#f0d49a';ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#75452b';ctx.beginPath();ctx.ellipse(cx,cy+height*.045,r*.66,r*.34,0,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#75452b';ctx.lineWidth=4;for(let n=0;n<3;n++){ctx.beginPath();ctx.moveTo(cx+(n-1)*height*.1,cy-height*.12);ctx.bezierCurveTo(cx+(n-1)*height*.18,cy-height*.28,cx+(n-1)*height*.02,cy-height*.28,cx+(n-1)*height*.08,cy-height*.37);ctx.stroke();}
+  ctx.textAlign='center';ctx.fillStyle='#fff0d0';ctx.font=`bold ${Math.round(height*.34)}px Cairo,sans-serif`;ctx.fillText(brand.name,width*.59,height*.47,width*.76);
+  ctx.fillStyle='#e9ca8d';ctx.font=`bold ${Math.round(height*.13)}px Cairo,sans-serif`;ctx.fillText(subtitle||brand.slogan,width*.59,height*.77,width*.75);
+ };
+ draw(brandSignCtx,640,150,brand.slogan);brandSignTexture.needsUpdate=true;
+ branchWorlds.forEach(world=>{draw(world.signContext,640,150,getBranchName(world.id));world.signTexture.needsUpdate=true;});
+}
+function updateBrand(dt:number){
+ if(!started)return;
+ brand.campaignTime=Math.max(0,brand.campaignTime-dt);
+ if(brand.campaignTime>0&&Math.floor(brand.campaignTime)%8===0&&Math.random()<dt*.12)brand.awareness=Math.min(100000,brand.awareness+1);
 }
 function updateCompetition(dt:number){
  if(!started)return;
@@ -932,7 +991,7 @@ function refreshManagement(){
  const staffList=managementPanel.querySelector<HTMLElement>('#staff-list');if(staffList){staffList.innerHTML='';staffMembers.forEach(worker=>{const card=document.createElement('div');card.className='staff-card';const info=document.createElement('span');info.textContent=worker.name+' · المعنويات '+worker.morale+'%';const roleSelect=document.createElement('select');roleSelect.className='staff-role-select';['طباخ','بائع','عامل تنظيف'].forEach(role=>{const option=document.createElement('option');option.value=role;option.textContent=role;option.selected=worker.role===role;roleSelect.append(option);});roleSelect.addEventListener('change',()=>{worker.role=roleSelect.value;worker.target.set(worker.role==='بائع'?-0.2:worker.role==='عامل تنظيف'?-6.8:3.4,0,worker.role==='بائع'?-2:worker.role==='عامل تنظيف'?5.6:-5.9);saveGameState();refreshManagement();});const actions=document.createElement('div');actions.className='staff-actions';const slap=document.createElement('button');slap.type='button';slap.textContent='صفعة كرتونية';slap.addEventListener('click',()=>slapEmployee(worker.id));const fire=document.createElement('button');fire.type='button';fire.textContent='طرد';fire.addEventListener('click',()=>fireEmployee(worker.id));actions.append(slap,fire);card.append(info,roleSelect,actions);staffList.append(card);});if(!staffMembers.length)staffList.textContent='لا يوجد موظفون حالياً.';}
  const editor=managementPanel.querySelector<HTMLElement>('#price-editor');if(!editor)return;editor.innerHTML='';
  (Object.keys(productMenu) as ProductId[]).forEach(id=>{const row=document.createElement('label');row.className='price-row';const name=document.createElement('span');name.textContent=productMenu[id].name;const input=document.createElement('input');input.type='number';input.min='50';input.max='1000';input.step='10';input.value=String(productMenu[id].price);input.inputMode='numeric';input.setAttribute('aria-label','سعر '+productMenu[id].name);input.addEventListener('change',()=>{productMenu[id].price=Math.max(50,Math.min(1000,Math.round(Number(input.value)||productMenu[id].price)));input.value=String(productMenu[id].price);refreshCompetitionPanel();showToast('تم تحديث سعر '+productMenu[id].name);});row.append(name,input);editor.append(row);});
- refreshFinancePanel();
+ refreshFinancePanel();refreshBrandPanel();
 }
 
 const marketPanel=document.createElement('section');
@@ -1090,8 +1149,9 @@ function updateBranchEconomy(dt:number){
    state.stock-=meals;
    const avg=Object.values(productMenu).reduce((sum,item)=>sum+item.price,0)/Object.keys(productMenu).length;
    const neighborhoodFactor=id===3?1.12:id===4?.94:1;
+   const brandFactor=1+brandLevel()*.035;
    const demandFactor=(activeNeighborhoodEvent?(activeNeighborhoodEvent.spawnFactor>=1.2?1.15:activeNeighborhoodEvent.spawnFactor<=.85?.9:1.05):1)*neighborhoodFactor;
-   const revenue=Math.round(meals*avg*(.85+reputation/300)*demandFactor*(1+(state.managerSkill-1)*.08));
+   const revenue=Math.round(meals*avg*(.85+reputation/300)*demandFactor*(1+(state.managerSkill-1)*.08)*brandFactor);
    const names=id===2?['سفيان','ياسين','مراد','بلال','كمال']:id===3?['أمين','وليد','إلياس','حمزة','فارس']:['رياض','أنيس','أيوب','عبد الرحمن','نبيل'];
    const lastCustomer=names[(state.customerVisits+Math.floor(clock.elapsedTime/60))%names.length];
    state.lastCustomer=lastCustomer;
@@ -1179,6 +1239,7 @@ renderer.domElement.addEventListener('pointerup',e=>{if(!cookingView||!cookPoint
 function startServingHandoff(){cookingView=false;ingredientTray.visible=false;if(cookingHud)cookingHud.classList.add('hidden');handoffActive=true;handoffShot=true;handoffElapsed=0;servingBag.position.copy(handoffStart);servingBag.visible=true;servingMahjouba.position.set(handoffStart.x,handoffStart.y+.42,handoffStart.z+.08);servingMahjouba.rotation.set(0,0,0);servingMahjouba.scale.setScalar(1);servingMahjouba.visible=true;servingCutter.visible=true;player.rotation.y=Math.atan2(handoffEnd.x-player.position.x,-2.25-player.position.z);if(currentCustomer){currentCustomer.target.set(2.35,0,-2.25);setCustomerGesture(currentCustomer,'order');}camera.position.copy(handoffCameraPosition);orbit.target.copy(handoffCameraTarget);orbit.enabled=false;arms[0].rotation.x=-.35;arms[1].rotation.x=-.9;updateCookingHud('');}
 function updateServingHandoff(dt:number){if(!handoffActive)return;handoffElapsed+=dt;const t=handoffElapsed;const cut=THREE.MathUtils.clamp((t-.35)/.7,0,1);servingCutter.rotation.z=Math.sin(cut*Math.PI)*-.75;arms[1].rotation.x=THREE.MathUtils.damp(arms[1].rotation.x,-.92-Math.sin(t*9)*.16,9,dt);arms[1].rotation.z=THREE.MathUtils.damp(arms[1].rotation.z,-.18,8,dt);if(t<1.35){const lift=THREE.MathUtils.clamp(t/.65,0,1);servingMahjouba.position.set(handoffStart.x-.28*lift,handoffStart.y+.42+.18*Math.sin(lift*Math.PI/2),handoffStart.z+.08+.12*lift);servingMahjouba.rotation.z=-.08*Math.sin(lift*Math.PI);servingBag.position.copy(handoffStart);}else{const fold=THREE.MathUtils.clamp((t-1.35)/.55,0,1);servingMahjouba.position.set(handoffStart.x-.28+fold*.1,handoffStart.y+.56-fold*.25,handoffStart.z+.2+fold*.04);servingMahjouba.rotation.z=-fold*.48;servingMahjouba.scale.set(1-fold*.22,1,1-fold*.18);const reach=THREE.MathUtils.clamp((t-1.9)/1.05,0,1);const eased=reach*reach*(3-2*reach);servingBag.position.lerpVectors(handoffStart,handoffEnd,eased);servingMahjouba.position.set(servingBag.position.x,servingBag.position.y+.38,servingBag.position.z+.04);servingMahjouba.rotation.y=Math.sin(t*2)*.035;}servingBag.rotation.y=Math.sin(t*2)*.04;if(t>=3.45){handoffActive=false;servingBag.visible=false;servingMahjouba.visible=false;servingCutter.visible=false;servingCutter.rotation.set(0,0,0);arms[1].rotation.x=-.12;arms[1].rotation.z=0;if(currentCustomer){drawSpeechBubble(currentCustomer.bubble,'تفضل، محاجبك سخونة!');setCustomerGesture(currentCustomer,'thanks');}openPayment();}}
 function finishCookingView(){stopCookingSizzle();steamParticles.forEach(p=>p.visible=false);handoffActive=false;handoffShot=false;if(chefTransfer){scene.remove(chefTransfer.object);chefTransfer=null;}chefChopTime=0;chefPrepTime=0;chefPrepStarted=false;chefKnife.visible=false;chefSpatula.visible=false;doughFlipActive=false;doughFlipProgress=0;cookingDough.position.y=1.39;cookingDough.rotation.set(0,0,0);cookingDough.scale.set(1,1,1);servingBag.visible=false;servingMahjouba.visible=false;servingCutter.visible=false;servingCutter.rotation.set(0,0,0);cookingView=false;ingredientTray.visible=false;cookingDough.visible=false;player.rotation.y=savedPlayerYaw;playerBody.rotation.x=0;arms.forEach((a,i)=>{a.rotation.x=i===1?-.12:.08;a.rotation.z=0;});if(cookingHud)cookingHud.classList.add('hidden');orbit.enabled=true;if(savedCameraPosition&&savedCameraTarget){camera.position.copy(savedCameraPosition);orbit.target.copy(savedCameraTarget);savedCameraPosition=null;savedCameraTarget=null;}orbit.update();griddleGlow.intensity=0;}
+drawBrandIdentity();
 let toastCooldown=0;
 const keys=new Set<string>();
 let touchLookX=0,touchLookY=0;
@@ -1188,7 +1249,7 @@ const clock=new THREE.Clock();
 const desiredCamera=new THREE.Vector3();
 
 function saveGameState(){
- try{const data:SavedGame={money,reputation,completed,xp,level:playerLevel,ingredientStock,equipmentLevel,helperLevel,shopUpgrades:[...purchasedShopUpgrades],staff:staffMembers.map(worker=>({name:worker.name,role:worker.role,morale:worker.morale})),customerProfiles,finance,branch,empireBranches,competition};localStorage.setItem(SAVE_KEY,JSON.stringify(data));}catch{showToast('تعذر حفظ التقدم على هذا الجهاز.');}
+ try{const data:SavedGame={money,reputation,completed,xp,level:playerLevel,ingredientStock,equipmentLevel,helperLevel,shopUpgrades:[...purchasedShopUpgrades],staff:staffMembers.map(worker=>({name:worker.name,role:worker.role,morale:worker.morale})),customerProfiles,finance,branch,empireBranches,competition,brand};localStorage.setItem(SAVE_KEY,JSON.stringify(data));}catch{showToast('تعذر حفظ التقدم على هذا الجهاز.');}
 }
 function renderProgressCard(){
  let card=document.querySelector<HTMLElement>('#progress-card');
@@ -1457,6 +1518,8 @@ function finishSale(){
  const profile=customerProfiles[servedCustomer.customerName]??{visits:0,lastRating:3,totalSpent:0};
  profile.visits++;profile.lastRating=rating;profile.totalSpent+=orderTotal;customerProfiles[servedCustomer.customerName]=profile;
  const loyaltyLine=profile.visits===1?'أول زيارة مسجلة للزبون '+servedCustomer.customerName:profile.visits%5===0?'🎁 '+servedCustomer.customerName+' زبون وفيّ! مكافأة ولاء 100 دج.':'عاد '+servedCustomer.customerName+' للمحل للمرة '+profile.visits+'؛ شكراً على الوفاء!';
+ brand.sales++;brand.awareness=Math.min(100000,brand.awareness+(rating>=5?3:rating===4?2:rating===3?1:0));
+ if(rating===5&&brandLevel()>=3)brand.referrals++;drawBrandIdentity();refreshBrandPanel();
  if(profile.visits>1&&profile.visits%5===0){money+=100;recordFinance('income','rewards','مكافأة الزبون الوفي',100);}
  const ratingText='تقييم الزبون: '+('★'.repeat(rating))+('☆'.repeat(5-rating))+' ('+rating+'/5) · الخدمة '+(serviceSeconds<45?'سريعة':serviceSeconds<80?'مقبولة':'بطيئة')+' · السعر '+(averagePriceRatio<=1.05?'مناسب':averagePriceRatio<=1.2?'مرتفع قليلاً':'غالي');
  const reactionLine=rating>=5?(servedCustomer.returning?'رجعت عندك وما خيبتنيش! المحاجب ديما بنينة، نولي زبون دائم!':'واااو! محجوبة بنينة بزاف، نرجع غدوة إن شاء الله!'):rating===4?'يعطيك الصحة خويا، جات بنينة ونستاهل نعاود!':rating===3?'مليحة خويا، المرة الجاية زيد حسنها شوية.':rating===2?'الصراحة ماشي كيما توقعت، تأخرت عليا بزاف.':'ما عجبتنيش خويا، لا الطياب لا الخدمة!';
@@ -1606,7 +1669,7 @@ function updateCustomers(dt:number){
  requestInboxRefreshTimer-=dt;if(requestInboxRefreshTimer<=0){requestInboxRefreshTimer=1;refreshRequestInboxes();}
  if(!started)return;
  customerTimer-=dt;
- if(customerTimer<=0){spawnCustomer();const eventFactor=activeNeighborhoodEvent?.spawnFactor??1;const marketFactor=getCompetitionMetrics().ownShare<25?1.22:getCompetitionMetrics().ownShare<33?1.1:getCompetitionMetrics().ownShare>43?.91:1;customerTimer=Math.max(19,(30+Math.random()*12-helperLevel*2)*eventFactor*marketFactor);}
+ if(customerTimer<=0){spawnCustomer();const eventFactor=activeNeighborhoodEvent?.spawnFactor??1;const marketFactor=(getCompetitionMetrics().ownShare<25?1.22:getCompetitionMetrics().ownShare<33?1.1:getCompetitionMetrics().ownShare>43?.91:1)*(brandLevel()>=3?.92:brandLevel()>=2?.96:1);customerTimer=Math.max(19,(30+Math.random()*12-helperLevel*2)*eventFactor*marketFactor);}
  for(const c of [...customers]){
   const delta=c.target.clone().sub(c.group.position);delta.y=0;
   if(delta.length()>.08){
@@ -1638,7 +1701,7 @@ function updateCustomers(dt:number){
     if(!currentCustomer){
      c.target.set(-1.1,0,1.0);
      openOrderDialogue(c);
-     drawSpeechBubble(c.bubble,'السلام عليكم! نحب نطلب محاجب.');
+     drawSpeechBubble(c.bubble,c.group.userData.brandReferral?'سلام خويا! صاحبي نصحني بـ «'+brand.name+'»، جيت نذوق محاجبكم.':'السلام عليكم! نحب '+(c.order[0]?.name??'محاجب')+' خويا.');
      showToast('زبون جديد! استمع إلى طلبه ثم اختر ردك.');
     }else{
      c.target.copy(waitingSeats[c.seatSlot]);
@@ -1732,7 +1795,7 @@ function animate(){
  requestAnimationFrame(animate);
  const dt=Math.min(clock.getDelta(),.04);
  if(started){marketTimer-=dt;if(marketTimer<=0){marketTimer=90;updateMarketPrices();}}updateNeighborhoodEvent(dt);
- updatePlayer(dt);updateCamera(dt);updateStreetLife(dt);updateCustomers(dt);updateHiring(dt);updatePayroll(dt);updateBranchEconomy(dt);updateCompetition(dt);updateStations();updateServingHandoff(dt);updateCookingSteam(dt);updateCookingOil(dt);updateSpeechBubbles();
+ updatePlayer(dt);updateCamera(dt);updateStreetLife(dt);updateCustomers(dt);updateHiring(dt);updatePayroll(dt);updateBranchEconomy(dt);updateCompetition(dt);updateBrand(dt);updateStations();updateServingHandoff(dt);updateCookingSteam(dt);updateCookingOil(dt);updateSpeechBubbles();
  if(cookingTime>0){
   cookingElapsed+=dt;cookingTime-=dt;updateDoughAppearance(cookingElapsed/Math.max(.1,cookingElapsed+cookingTime));
   if(!cookingFlipDone&&cookingElapsed>=Math.max(1.2,(6.2-equipmentLevel*.3-staffMembers.length*.25)*.48)){cookingFlipDone=true;doughFlipActive=true;doughFlipProgress=0;chefSpatula.visible=true;updateDoughAppearance(cookingElapsed/Math.max(.1,cookingElapsed+cookingTime));arms[0].rotation.x=-1.55;arms[0].rotation.z=-.42;arms[1].rotation.x=-1.45;arms[1].rotation.z=.3;updateCookingHud('يرفع الطاهي المحجوبة بالملعقة ويقلبها في الهواء...');}
