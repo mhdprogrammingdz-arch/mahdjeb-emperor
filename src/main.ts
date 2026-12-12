@@ -1193,10 +1193,12 @@ function updatePlayer(dt:number){
   return;
  }
  if(!started)return;
+ let walking=false;
  if(!cookingView&&!handoffShot&&marketPanel.classList.contains('hidden')){
   const forwardInput=Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown'));
   const sideInput=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'));
   if(forwardInput||sideInput){
+   walking=true;
    const direction=new THREE.Vector3(sideInput,0,forwardInput).normalize();
    const speed=keys.has('shift')?5.6:3.8;
    player.position.addScaledVector(direction,dt*speed);
@@ -1208,9 +1210,9 @@ function updatePlayer(dt:number){
    arms.forEach((arm,i)=>arm.rotation.x=-Math.sin(walk+i*Math.PI)*.25);
   }
  }
- legs.forEach(l=>l.rotation.x=THREE.MathUtils.damp(l.rotation.x,0,8,dt));
+ if(!walking)legs.forEach(l=>l.rotation.x=THREE.MathUtils.damp(l.rotation.x,0,8,dt));
  if(cookingView){updateChefCookingAnimation(dt);}
- else{arms.forEach((a,i)=>{a.rotation.x=THREE.MathUtils.damp(a.rotation.x,i===1?-.12:.08,8,dt);a.rotation.z=THREE.MathUtils.damp(a.rotation.z,0,8,dt);});playerBody.rotation.x=THREE.MathUtils.damp(playerBody.rotation.x,0,8,dt);}
+ else if(!walking){arms.forEach((a,i)=>{a.rotation.x=THREE.MathUtils.damp(a.rotation.x,i===1?-.12:.08,8,dt);a.rotation.z=THREE.MathUtils.damp(a.rotation.z,0,8,dt);});playerBody.rotation.x=THREE.MathUtils.damp(playerBody.rotation.x,0,8,dt);}
 }
 function updateCamera(dt:number){
  if(cookingView){camera.position.lerp(cookCameraPosition,1-Math.exp(-5*dt));orbit.target.lerp(cookCameraTarget,1-Math.exp(-5*dt));camera.lookAt(orbit.target);return;}
