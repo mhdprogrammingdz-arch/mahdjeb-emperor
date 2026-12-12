@@ -319,7 +319,7 @@ function makeCustomer(look:CustomerLook) {
  g.userData.walkLegs=legs;g.userData.walkArms=arms;
  return g;
 }
-function setCustomerGesture(customer:Customer,gesture:'greet'|'order'|'pay'|'thanks'){
+function setCustomerGesture(customer:Customer,gesture:'greet'|'order'|'pay'|'thanks'|'happy'|'neutral'|'angry'){
  customer.group.userData.gesture=gesture;
  customer.group.userData.gestureAt=clock.elapsedTime;
 }
@@ -333,10 +333,13 @@ function animateCustomerGesture(customer:Customer,dt:number){
  else if(gesture==='order'){right=-.85;left=-.18;}
  else if(gesture==='pay'){right=-1.35;left=-.25;}
  else if(gesture==='thanks'){right=-1.8+wave;left=-.35;}
+  else if(gesture==='happy'){right=-2.65+wave;left=-2.45-wave;}
+  else if(gesture==='neutral'){right=-.65+wave*.25;left=-.65-wave*.25;}
+  else if(gesture==='angry'){right=-.25+Math.sin(clock.elapsedTime*17)*.32;left=-.25-Math.sin(clock.elapsedTime*17)*.32;}
  arms[0].rotation.x=THREE.MathUtils.damp(arms[0].rotation.x,left,10,dt);
  arms[1].rotation.x=THREE.MathUtils.damp(arms[1].rotation.x,right,10,dt);
  const head=customer.group.userData.customerHead as THREE.Mesh;
- head.rotation.x=gesture==='order'?Math.sin(clock.elapsedTime*2)*.05:Math.sin(elapsed*5)*.025;
+ head.rotation.x=gesture==='order'?Math.sin(clock.elapsedTime*2)*.05:gesture==='angry'?Math.sin(clock.elapsedTime*15)*.12:gesture==='happy'?-0.12+Math.sin(elapsed*7)*.035:Math.sin(elapsed*5)*.025;
 }
 function poseCustomer(group:THREE.Group,seated:boolean){
  const body=group.userData.customerBody as THREE.Mesh;
@@ -846,10 +849,10 @@ function finishSale(){
  const oldLevel=playerLevel;xp+=10+rating*2;playerLevel=levelForXp(xp);
  if(playerLevel>oldLevel){const reward=(playerLevel-oldLevel)*250;money+=reward;showToast('مبروك! وصلت للمستوى '+playerLevel+' وحصلت على مكافأة '+reward+' دج.');}
  const ratingText='تقييم الزبون: '+('★'.repeat(rating))+('☆'.repeat(5-rating))+' ('+rating+'/5) · الخدمة '+(serviceSeconds<45?'سريعة':serviceSeconds<80?'مقبولة':'بطيئة')+' · السعر '+(averagePriceRatio<=1.05?'مناسب':averagePriceRatio<=1.2?'مرتفع قليلاً':'غالي');
- drawSpeechBubble(servedCustomer.bubble,ratingText);refreshManagement();
+ const reactionLine=rating>=5?'واااو! محجوبة بنينة بزاف، نرجع غدوة إن شاء الله!':rating===4?'يعطيك الصحة خويا، جات بنينة ونستاهل نعاود!':rating===3?'مليحة خويا، المرة الجاية زيد حسنها شوية.':rating===2?'الصراحة ماشي كيما توقعت، تأخرت عليا بزاف.':'ما عجبتنيش خويا، لا الطياب لا الخدمة!';
+ drawSpeechBubble(servedCustomer.bubble,reactionLine);setCustomerGesture(servedCustomer,rating>=4?'happy':rating===3?'neutral':'angry');refreshManagement();
  currentCustomer.state='dining';currentCustomer.diningUntil=0;
  currentCustomer.target.copy(diningSeats[currentCustomer.seatSlot]);
- drawSpeechBubble(currentCustomer.bubble,'يعطيكم الصحة! نروح ناكلها هنا.');
  currentCustomer=null;orderAccepted=false;gameStep=0;paymentPanel.classList.add('hidden');dialoguePanel.classList.add('hidden');
  showToast(`تم البيع · تقييم الزبون ${rating}/5 ⭐ · ${rating>=4?'رضي بالخدمة!':rating===3?'كان عنده بعض الملاحظات.':'لم يعجبه التأخير أو السعر.'}`);refreshRequestInboxes();
  updateHud();
@@ -980,7 +983,7 @@ function updateCustomers(dt:number){
      drawSpeechBubble(c.bubble,'سأنتظر دوري، شكراً.');
     }
    }
-   if(c===currentCustomer)animateCustomerGesture(c,dt);
+   if(c===currentCustomer||c.state==='dining')animateCustomerGesture(c,dt);
   }
   if(c.state==='leaving'&&c.group.position.z>9.5){scene.remove(c.group);customers.splice(customers.indexOf(c),1);}
  }
