@@ -606,11 +606,22 @@ const SAVE_KEY='mahjouba-simulator-save-v1';
 const levelThresholds=[0,50,130,240,380,550,760,1000,1280,1600];
 const levelNames=['بداية الحومة','محل معروف','محبوب الزبائن','ملك المحاجب','مطعم الحومة','اسم مشهور','علامة محلية','إمبراطور المحاجب','أسطورة المدينة','الاسم الأول'];
 type CustomerProfile={visits:number;lastRating:number;totalSpent:number};
-type SavedGame={money:number;reputation:number;completed:number;xp:number;level:number;ingredientStock:Record<IngredientId,number>;equipmentLevel:number;helperLevel:number;shopUpgrades?:string[];staff?:{name:string;role:string;morale:number}[];customerProfiles?:Record<string,CustomerProfile>};
+type FinanceCategory='sales'|'supplies'|'payroll'|'upgrades'|'rewards';
+type FinanceEntry={kind:'income'|'expense';category:FinanceCategory;label:string;amount:number;at:number};
+type FinanceLedger={sales:number;supplies:number;payroll:number;upgrades:number;rewards:number;entries:FinanceEntry[]};
+type SavedGame={money:number;reputation:number;completed:number;xp:number;level:number;ingredientStock:Record<IngredientId,number>;equipmentLevel:number;helperLevel:number;shopUpgrades?:string[];staff?:{name:string;role:string;morale:number}[];customerProfiles?:Record<string,CustomerProfile>;finance?:Partial<FinanceLedger>};
 function readSavedGame():Partial<SavedGame>{try{const raw=localStorage.getItem(SAVE_KEY);if(!raw)return {};const value=JSON.parse(raw) as Partial<SavedGame>;return value&&typeof value==='object'?value:{};}catch{return {};}}
 const savedGame=readSavedGame();
 function validNumber(value:unknown,fallback:number,min=0,max=1000000){return typeof value==='number'&&Number.isFinite(value)?Math.max(min,Math.min(max,Math.floor(value))):fallback;}
 let money=validNumber(savedGame.money,2000), reputation=validNumber(savedGame.reputation,100,0,100), completed=validNumber(savedGame.completed,0);
+const finance:FinanceLedger={
+ sales:validNumber(savedGame.finance?.sales,0,0,1000000000),
+ supplies:validNumber(savedGame.finance?.supplies,0,0,1000000000),
+ payroll:validNumber(savedGame.finance?.payroll,0,0,1000000000),
+ upgrades:validNumber(savedGame.finance?.upgrades,0,0,1000000000),
+ rewards:validNumber(savedGame.finance?.rewards,0,0,1000000000),
+ entries:Array.isArray(savedGame.finance?.entries)?savedGame.finance!.entries!.filter((entry):entry is FinanceEntry=>!!entry&&typeof entry==='object'&&(entry.kind==='income'||entry.kind==='expense')&&typeof entry.label==='string'&&typeof entry.amount==='number'&&Number.isFinite(entry.amount)&&entry.amount>=0&&['sales','supplies','payroll','upgrades','rewards'].includes(entry.category)).slice(-30):[]
+};
 const customerProfiles:Record<string,CustomerProfile>={};
 if(savedGame.customerProfiles&&typeof savedGame.customerProfiles==='object')Object.entries(savedGame.customerProfiles).forEach(([name,profile])=>{if(profile&&typeof profile==='object')customerProfiles[name]={visits:validNumber(profile.visits,0,0,9999),lastRating:validNumber(profile.lastRating,3,1,5),totalSpent:validNumber(profile.totalSpent,0,0,100000000)};});
 let xp=validNumber(savedGame.xp,0), playerLevel=1, gameStep:GameStep=0, started=false;
@@ -630,7 +641,7 @@ function autoRestock(ids:IngredientId[]){
  if(!depleted.length)return true;
  const cost=depleted.reduce((sum,id)=>sum+marketPrices[id]*10,0);
  if(money<cost){triggerGameOver();return false;}
- money-=cost;depleted.forEach(id=>ingredientStock[id]+=10);
+ money-=cost;recordFinance('expense','supplies','تزويد تلقائي بالمكونات',cost);depleted.forEach(id=>ingredientStock[id]+=10);
  updateHud();refreshManagement();
  if(money<=0){triggerGameOver();return false;}
  return true;
@@ -640,7 +651,7 @@ function prepareStockForOrder(order:OrderLine[]){
  const missing=(Object.keys(req) as IngredientId[]).filter(id=>ingredientStock[id]<req[id]);
  const cost=missing.reduce((sum,id)=>sum+Math.ceil((req[id]-ingredientStock[id])/10)*10*marketPrices[id],0);
  if(money<cost){triggerGameOver();return false;}
- money-=cost;
+ money-=cost;recordFinance('expense','supplies','شراء مكونات ناقصة للطلب',cost);
  missing.forEach(id=>ingredientStock[id]+=Math.ceil((req[id]-ingredientStock[id])/10)*10);
  if(money<=0){triggerGameOver();return false;}
  updateHud();refreshManagement();return true;
@@ -652,10 +663,54 @@ let payrollTimer=payrollInterval;
 const managementButton=document.createElement('button');
 managementButton.id='management-toggle';managementButton.type='button';managementButton.innerHTML='إدارة المحل <span id="stock-warning-badge" class="stock-warning-badge hidden">!</span>';
 const managementPanel=document.createElement('section');managementPanel.id='management-panel';managementPanel.className='hidden';
-managementPanel.innerHTML='<div class="management-head"><strong>إدارة محل المحاجب</strong><button id="management-close" type="button" aria-label="إغلاق">×</button></div><p>المخزون والتطوير</p><h3>🏪 تطوير المحل</h3><div id="shop-upgrade-list" class="shop-upgrade-list"></div><div id="stock-alert" class="stock-alert hidden" role="status"></div><div class="payroll-status" id="payroll-status">أجرة كل موظف: 80 دج كل 90 ثانية</div><h3>📦 مخزون المكونات</h3><div id="ingredient-list" class="ingredient-list"></div><small>تتغير أسعار الجملة كل 90 ثانية حسب السوق. كل صنف يحتاج مكونات مختلفة.</small><div class="management-actions"><button id="upgrade-griddle" type="button">تطوير الطاجين</button><div id="unlock-list" class="unlock-list"></div><button id="applicant-now" type="button">استقبال مترشح للعمل</button></div><h3>فريق العمل</h3><div id="staff-list"></div><h3>حدد أسعار المحاجب</h3><div id="price-editor"></div><small>المترشحون يزورون المحل تلقائياً أيضاً.</small>';
+managementPanel.innerHTML='<div class="management-head"><strong>إدارة محل المحاجب</strong><button id="management-close" type="button" aria-label="إغلاق">×</button></div><p>المخزون والتطوير</p><button id="finance-toggle" class="finance-toggle" type="button">📊 دفتر الحسابات والأرباح</button><section id="finance-panel" class="finance-panel hidden"><div class="finance-panel-heading"><strong>الحسابات المالية</strong><span>ملخص محفوظ لتجارتك</span></div><div id="finance-metrics" class="finance-metrics"></div><div class="finance-transactions-heading">آخر الحركات المالية</div><div id="finance-transactions" class="finance-transactions"></div></section><h3>🏪 تطوير المحل</h3><div id="shop-upgrade-list" class="shop-upgrade-list"></div><div id="stock-alert" class="stock-alert hidden" role="status"></div><div class="payroll-status" id="payroll-status">أجرة كل موظف: 80 دج كل 90 ثانية</div><h3>📦 مخزون المكونات</h3><div id="ingredient-list" class="ingredient-list"></div><small>تتغير أسعار الجملة كل 90 ثانية حسب السوق. كل صنف يحتاج مكونات مختلفة.</small><div class="management-actions"><button id="upgrade-griddle" type="button">تطوير الطاجين</button><div id="unlock-list" class="unlock-list"></div><button id="applicant-now" type="button">استقبال مترشح للعمل</button></div><h3>فريق العمل</h3><div id="staff-list"></div><h3>حدد أسعار المحاجب</h3><div id="price-editor"></div><small>المترشحون يزورون المحل تلقائياً أيضاً.</small>';
 app.append(managementButton,managementPanel);
 managementButton.addEventListener('click',()=>managementPanel.classList.toggle('hidden'));
 managementPanel.querySelector('#management-close')!.addEventListener('click',()=>managementPanel.classList.add('hidden'));
+managementPanel.querySelector<HTMLButtonElement>('#finance-toggle')!.addEventListener('click',()=>{
+ const panel=managementPanel.querySelector<HTMLElement>('#finance-panel')!;
+ panel.classList.toggle('hidden');refreshFinancePanel();
+});
+function refreshFinancePanel(){
+ const panel=managementPanel.querySelector<HTMLElement>('#finance-panel');if(!panel)return;
+ const metrics=panel.querySelector<HTMLElement>('#finance-metrics')!;
+ metrics.innerHTML='';
+ const expenses=finance.supplies+finance.payroll+finance.upgrades;
+ const cards=[
+  {label:'إجمالي المبيعات',value:finance.sales,kind:'income'},
+  {label:'تكاليف التموين',value:finance.supplies,kind:'expense'},
+  {label:'أجور العمال',value:finance.payroll,kind:'expense'},
+  {label:'التطويرات',value:finance.upgrades,kind:'expense'},
+  {label:'صافي التشغيل',value:finance.sales-expenses,kind:finance.sales-expenses>=0?'income':'expense'},
+  {label:'المكافآت',value:finance.rewards,kind:'reward'}
+ ];
+ cards.forEach(item=>{
+  const card=document.createElement('article');card.className='finance-metric '+item.kind;
+  const label=document.createElement('small');label.textContent=item.label;
+  const value=document.createElement('strong');value.textContent=item.value.toLocaleString('fr-FR')+' دج';
+  card.append(label,value);metrics.append(card);
+ });
+ const list=panel.querySelector<HTMLElement>('#finance-transactions')!;list.innerHTML='';
+ const recent=finance.entries.slice(-10).reverse();
+ if(!recent.length){const empty=document.createElement('small');empty.className='finance-empty';empty.textContent='لا توجد حركات بعد. ابدأ البيع أو اشترِ المكونات لتظهر حسابات المحل هنا.';list.append(empty);}
+ recent.forEach(entry=>{
+  const row=document.createElement('div');row.className='finance-entry '+entry.kind;
+  const label=document.createElement('span');label.textContent=entry.label;
+  const amount=document.createElement('b');amount.textContent=(entry.kind==='income'?'+':'−')+entry.amount.toLocaleString('fr-FR')+' دج';
+  row.append(label,amount);list.append(row);
+ });
+}
+function recordFinance(kind:'income'|'expense',category:FinanceCategory,label:string,amount:number){
+ const value=Math.max(0,Math.round(amount));if(!value)return;
+ if(category==='sales')finance.sales+=value;
+ else if(category==='supplies')finance.supplies+=value;
+ else if(category==='payroll')finance.payroll+=value;
+ else if(category==='upgrades')finance.upgrades+=value;
+ else finance.rewards+=value;
+ finance.entries.push({kind,category,label,amount:value,at:Date.now()});
+ if(finance.entries.length>30)finance.entries.splice(0,finance.entries.length-30);
+ saveGameState();refreshFinancePanel();
+}
 function refreshManagement(){
  const low=lowIngredients();
  let eventPanel=managementPanel.querySelector<HTMLElement>('#neighborhood-event-panel');
@@ -686,6 +741,7 @@ function refreshManagement(){
  const staffList=managementPanel.querySelector<HTMLElement>('#staff-list');if(staffList){staffList.innerHTML='';staffMembers.forEach(worker=>{const card=document.createElement('div');card.className='staff-card';const info=document.createElement('span');info.textContent=worker.name+' · المعنويات '+worker.morale+'%';const roleSelect=document.createElement('select');roleSelect.className='staff-role-select';['طباخ','بائع','عامل تنظيف'].forEach(role=>{const option=document.createElement('option');option.value=role;option.textContent=role;option.selected=worker.role===role;roleSelect.append(option);});roleSelect.addEventListener('change',()=>{worker.role=roleSelect.value;worker.target.set(worker.role==='بائع'?-0.2:worker.role==='عامل تنظيف'?-6.8:3.4,0,worker.role==='بائع'?-2:worker.role==='عامل تنظيف'?5.6:-5.9);saveGameState();refreshManagement();});const actions=document.createElement('div');actions.className='staff-actions';const slap=document.createElement('button');slap.type='button';slap.textContent='صفعة كرتونية';slap.addEventListener('click',()=>slapEmployee(worker.id));const fire=document.createElement('button');fire.type='button';fire.textContent='طرد';fire.addEventListener('click',()=>fireEmployee(worker.id));actions.append(slap,fire);card.append(info,roleSelect,actions);staffList.append(card);});if(!staffMembers.length)staffList.textContent='لا يوجد موظفون حالياً.';}
  const editor=managementPanel.querySelector<HTMLElement>('#price-editor');if(!editor)return;editor.innerHTML='';
  (Object.keys(productMenu) as ProductId[]).forEach(id=>{const row=document.createElement('label');row.className='price-row';const name=document.createElement('span');name.textContent=productMenu[id].name;const input=document.createElement('input');input.type='number';input.min='50';input.max='1000';input.step='10';input.value=String(productMenu[id].price);input.inputMode='numeric';input.setAttribute('aria-label','سعر '+productMenu[id].name);input.addEventListener('change',()=>{productMenu[id].price=Math.max(50,Math.min(1000,Math.round(Number(input.value)||productMenu[id].price)));input.value=String(productMenu[id].price);showToast('تم تحديث سعر '+productMenu[id].name);});row.append(name,input);editor.append(row);});
+ refreshFinancePanel();
 }
 
 const marketPanel=document.createElement('section');
@@ -732,15 +788,15 @@ marketPanel.querySelector<HTMLButtonElement>('#market-buy')!.addEventListener('c
  const total=(Object.keys(marketCart) as IngredientId[]).reduce((sum,id)=>sum+marketCart[id]*marketPrices[id]*10,0);
  if(total<=0){showToast('اختار المكونات التي تحتاجها أولاً.');return;}
  if(total>money){showToast('رصيدك لا يكفي لهذه المشتريات.');return;}
- money-=total;
+ money-=total;recordFinance('expense','supplies','تموين من بقالة الحومة',total);
  (Object.keys(marketCart) as IngredientId[]).forEach(id=>{ingredientStock[id]+=marketCart[id]*10;marketCart[id]=0;});
  updateHud();refreshManagement();renderMarketCatalog();
  showToast('تم الشراء بنجاح! المكونات وصلت إلى مخزون محل المحاجب.');
 });
 let marketTimer=90;
-function purchaseShopUpgrade(id:string){const item=shopUpgradeCatalog.find(entry=>entry.id===id),fixture=shopFurniture.get(id);if(!item||!fixture||purchasedShopUpgrades.has(id))return;if(money<item.cost){showToast('رصيدك غير كافٍ لشراء '+item.name+'.');return;}money-=item.cost;purchasedShopUpgrades.add(id);fixture.visible=true;if(id==='sign')reputation=Math.min(100,reputation+3);updateHud();refreshManagement();showToast('تم شراء '+item.name+' وإضافتها إلى المحل!');}
+function purchaseShopUpgrade(id:string){const item=shopUpgradeCatalog.find(entry=>entry.id===id),fixture=shopFurniture.get(id);if(!item||!fixture||purchasedShopUpgrades.has(id))return;if(money<item.cost){showToast('رصيدك غير كافٍ لشراء '+item.name+'.');return;}money-=item.cost;recordFinance('expense','upgrades','تطوير المحل: '+item.name,item.cost);purchasedShopUpgrades.add(id);fixture.visible=true;if(id==='sign')reputation=Math.min(100,reputation+3);updateHud();refreshManagement();showToast('تم شراء '+item.name+' وإضافتها إلى المحل!');}
 function updateMarketPrices(){(Object.keys(marketPrices) as IngredientId[]).forEach(id=>{const discount=activeNeighborhoodEvent?.marketFactor??1;marketPrices[id]=Math.max(5,Math.round(ingredientBasePrice[id]*(.88+Math.random()*.25)*discount));});refreshManagement();if(!marketPanel.classList.contains('hidden'))renderMarketCatalog();showToast('تغيّرت أسعار الجملة في السوق! راجع أسعار المكونات قبل الشراء.');}
-managementPanel.querySelector('#upgrade-griddle')!.addEventListener('click',()=>{const next=griddleUpgrades[equipmentLevel];if(!next){showToast('وصلت إلى أقصى تطوير للمطبخ!');return;}if(playerLevel<next.required){showToast('تحتاج إلى المستوى '+next.required+' لفتح هذا التطوير.');return;}if(money<next.cost){showToast('تحتاج '+next.cost+' دج لشراء '+next.name+'.');return;}money-=next.cost;equipmentLevel=next.level;updateHud();refreshManagement();if(money<=0)triggerGameOver();});
+managementPanel.querySelector('#upgrade-griddle')!.addEventListener('click',()=>{const next=griddleUpgrades[equipmentLevel];if(!next){showToast('وصلت إلى أقصى تطوير للمطبخ!');return;}if(playerLevel<next.required){showToast('تحتاج إلى المستوى '+next.required+' لفتح هذا التطوير.');return;}if(money<next.cost){showToast('تحتاج '+next.cost+' دج لشراء '+next.name+'.');return;}money-=next.cost;recordFinance('expense','upgrades','تطوير المطبخ: '+next.name,next.cost);equipmentLevel=next.level;updateHud();refreshManagement();if(money<=0)triggerGameOver();});
 managementPanel.querySelector('#applicant-now')!.addEventListener('click',()=>{if(staffMembers.length>=2){showToast('الفريق مكتمل حالياً، لا توجد مناصب شاغرة.');return;}if(applicant){showToast('هناك مترشح ينتظر قرارك بالفعل.');applicantPanel.classList.remove('hidden');return;}applicantTimer=0;showToast('سيصل مترشح للعمل إلى باب المحل.');});
 let orderAccepted=false;
 let currentCustomer:Customer|null=null;
@@ -813,7 +869,7 @@ const clock=new THREE.Clock();
 const desiredCamera=new THREE.Vector3();
 
 function saveGameState(){
- try{const data:SavedGame={money,reputation,completed,xp,level:playerLevel,ingredientStock,equipmentLevel,helperLevel,shopUpgrades:[...purchasedShopUpgrades],staff:staffMembers.map(worker=>({name:worker.name,role:worker.role,morale:worker.morale})),customerProfiles};localStorage.setItem(SAVE_KEY,JSON.stringify(data));}catch{showToast('تعذر حفظ التقدم على هذا الجهاز.');}
+ try{const data:SavedGame={money,reputation,completed,xp,level:playerLevel,ingredientStock,equipmentLevel,helperLevel,shopUpgrades:[...purchasedShopUpgrades],staff:staffMembers.map(worker=>({name:worker.name,role:worker.role,morale:worker.morale})),customerProfiles,finance};localStorage.setItem(SAVE_KEY,JSON.stringify(data));}catch{showToast('تعذر حفظ التقدم على هذا الجهاز.');}
 }
 function renderProgressCard(){
  let card=document.querySelector<HTMLElement>('#progress-card');
@@ -969,7 +1025,7 @@ applicantPanel.querySelector('#accept-applicant')!.addEventListener('click',acce
 applicantPanel.querySelector('#reject-applicant')!.addEventListener('click',rejectApplicant);
 function slapEmployee(id:number){const worker=staffMembers.find(item=>item.id===id);if(!worker)return;if(worker.hitTimer>0){showToast('استنى شوية قبل الحركة الكرتونية التالية.');return;}worker.morale=Math.max(0,worker.morale-25);worker.hitTimer=1.1;drawSpeechBubble(worker.bubble,'آه خويا! راني نخدم معاك ههه!');drawSpeechBubble(sellerBubble,'صفعة كرتونية برك، ارجع للخدمة ههه!');reputation=Math.max(0,reputation-2);refreshManagement();updateHud();showToast('معنويات '+worker.name+': '+worker.morale+'%');}
 function fireEmployee(id:number){const index=staffMembers.findIndex(item=>item.id===id);if(index<0)return;const worker=staffMembers[index];drawSpeechBubble(sellerBubble,'سمحلي '+worker.name+'، راك مطرود من الخدمة.');scene.remove(worker.group);staffMembers.splice(index,1);helperLevel=staffMembers.length;staffMembers.forEach((member,i)=>member.target.set(i===0?-3.1:-.2,0,-.65));refreshManagement();updateHud();showToast('تم طرد '+worker.name+' من المحل.');}
-function updatePayroll(dt:number){if(!started||gameOver)return;if(!staffMembers.length){payrollTimer=payrollInterval;return;}payrollTimer-=dt;if(payrollTimer>0)return;payrollTimer=payrollInterval;let unpaid=0;for(const worker of staffMembers){if(money>=salaryPerWorker){money-=salaryPerWorker;worker.morale=Math.min(100,worker.morale+5);drawSpeechBubble(worker.bubble,'يعطيك الصحة خويا، وصلت الخلصة!');}else{worker.morale=Math.max(0,worker.morale-15);unpaid++;drawSpeechBubble(worker.bubble,'خويا، مازال ما خلصتنيش!');}}if(money<=0){updateHud();triggerGameOver();return;}if(unpaid)reputation=Math.max(0,reputation-1);refreshManagement();updateHud();}
+function updatePayroll(dt:number){if(!started||gameOver)return;if(!staffMembers.length){payrollTimer=payrollInterval;return;}payrollTimer-=dt;if(payrollTimer>0)return;payrollTimer=payrollInterval;let unpaid=0,paidTotal=0;for(const worker of staffMembers){if(money>=salaryPerWorker){money-=salaryPerWorker;paidTotal+=salaryPerWorker;worker.morale=Math.min(100,worker.morale+5);drawSpeechBubble(worker.bubble,'يعطيك الصحة خويا، وصلت الخلصة!');}else{worker.morale=Math.max(0,worker.morale-15);unpaid++;drawSpeechBubble(worker.bubble,'خويا، مازال ما خلصتنيش!');}}if(paidTotal)recordFinance('expense','payroll','دفع أجور الموظفين',paidTotal);if(money<=0){updateHud();triggerGameOver();return;}if(unpaid)reputation=Math.max(0,reputation-1);refreshManagement();updateHud();}
 function updateHiring(dt:number){if(!started)return;applicantTimer-=dt;if(applicantTimer<=0&&!applicant&&staffMembers.length<2){const look=customerLooks[Math.floor(Math.random()*customerLooks.length)];const group=makeCustomer(look);group.scale.setScalar(look.height);group.position.set((Math.random()-.5)*2,0,7.2);scene.add(group);const name=applicantNames[Math.floor(Math.random()*applicantNames.length)];const bubble=createSpeechBubble(group);const role=['طباخ','بائع','عامل تنظيف'][Math.floor(Math.random()*3)];applicant={name,role,group,bubble,target:new THREE.Vector3(.7,0,3.3)};refreshRequestInboxes();drawSpeechBubble(bubble,'نحب نخدم معاكم!');applicantTimer=65+Math.random()*25;showToast('مترشح للعمل وصل للمحل!');}
  if(applicant){const delta=applicant.target.clone().sub(applicant.group.position);if(delta.length()>.12){applicant.group.position.addScaledVector(delta.normalize(),dt*1.65);applicant.group.rotation.y=Math.atan2(delta.x,delta.z);}else if(applicantPanel.classList.contains('hidden'))openApplicantDecision();}
  for(const leaving of [...departingApplicants]){const delta=leaving.target.clone().sub(leaving.group.position);if(delta.length()>.15){leaving.group.position.addScaledVector(delta.normalize(),dt*2);leaving.group.rotation.y=Math.atan2(delta.x,delta.z);}else{scene.remove(leaving.group);departingApplicants.splice(departingApplicants.indexOf(leaving),1);}}
@@ -1076,13 +1132,13 @@ function finishSale(){
  const totalServings=Math.max(1,servedCustomer.order.reduce((sum,line)=>sum+line.quantity,0));
  const averagePriceRatio=servedCustomer.order.reduce((sum,line)=>sum+(line.price/fairPrices[line.id])*line.quantity,0)/totalServings;
  let rating=5;if(serviceSeconds>55)rating--;if(serviceSeconds>85)rating--;if(patienceRatio<.35)rating--;if(averagePriceRatio>1.2)rating--;if(averagePriceRatio>1.45)rating--;rating=Math.max(1,Math.min(5,rating));
- money+=orderTotal;completed++;reputation=Math.max(0,Math.min(100,reputation+(rating>=4?2:rating===3?0:-3)));
+ money+=orderTotal;recordFinance('income','sales','بيع طلب زبون',orderTotal);completed++;reputation=Math.max(0,Math.min(100,reputation+(rating>=4?2:rating===3?0:-3)));
  const oldLevel=playerLevel;xp+=10+rating*2;playerLevel=levelForXp(xp);
- if(playerLevel>oldLevel){const reward=(playerLevel-oldLevel)*250;money+=reward;showToast('مبروك! وصلت للمستوى '+playerLevel+' وحصلت على مكافأة '+reward+' دج.');}
+ if(playerLevel>oldLevel){const reward=(playerLevel-oldLevel)*250;money+=reward;recordFinance('income','rewards','مكافأة ترقية المستوى',reward);showToast('مبروك! وصلت للمستوى '+playerLevel+' وحصلت على مكافأة '+reward+' دج.');}
  const profile=customerProfiles[servedCustomer.customerName]??{visits:0,lastRating:3,totalSpent:0};
  profile.visits++;profile.lastRating=rating;profile.totalSpent+=orderTotal;customerProfiles[servedCustomer.customerName]=profile;
  const loyaltyLine=profile.visits===1?'أول زيارة مسجلة للزبون '+servedCustomer.customerName:profile.visits%5===0?'🎁 '+servedCustomer.customerName+' زبون وفيّ! مكافأة ولاء 100 دج.':'عاد '+servedCustomer.customerName+' للمحل للمرة '+profile.visits+'؛ شكراً على الوفاء!';
- if(profile.visits>1&&profile.visits%5===0)money+=100;
+ if(profile.visits>1&&profile.visits%5===0){money+=100;recordFinance('income','rewards','مكافأة الزبون الوفي',100);}
  const ratingText='تقييم الزبون: '+('★'.repeat(rating))+('☆'.repeat(5-rating))+' ('+rating+'/5) · الخدمة '+(serviceSeconds<45?'سريعة':serviceSeconds<80?'مقبولة':'بطيئة')+' · السعر '+(averagePriceRatio<=1.05?'مناسب':averagePriceRatio<=1.2?'مرتفع قليلاً':'غالي');
  const reactionLine=rating>=5?(servedCustomer.returning?'رجعت عندك وما خيبتنيش! المحاجب ديما بنينة، نولي زبون دائم!':'واااو! محجوبة بنينة بزاف، نرجع غدوة إن شاء الله!'):rating===4?'يعطيك الصحة خويا، جات بنينة ونستاهل نعاود!':rating===3?'مليحة خويا، المرة الجاية زيد حسنها شوية.':rating===2?'الصراحة ماشي كيما توقعت، تأخرت عليا بزاف.':'ما عجبتنيش خويا، لا الطياب لا الخدمة!';
  drawSpeechBubble(servedCustomer.bubble,reactionLine);setCustomerGesture(servedCustomer,rating>=4?'happy':rating===3?'neutral':'angry');refreshManagement();
