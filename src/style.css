@@ -451,3 +451,34 @@ button{margin:8px 0;padding:10px 20px;font-size:13px}
 .branch-action-note{grid-column:1/-1;color:#d2b98d;font-size:11px;line-height:1.8}
 .branch-footnote{margin:14px 0 0;color:#a99e8c;font-size:10px;line-height:1.8}
 @media(max-width:600px){.branch-shell{width:100%;max-height:94vh;padding:15px;border-radius:18px}.branch-header h2{font-size:20px}.branch-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.branch-metric{padding:10px}.branch-metric strong{font-size:14px}.branch-actions{grid-template-columns:1fr}.branch-action{font-size:12px;padding:12px}}
+
+/* City-wide empire network dashboard */
+.empire-shell{width:min(96vw,980px);max-height:94vh;padding:clamp(14px,2.4vw,25px)}
+.empire-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:16px 0}
+.empire-summary-tile{display:grid;gap:5px;padding:13px;border:1px solid #d5b77a35;border-radius:13px;background:linear-gradient(145deg,#fff1d00d,#fff1d004)}
+.empire-summary-tile small{color:#bdb19c;font-size:10px}
+.empire-summary-tile strong{color:#ffe0a0;font-size:clamp(13px,1.7vw,19px);overflow-wrap:anywhere}
+.empire-city-strip{display:grid;gap:4px;padding:13px 15px;border:1px solid #d4a85c55;border-radius:13px;background:linear-gradient(110deg,#8d5b2c25,#334a332b);color:#f3d6a1}
+.empire-city-strip span{font-size:10px;color:#d6b67d;font-weight:900}
+.empire-city-strip strong{font-size:14px}
+.empire-city-strip small{font-size:10px;color:#c4b79e}
+.branch-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin-top:13px}
+.empire-branch-card{min-width:0;padding:13px;border:1px solid #ffffff20;border-radius:15px;background:linear-gradient(155deg,#ffffff0d,#ffffff04)}
+.empire-branch-card.is-open{border-color:#76bd8b66}
+.empire-branch-card.is-locked{border-color:#d5a45c44}
+.empire-branch-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:7px}
+.empire-branch-card-head h3{margin:0 0 4px;color:#ffe1aa;font-size:15px}
+.empire-branch-card-head small{color:#b8aa93;font-size:10px}
+.empire-branch-badge{flex:none;padding:5px 7px;border-radius:20px;background:#ffffff12;color:#dfc99f;font-size:9px;font-weight:900}
+.empire-branch-card.is-open .empire-branch-badge{background:#3e8b5435;color:#a9e9b5}
+.empire-branch-status{min-height:39px;margin:10px 0;color:#c9bea9;font-size:10px;line-height:1.8}
+.empire-manager-line{padding:8px;border-radius:9px;background:#d5b77a12;color:#f0d39b;font-size:10px;line-height:1.7}
+.empire-branch-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:9px 0}
+.empire-branch-metric{display:grid;gap:4px;min-width:0;padding:8px;border-radius:9px;background:#ffffff08}
+.empire-branch-metric small{color:#a99e8d;font-size:9px}
+.empire-branch-metric strong{color:#f4e4c7;font-size:11px;overflow-wrap:anywhere}
+.empire-last-customer{display:block;margin:3px 0 8px;color:#b6d6b7;font-size:10px}
+.empire-branch-actions{display:grid;gap:7px;margin-top:9px}
+.empire-branch-actions .branch-action{font-size:11px;padding:10px 7px}
+.empire-requirements{color:#d6bd8c;font-size:9px;line-height:1.8}
+@media(max-width:760px){.branch-cards{grid-template-columns:1fr}.empire-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.empire-branch-card{padding:12px}.empire-branch-status{min-height:0}}

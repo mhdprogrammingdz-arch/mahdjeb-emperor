@@ -661,7 +661,7 @@ type CustomerProfile={visits:number;lastRating:number;totalSpent:number};
 type FinanceCategory='sales'|'supplies'|'payroll'|'upgrades'|'rewards';
 type FinanceEntry={kind:'income'|'expense';category:FinanceCategory;label:string;amount:number;at:number};
 type FinanceLedger={sales:number;supplies:number;payroll:number;upgrades:number;rewards:number;entries:FinanceEntry[]};
-type BranchState={open:boolean;manager:boolean;paused:boolean;managerSkill:number;managerName:string;stock:number;totalSales:number;totalExpenses:number;investment:number;ordersServed:number;customerVisits:number;cycleProgress:number};
+type BranchState={open:boolean;manager:boolean;paused:boolean;managerSkill:number;managerName:string;stock:number;totalSales:number;totalExpenses:number;investment:number;ordersServed:number;customerVisits:number;lastCustomer?:string;cycleProgress:number};
 type EmpireBranch=BranchState&{id:number;name:string;neighborhood:string};
 type SavedGame={money:number;reputation:number;completed:number;xp:number;level:number;ingredientStock:Record<IngredientId,number>;equipmentLevel:number;helperLevel:number;shopUpgrades?:string[];staff?:{name:string;role:string;morale:number}[];customerProfiles?:Record<string,CustomerProfile>;finance?:Partial<FinanceLedger>;branch?:Partial<BranchState>;empireBranches?:Partial<EmpireBranch>[]};
 function readSavedGame():Partial<SavedGame>{try{const raw=localStorage.getItem(SAVE_KEY);if(!raw)return {};const value=JSON.parse(raw) as Partial<SavedGame>;return value&&typeof value==='object'?value:{};}catch{return {};}}
@@ -688,11 +688,12 @@ const branch:BranchState={
  investment:validNumber(savedGame.branch?.investment,0,0,1000000000),
  ordersServed:validNumber(savedGame.branch?.ordersServed,0,0,10000000),
  customerVisits:validNumber(savedGame.branch?.customerVisits,0,0,10000000),
+ lastCustomer:typeof savedGame.branch?.lastCustomer==='string'?savedGame.branch.lastCustomer:'',
  cycleProgress:validNumber(savedGame.branch?.cycleProgress,0,0,59)
 };
 const empireBranchDefaults:EmpireBranch[]=[
- {id:3,name:'فرع المنصورة',neighborhood:'المنصورة',open:false,manager:false,paused:false,managerSkill:1,managerName:'مراد',stock:0,totalSales:0,totalExpenses:0,investment:0,ordersServed:0,customerVisits:0,cycleProgress:0},
- {id:4,name:'فرع إمامة',neighborhood:'إمامة',open:false,manager:false,paused:false,managerSkill:1,managerName:'ياسين',stock:0,totalSales:0,totalExpenses:0,investment:0,ordersServed:0,customerVisits:0,cycleProgress:0}
+ {id:3,name:'فرع المنصورة',neighborhood:'المنصورة',open:false,manager:false,paused:false,managerSkill:1,managerName:'مراد',stock:0,totalSales:0,totalExpenses:0,investment:0,ordersServed:0,customerVisits:0,lastCustomer:'',cycleProgress:0},
+ {id:4,name:'فرع إمامة',neighborhood:'إمامة',open:false,manager:false,paused:false,managerSkill:1,managerName:'ياسين',stock:0,totalSales:0,totalExpenses:0,investment:0,ordersServed:0,customerVisits:0,lastCustomer:'',cycleProgress:0}
 ];
 const empireBranches:EmpireBranch[]=empireBranchDefaults.map(defaults=>{
  const saved=savedGame.empireBranches?.find(item=>item.id===defaults.id);
@@ -706,6 +707,7 @@ const empireBranches:EmpireBranch[]=empireBranchDefaults.map(defaults=>{
   investment:validNumber(saved?.investment,0,0,1000000000),
   ordersServed:validNumber(saved?.ordersServed,0,0,10000000),
   customerVisits:validNumber(saved?.customerVisits,0,0,10000000),
+  lastCustomer:typeof saved?.lastCustomer==='string'?saved.lastCustomer:'',
   cycleProgress:validNumber(saved?.cycleProgress,0,0,59)
  };
 });
@@ -936,11 +938,9 @@ function renderBranchPanel(){
   manager.textContent=state.manager?'👨‍💼 '+state.managerName+' · كفاءة '+state.managerSkill+'/3 · '+(180+(state.managerSkill-1)*90)+' دج/دقيقة':'👤 لا يوجد مدير معيّن';
   card.append(manager);
   const metrics=document.createElement('div');metrics.className='empire-branch-metrics';
-  [{label:'المخزون',value:state.stock+' وجبة'},{label:'المبيعات',value:state.totalSales.toLocaleString('fr-FR')+' دج'},{label:'المصاريف',value:(state.totalExpenses+state.investment).toLocaleString('fr-FR')+' دج'},{label:'صافي الفرع',value:branchProfit(state).toLocaleString('fr-FR')+' دج'},{label:'الوجبات المباعة',value:state.ordersServed.toLocaleString('fr-FR')},{label:'الزبائن المحليون',value:state.customerVisits.toLocaleString('fr-FR')}];
-  metrics.innerHTML='';metricsData(metrics,metrics);
-  function metricsData(container:HTMLElement,items:HTMLElement){items.innerHTML='';[{label:'المخزون',value:state.stock+' وجبة'},{label:'المبيعات',value:state.totalSales.toLocaleString('fr-FR')+' دج'},{label:'المصاريف',value:(state.totalExpenses+state.investment).toLocaleString('fr-FR')+' دج'},{label:'صافي الفرع',value:branchProfit(state).toLocaleString('fr-FR')+' دج'},{label:'الوجبات المباعة',value:state.ordersServed.toLocaleString('fr-FR')},{label:'الزبائن المحليون',value:state.customerVisits.toLocaleString('fr-FR')}].forEach(item=>{const cell=document.createElement('div');cell.className='empire-branch-metric';const label=document.createElement('small');label.textContent=item.label;const value=document.createElement('strong');value.textContent=item.value;cell.append(label,value);container.append(cell);});}
+  [{label:'المخزون',value:state.stock+' وجبة'},{label:'المبيعات',value:state.totalSales.toLocaleString('fr-FR')+' دج'},{label:'المصاريف',value:(state.totalExpenses+state.investment).toLocaleString('fr-FR')+' دج'},{label:'صافي الفرع',value:branchProfit(state).toLocaleString('fr-FR')+' دج'},{label:'الوجبات المباعة',value:state.ordersServed.toLocaleString('fr-FR')},{label:'الزبائن المحليون',value:state.customerVisits.toLocaleString('fr-FR')}].forEach(item=>{const cell=document.createElement('div');cell.className='empire-branch-metric';const label=document.createElement('small');label.textContent=item.label;const value=document.createElement('strong');value.textContent=item.value;cell.append(label,value);metrics.append(cell);});
   card.append(metrics);
-  if(state.customerVisits>0){const last=document.createElement('small');last.className='empire-last-customer';last.textContent='آخر زبون: '+(state as BranchState&{lastCustomer?:string}).lastCustomer;card.append(last);}
+  if(state.customerVisits>0){const last=document.createElement('small');last.className='empire-last-customer';last.textContent='آخر زبون: '+(state.lastCustomer||'زبون من الحي');card.append(last);}
   const actions=document.createElement('div');actions.className='empire-branch-actions';
   const add=(action:string,label:string,disabled=false,kind='primary')=>{const button=document.createElement('button');button.type='button';button.dataset.branchAction=action;button.dataset.branchId=String(id);button.className='branch-action '+kind;button.textContent=label;button.disabled=disabled;actions.append(button);};
   if(!state.open){
@@ -1010,7 +1010,7 @@ function updateBranchEconomy(dt:number){
    const revenue=Math.round(meals*avg*(.85+reputation/300)*demandFactor*(1+(state.managerSkill-1)*.08));
    const names=id===2?['سفيان','ياسين','مراد','بلال','كمال']:id===3?['أمين','وليد','إلياس','حمزة','فارس']:['رياض','أنيس','أيوب','عبد الرحمن','نبيل'];
    const lastCustomer=names[(state.customerVisits+Math.floor(clock.elapsedTime/60))%names.length];
-   (state as BranchState&{lastCustomer?:string}).lastCustomer=lastCustomer;
+   state.lastCustomer=lastCustomer;
    state.customerVisits++;state.stock=Math.max(0,state.stock);
    money+=revenue;state.totalSales+=revenue;state.ordersServed+=meals;
    recordFinance('income','sales','مبيعات '+getBranchName(id)+' · '+meals+' وجبات',revenue);
@@ -1415,7 +1415,8 @@ function interact(){
   showToast('مرحبا بيك في بقالة الحومة! اختار المكونات والكمية.');
   return;
  }
- if(player.position.distanceTo(branchLocation)<4.0){openBranchPanel();return;}
+ const nearbyBranch=branchWorlds.find(world=>player.position.distanceTo(world.location)<4.0);
+ if(nearbyBranch){openBranchPanel();return;}
  if(player.position.z>16){
   let nearestPerson:THREE.Group|null=null,personDistance=2.7;
   for(const person of streetWalkers){const d=player.position.distanceTo(person.position);if(d<personDistance){nearestPerson=person;personDistance=d;}}
@@ -1587,8 +1588,10 @@ function updateCustomers(dt:number){
  }
 }
 function updateStations(){
- if(player.position.distanceTo(branchLocation)<4.0){
-  promptEl.textContent=branch.open?'اضغط E لفتح إدارة فرع المحاجب الثاني':'اضغط E لاستعراض وافتتاح فرع المحاجب الثاني';
+ const nearbyBranch=branchWorlds.find(world=>player.position.distanceTo(world.location)<4.0);
+ if(nearbyBranch){
+  const state=getEmpireBranch(nearbyBranch.id);
+  promptEl.textContent=state.open?'اضغط E لفتح إدارة '+getBranchName(nearbyBranch.id):'اضغط E لاستعراض وافتتاح '+getBranchName(nearbyBranch.id);
   promptEl.classList.remove('hidden');return;
  }
  if(player.position.z>16&&player.position.distanceTo(marketLocation)<3.8){
@@ -1627,6 +1630,9 @@ function createStreetWalker(x:number,z:number,shirtColor:string,phase:number){
 createStreetWalker(-8.65,25,'#41677b',.4);
 createStreetWalker(8.65,34,'#7b4d3c',1.8);
 createStreetWalker(-8.65,46,'#56744b',3.1);
+createStreetWalker(8.65,54,'#9b6944',4.2);
+createStreetWalker(-8.65,63,'#596c91',5.1);
+createStreetWalker(7.8,69,'#875b72',6.2);
 function updateStreetLife(dt:number){
  for(const person of streetWalkers){
   const phase=clock.elapsedTime*person.userData.speed+person.userData.phase;
