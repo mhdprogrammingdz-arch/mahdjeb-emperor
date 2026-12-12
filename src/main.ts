@@ -229,7 +229,84 @@ for(let x=-9;x<=9;x+=1) {
   if(Math.abs(x)>3.2) box(scene,x,2.05,10.85,.12,4.0,.18,materials.woodLight);
 }
 // Outside pavement and a proper double-leaf entrance door.
+
 box(scene,0,-.24,14,24,.15,7,mat('#77716a'));
+// Algerian neighborhood street outside the shop: road, pavements, homes and local storefronts.
+const streetAsphalt=mat('#34383a'),streetConcrete=mat('#a69d8d'),streetCurb=mat('#d4c9b5'),streetWhite=mat('#e7dfce');
+box(scene,0,-.31,35,15,.12,42,streetAsphalt,false);
+box(scene,-9.1,-.22,35,3.2,.18,42,streetConcrete,false);
+box(scene,9.1,-.22,35,3.2,.18,42,streetConcrete,false);
+box(scene,0,-.20,18.2,24,.16,1.2,streetCurb,false);
+for(let z=21;z<55;z+=5.5)box(scene,0,-.235,z,.14,.025,2.4,streetWhite,false);
+for(const x of [-7.55,7.55])box(scene,x,-.17,35,.16,.18,42,streetCurb,false);
+
+// Small shop signs use real Arabic lettering rather than placeholder labels.
+function streetSign(x:number,y:number,z:number,label:string,color:string){
+ const canvas=document.createElement('canvas');canvas.width=512;canvas.height=144;
+ const ctx=canvas.getContext('2d')!;ctx.fillStyle=color;ctx.fillRect(0,0,512,144);
+ ctx.fillStyle='#fff0ce';ctx.font='bold 58px Cairo,sans-serif';ctx.textAlign='center';ctx.fillText(label,256,94);
+ const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+ const signMesh=new THREE.Mesh(new THREE.PlaneGeometry(4.1,1.15),new THREE.MeshBasicMaterial({map:texture}));
+ signMesh.position.set(x,y,z);scene.add(signMesh);
+}
+function streetBuilding(x:number,z:number,width:number,height:number,wallColor:string,signText:string,signColor:string){
+ const wall=mat(wallColor),trim=mat('#eee0c7'),windowMat=new THREE.MeshStandardMaterial({color:0x8ba8ad,roughness:.25,metalness:.12});
+ box(scene,x,height/2,z,width,height,12,wall,false);
+ // Facade facing the shop and street.
+ box(scene,x,height*.36,z+6.08,width+.18,.22,.24,trim,false);
+ for(let wx=x-width/2+1.4;wx<x+width/2-1;wx+=2.7){
+  box(scene,wx,height*.62,z+6.12,1.45,1.55,.12,windowMat,false);
+  box(scene,wx,height*.62-.88,z+6.2,1.6,.12,.22,trim,false);
+  box(scene,wx,height*.62+0.82,z+6.2,1.6,.12,.22,trim,false);
+ }
+ box(scene,x,.75,z+6.16,1.7,1.5,.16,materials.wood,false);
+ streetSign(x,Math.min(height-1.2,3.4),z+6.23,signText,signColor);
+ // Roof edge and simple balconies.
+ box(scene,x,height+.12,z,width+.5,.22,12.5,trim,false);
+ for(let wx=x-width/2+2;wx<x+width/2-1;wx+=3.4){
+  box(scene,wx,2.35,z+6.35,1.9,.08,.65,materials.metal,false);
+  box(scene,wx,2.65,z+6.65,1.9,.55,.07,materials.metal,false);
+ }
+}
+streetBuilding(-16,34,12,8.5,'#d8b88e','بقالة الحومة','#42634a');
+streetBuilding(16,39,12,9,'#d6c3a7','قهوة الحومة','#68412d');
+streetBuilding(0,56,25,10,'#c58e72','مرحبا بيكم في حومتنا','#8b3e2f');
+
+// Street lamps with warm glowing lanterns.
+for(const x of [-7.1,7.1])for(const z of [23,37,51]){
+ cylinder(scene,x,2.45,z,.075,.075,4.7,materials.metal,12);
+ const arm=box(scene,x+(x<0?.42:-.42),4.72,z,.9,.07,.08,materials.metal,false);
+ const lamp=sphere(scene,x+(x<0?.82:-.82),4.52,z,.19,mat('#f4c56e'));
+ const glow=new THREE.PointLight(0xffd28a,5,8);glow.position.copy(lamp.position);scene.add(glow);
+}
+
+// A parked neighborhood car, a scooter, planters and a little produce stand.
+function streetCar(x:number,z:number,color:string){
+ const paint=mat(color,.38,.18),glass=new THREE.MeshStandardMaterial({color:0x8daeb5,roughness:.22,metalness:.18});
+ const car=new THREE.Group();scene.add(car);car.position.set(x,0,z);
+ box(car,0,.62,0,2.15,.72,3.8,paint);
+ box(car,0,1.18,-.12,1.72,.72,2.0,glass);
+ for(const wx of [-1,1])for(const wz of [-1.25,1.25]){
+  const wheel=cylinder(car,wx,.38,wz,.37,.37,.2,materials.black,16);wheel.rotation.z=Math.PI/2;
+ }
+ box(car,0,.72,1.94,1.65,.18,.08,materials.cream,false);
+}
+streetCar(-5.25,31,'#557b79');
+streetCar(5.25,43,'#9b5741');
+const scooter=new THREE.Group();scene.add(scooter);scooter.position.set(6.3,0,25.5);
+for(const z of [-.52,.52]){const wheel=cylinder(scooter,0,.28,z,.27,.27,.12,materials.black,16);wheel.rotation.z=Math.PI/2;}
+box(scooter,0,.72,0,.48,.58,.95,materials.red);
+cylinder(scooter,0,1.12,-.2,.035,.035,.65,materials.metal,10);
+for(const x of [-10.1,10.1])for(const z of [27,40,52]){
+ const pot=cylinder(scene,x,.28,z,.48,.48,.55,mat('#9a6847'),16);
+ cylinder(scene,x,.66,z,.34,.34,.2,mat('#4b7548'),12);
+ for(let n=0;n<5;n++)sphere(scene,x+Math.cos(n*1.25)*.24,.98+(n%2)*.12,z+Math.sin(n*1.25)*.24,.28,mat(n%2?'#527d4c':'#6d914f'));
+}
+const produceStand= new THREE.Group();scene.add(produceStand);produceStand.position.set(-8.1,0,39);
+box(produceStand,0,.75,0,2.1,1.4,.85,materials.wood);
+for(let i=0;i<7;i++)sphere(produceStand,-.78+(i%4)*.48,1.55+(i%2)*.08,-.12+Math.floor(i/4)*.28,.19,mat(['#b84432','#e0a53e','#63834b'][i%3]));
+box(produceStand,0,2.0,0,2.35,.12,1.05,materials.woodLight);
+
 const entranceDoor=new THREE.Group();scene.add(entranceDoor);
 const doorLeft=new THREE.Group();doorLeft.position.set(-1.55,0,10.72);entranceDoor.add(doorLeft);
 const doorRight=new THREE.Group();doorRight.position.set(1.55,0,10.72);entranceDoor.add(doorRight);
@@ -1110,11 +1187,43 @@ function updateStations(){
   promptEl.classList.remove('hidden');
  }else promptEl.classList.add('hidden');
 }
+
+const streetWalkers:THREE.Group[]=[];
+function createStreetWalker(x:number,z:number,shirtColor:string,phase:number){
+ const person=new THREE.Group();scene.add(person);person.position.set(x,0,z);
+ const shirt=mat(shirtColor),skin=mat('#b9784f'),trousers=mat('#333b45');
+ const body=box(person,0,1.08,0,.48,.78,.28,shirt);
+ sphere(person,0,1.72,0,.22,skin);
+ const legs:THREE.Group[]=[];
+ for(const side of [-1,1]){
+  const leg=new THREE.Group();leg.position.set(side*.14,.7,0);person.add(leg);
+  box(leg,0,-.25,0,.15,.55,.16,trousers);legs.push(leg);
+  const arm=new THREE.Group();arm.position.set(side*.29,1.36,0);person.add(arm);
+  box(arm,0,-.23,0,.12,.48,.12,skin);
+  (person.userData.arms??=[]).push(arm);
+ }
+ person.userData.legs=legs;person.userData.phase=phase;person.userData.baseZ=z;person.userData.speed=.48+phase*.08;
+ streetWalkers.push(person);
+}
+createStreetWalker(-8.65,25,'#41677b',.4);
+createStreetWalker(8.65,34,'#7b4d3c',1.8);
+createStreetWalker(-8.65,46,'#56744b',3.1);
+function updateStreetLife(dt:number){
+ for(const person of streetWalkers){
+  const phase=clock.elapsedTime*person.userData.speed+person.userData.phase;
+  person.position.z=person.userData.baseZ+Math.sin(phase*.28)*3.4;
+  const legs=person.userData.legs as THREE.Group[];
+  const arms=person.userData.arms as THREE.Group[];
+  legs.forEach((leg,i)=>leg.rotation.x=Math.sin(phase*3+i*Math.PI)*.48);
+  arms.forEach((arm,i)=>arm.rotation.x=-Math.sin(phase*3+i*Math.PI)*.28);
+ }
+}
+
 function animate(){
  requestAnimationFrame(animate);
  const dt=Math.min(clock.getDelta(),.04);
  if(started){marketTimer-=dt;if(marketTimer<=0){marketTimer=90;updateMarketPrices();}}updateNeighborhoodEvent(dt);
- updatePlayer(dt);updateCamera(dt);updateCustomers(dt);updateHiring(dt);updatePayroll(dt);updateStations();updateServingHandoff(dt);updateCookingSteam(dt);updateCookingOil(dt);updateSpeechBubbles();
+ updatePlayer(dt);updateCamera(dt);updateStreetLife(dt);updateCustomers(dt);updateHiring(dt);updatePayroll(dt);updateStations();updateServingHandoff(dt);updateCookingSteam(dt);updateCookingOil(dt);updateSpeechBubbles();
  if(cookingTime>0){
   cookingElapsed+=dt;cookingTime-=dt;updateDoughAppearance(cookingElapsed/Math.max(.1,cookingElapsed+cookingTime));
   if(!cookingFlipDone&&cookingElapsed>=Math.max(1.2,(6.2-equipmentLevel*.3-staffMembers.length*.25)*.48)){cookingFlipDone=true;doughFlipActive=true;doughFlipProgress=0;chefSpatula.visible=true;updateDoughAppearance(cookingElapsed/Math.max(.1,cookingElapsed+cookingTime));arms[0].rotation.x=-1.55;arms[0].rotation.z=-.42;arms[1].rotation.x=-1.45;arms[1].rotation.z=.3;updateCookingHud('يرفع الطاهي المحجوبة بالملعقة ويقلبها في الهواء...');}
