@@ -663,7 +663,9 @@ type FinanceEntry={kind:'income'|'expense';category:FinanceCategory;label:string
 type FinanceLedger={sales:number;supplies:number;payroll:number;upgrades:number;rewards:number;entries:FinanceEntry[]};
 type BranchState={open:boolean;manager:boolean;paused:boolean;managerSkill:number;managerName:string;stock:number;totalSales:number;totalExpenses:number;investment:number;ordersServed:number;customerVisits:number;lastCustomer?:string;cycleProgress:number};
 type EmpireBranch=BranchState&{id:number;name:string;neighborhood:string};
-type SavedGame={money:number;reputation:number;completed:number;xp:number;level:number;ingredientStock:Record<IngredientId,number>;equipmentLevel:number;helperLevel:number;shopUpgrades?:string[];staff?:{name:string;role:string;morale:number}[];customerProfiles?:Record<string,CustomerProfile>;finance?:Partial<FinanceLedger>;branch?:Partial<BranchState>;empireBranches?:Partial<EmpireBranch>[]};
+type Competitor={id:string;name:string;neighborhood:string;priceFactor:number;quality:number;reputation:number;stock:number;sales:number;customers:number;cycleProgress:number;campaignTime:number};
+type CompetitionState={qualityLevel:number;marketingTime:number;marketCycle:number;competitors:Competitor[]};
+type SavedGame={money:number;reputation:number;completed:number;xp:number;level:number;ingredientStock:Record<IngredientId,number>;equipmentLevel:number;helperLevel:number;shopUpgrades?:string[];staff?:{name:string;role:string;morale:number}[];customerProfiles?:Record<string,CustomerProfile>;finance?:Partial<FinanceLedger>;branch?:Partial<BranchState>;empireBranches?:Partial<EmpireBranch>[];competition?:Partial<CompetitionState>};
 function readSavedGame():Partial<SavedGame>{try{const raw=localStorage.getItem(SAVE_KEY);if(!raw)return {};const value=JSON.parse(raw) as Partial<SavedGame>;return value&&typeof value==='object'?value:{};}catch{return {};}}
 const savedGame=readSavedGame();
 function validNumber(value:unknown,fallback:number,min=0,max=1000000){return typeof value==='number'&&Number.isFinite(value)?Math.max(min,Math.min(max,Math.floor(value))):fallback;}
@@ -695,6 +697,17 @@ const empireBranchDefaults:EmpireBranch[]=[
  {id:3,name:'فرع المنصورة',neighborhood:'المنصورة',open:false,manager:false,paused:false,managerSkill:1,managerName:'مراد',stock:0,totalSales:0,totalExpenses:0,investment:0,ordersServed:0,customerVisits:0,lastCustomer:'',cycleProgress:0},
  {id:4,name:'فرع إمامة',neighborhood:'إمامة',open:false,manager:false,paused:false,managerSkill:1,managerName:'ياسين',stock:0,totalSales:0,totalExpenses:0,investment:0,ordersServed:0,customerVisits:0,lastCustomer:'',cycleProgress:0}
 ];
+const competitionDefaults:Competitor[]=[
+ {id:'rival-bab-el-khemis',name:'محاجب باب الخميس',neighborhood:'باب الخميس',priceFactor:1.08,quality:3.7,reputation:74,stock:45,sales:0,customers:0,cycleProgress:0,campaignTime:0},
+ {id:'rival-imama',name:'محاجب الذواق',neighborhood:'إمامة',priceFactor:.94,quality:4.2,reputation:82,stock:38,sales:0,customers:0,cycleProgress:0,campaignTime:0},
+ {id:'rival-mansourah',name:'محاجب الحومة',neighborhood:'المنصورة',priceFactor:1.16,quality:3.3,reputation:61,stock:52,sales:0,customers:0,cycleProgress:0,campaignTime:0}
+];
+const competition:CompetitionState={
+ qualityLevel:validNumber(savedGame.competition?.qualityLevel,1,1,5),
+ marketingTime:typeof savedGame.competition?.marketingTime==='number'?Math.max(0,Math.min(180,savedGame.competition.marketingTime)):0,
+ marketCycle:typeof savedGame.competition?.marketCycle==='number'?Math.max(0,Math.min(59,savedGame.competition.marketCycle)):0,
+ competitors:competitionDefaults.map(defaults=>{const saved=savedGame.competition?.competitors?.find(item=>item.id===defaults.id);return {...defaults,priceFactor:typeof saved?.priceFactor==='number'?Math.max(.75,Math.min(1.4,saved.priceFactor)):defaults.priceFactor,quality:typeof saved?.quality==='number'?Math.max(1,Math.min(5,saved.quality)):defaults.quality,reputation:validNumber(saved?.reputation,defaults.reputation,0,100),stock:validNumber(saved?.stock,defaults.stock,0,200),sales:validNumber(saved?.sales,0,0,1000000000),customers:validNumber(saved?.customers,0,0,10000000),cycleProgress:typeof saved?.cycleProgress==='number'?Math.max(0,Math.min(59,saved.cycleProgress)):0,campaignTime:typeof saved?.campaignTime==='number'?Math.max(0,Math.min(90,saved.campaignTime)):0};})
+};
 const empireBranches:EmpireBranch[]=empireBranchDefaults.map(defaults=>{
  const saved=savedGame.empireBranches?.find(item=>item.id===defaults.id);
  return {...defaults,
@@ -752,7 +765,7 @@ let payrollTimer=payrollInterval;
 const managementButton=document.createElement('button');
 managementButton.id='management-toggle';managementButton.type='button';managementButton.innerHTML='إدارة المحل <span id="stock-warning-badge" class="stock-warning-badge hidden">!</span>';
 const managementPanel=document.createElement('section');managementPanel.id='management-panel';managementPanel.className='hidden';
-managementPanel.innerHTML='<div class="management-head"><strong>إدارة محل المحاجب</strong><button id="management-close" type="button" aria-label="إغلاق">×</button></div><p>المخزون والتطوير</p><button id="branch-manage-toggle" class="branch-manage-toggle" type="button">🏬 إمبراطورية المحاجب · إدارة الفروع</button><button id="finance-toggle" class="finance-toggle" type="button">📊 دفتر الحسابات والأرباح</button><section id="finance-panel" class="finance-panel hidden"><div class="finance-panel-heading"><strong>الحسابات المالية</strong><span>ملخص محفوظ لتجارتك</span></div><div id="finance-metrics" class="finance-metrics"></div><div class="finance-transactions-heading">آخر الحركات المالية</div><div id="finance-transactions" class="finance-transactions"></div></section><h3>🏪 تطوير المحل</h3><div id="shop-upgrade-list" class="shop-upgrade-list"></div><div id="stock-alert" class="stock-alert hidden" role="status"></div><div class="payroll-status" id="payroll-status">أجرة كل موظف: 80 دج كل 90 ثانية</div><h3>📦 مخزون المكونات</h3><div id="ingredient-list" class="ingredient-list"></div><small>تتغير أسعار الجملة كل 90 ثانية حسب السوق. كل صنف يحتاج مكونات مختلفة.</small><div class="management-actions"><button id="upgrade-griddle" type="button">تطوير الطاجين</button><div id="unlock-list" class="unlock-list"></div><button id="applicant-now" type="button">استقبال مترشح للعمل</button></div><h3>فريق العمل</h3><div id="staff-list"></div><h3>حدد أسعار المحاجب</h3><div id="price-editor"></div><small>المترشحون يزورون المحل تلقائياً أيضاً.</small>';
+managementPanel.innerHTML='<div class="management-head"><strong>إدارة محل المحاجب</strong><button id="management-close" type="button" aria-label="إغلاق">×</button></div><p>المخزون والتطوير</p><button id="branch-manage-toggle" class="branch-manage-toggle" type="button">🏬 إمبراطورية المحاجب · إدارة الفروع</button><button id="finance-toggle" class="finance-toggle" type="button">📊 دفتر الحسابات والأرباح</button><button id="competition-toggle" class="competition-toggle" type="button">⚔️ سوق المنافسة · منافسو الحومة</button><section id="competition-panel" class="competition-panel hidden"><div class="competition-heading"><strong>⚔️ نبض السوق والمنافسة</strong><span>أسعار المنافسين · الجودة · السمعة · حركة الزبائن</span></div><div id="competition-overview" class="competition-overview"></div><div id="competitor-list" class="competitor-list"></div><div class="competition-actions"><button id="competition-advertise" type="button">📣 حملة إشهارية · 1,800 دج</button><button id="competition-quality" type="button">⭐ تحسين الجودة · 5,000 دج</button></div><small id="competition-feedback" class="competition-feedback">راقب السوق، اضبط أسعارك، وحافظ على جودة محاجبك لتكسب زبائن الحومة.</small></section><section id="finance-panel" class="finance-panel hidden"><div class="finance-panel-heading"><strong>الحسابات المالية</strong><span>ملخص محفوظ لتجارتك</span></div><div id="finance-metrics" class="finance-metrics"></div><div class="finance-transactions-heading">آخر الحركات المالية</div><div id="finance-transactions" class="finance-transactions"></div></section><h3>🏪 تطوير المحل</h3><div id="shop-upgrade-list" class="shop-upgrade-list"></div><div id="stock-alert" class="stock-alert hidden" role="status"></div><div class="payroll-status" id="payroll-status">أجرة كل موظف: 80 دج كل 90 ثانية</div><h3>📦 مخزون المكونات</h3><div id="ingredient-list" class="ingredient-list"></div><small>تتغير أسعار الجملة كل 90 ثانية حسب السوق. كل صنف يحتاج مكونات مختلفة.</small><div class="management-actions"><button id="upgrade-griddle" type="button">تطوير الطاجين</button><div id="unlock-list" class="unlock-list"></div><button id="applicant-now" type="button">استقبال مترشح للعمل</button></div><h3>فريق العمل</h3><div id="staff-list"></div><h3>حدد أسعار المحاجب</h3><div id="price-editor"></div><small>المترشحون يزورون المحل تلقائياً أيضاً.</small>';
 app.append(managementButton,managementPanel);
 managementButton.addEventListener('click',()=>managementPanel.classList.toggle('hidden'));
 managementPanel.querySelector('#management-close')!.addEventListener('click',()=>managementPanel.classList.add('hidden'));
@@ -761,6 +774,77 @@ managementPanel.querySelector<HTMLButtonElement>('#finance-toggle')!.addEventLis
  const panel=managementPanel.querySelector<HTMLElement>('#finance-panel')!;
  panel.classList.toggle('hidden');refreshFinancePanel();
 });
+const competitionToggle=managementPanel.querySelector<HTMLButtonElement>('#competition-toggle')!;
+const competitionPanel=managementPanel.querySelector<HTMLElement>('#competition-panel')!;
+competitionToggle.addEventListener('click',()=>{competitionPanel.classList.toggle('hidden');refreshCompetitionPanel();});
+managementPanel.querySelector<HTMLButtonElement>('#competition-advertise')!.addEventListener('click',()=>{
+ if(money<1800){showToast('تحتاج 1,800 دج لإطلاق الحملة الإشهارية.');return;}
+ money-=1800;competition.marketingTime=120;recordFinance('expense','upgrades','حملة إشهارية لمواجهة المنافسين',1800);
+ showToast('انطلقت حملة الإشهار! سيلاحظ زبائن الحومة عروضك خلال الدقيقتين القادمتين.');
+ updateHud();refreshCompetitionPanel();
+});
+managementPanel.querySelector<HTMLButtonElement>('#competition-quality')!.addEventListener('click',()=>{
+ if(competition.qualityLevel>=5){showToast('وصلت جودة محلك إلى أعلى مستوى.');return;}
+ if(money<5000){showToast('تحتاج 5,000 دج لتحسين الجودة.');return;}
+ money-=5000;competition.qualityLevel++;recordFinance('expense','upgrades','تحسين جودة المحاجب · المستوى '+competition.qualityLevel,5000);
+ showToast('تحسنت جودة محاجبك! أصبحت أكثر قدرة على منافسة المحلات الأخرى.');
+ updateHud();refreshCompetitionPanel();
+});
+function averagePlayerPrice(){const values=Object.values(productMenu).map(item=>item.price);return values.reduce((sum,value)=>sum+value,0)/Math.max(1,values.length);}
+function competitorAveragePrice(rival:Competitor){return Math.round(190*rival.priceFactor);}
+function getCompetitionMetrics(){
+ const ownPrice=averagePlayerPrice();
+ const ownQuality=Math.min(5,3+competition.qualityLevel*.35+equipmentLevel*.08+staffMembers.length*.035);
+ const ownRating=Math.min(100,reputation*.85+Math.min(10,completed/12));
+ const ownPriceAppeal=Math.max(.65,Math.min(1.3,1+(ownPrice-Object.values(competition.competitors).reduce((sum,r)=>sum+competitorAveragePrice(r),0)/3)/-350));
+ const ownAppeal=(ownRating*.55+ownQuality*8)*ownPriceAppeal*(competition.marketingTime>0?1.22:1);
+ const rivals=competition.competitors.map(rival=>{const rivalAppeal=(rival.reputation*.55+rival.quality*8)*Math.max(.65,Math.min(1.3,1+(competitorAveragePrice(rival)-ownPrice)/-350))*(rival.campaignTime>0?1.18:1);return {rival,appeal:rivalAppeal};});
+ const total=ownAppeal+rivals.reduce((sum,item)=>sum+item.appeal,0);
+ return {ownPrice,ownQuality,ownRating,ownShare:total?ownAppeal/total*100:0,rivals:rivals.map(item=>({...item,share:total?item.appeal/total*100:0}))};
+}
+function refreshCompetitionPanel(){
+ const panel=managementPanel.querySelector<HTMLElement>('#competition-panel');if(!panel)return;
+ const overview=panel.querySelector<HTMLElement>('#competition-overview')!;
+ const list=panel.querySelector<HTMLElement>('#competitor-list')!;
+ const metrics=getCompetitionMetrics();overview.innerHTML='';
+ [{label:'متوسط سعرك',value:Math.round(metrics.ownPrice)+' دج'},{label:'جودة محلك',value:metrics.ownQuality.toFixed(1)+'/5'},{label:'حصتك التقديرية',value:metrics.ownShare.toFixed(1)+'%'},{label:'الإشهار',value:competition.marketingTime>0?Math.ceil(competition.marketingTime)+' ث':'غير نشط'}].forEach(item=>{const card=document.createElement('article');card.className='competition-metric';const label=document.createElement('small');label.textContent=item.label;const value=document.createElement('strong');value.textContent=item.value;card.append(label,value);overview.append(card);});
+ list.innerHTML='';
+ metrics.rivals.sort((a,b)=>b.share-a.share).forEach(({rival,share})=>{
+  const card=document.createElement('article');card.className='competitor-card';
+  const top=document.createElement('div');top.className='competitor-card-top';
+  const name=document.createElement('strong');name.textContent='🏪 '+rival.name;
+  const area=document.createElement('small');area.textContent='📍 '+rival.neighborhood;
+  top.append(name,area);card.append(top);
+  const facts=document.createElement('div');facts.className='competitor-facts';
+  [{label:'متوسط السعر',value:competitorAveragePrice(rival)+' دج'},{label:'الجودة',value:rival.quality.toFixed(1)+'/5'},{label:'السمعة',value:rival.reputation+'%'},{label:'المخزون',value:rival.stock+' وجبة'},{label:'زبائن خدمهم',value:rival.customers.toLocaleString('fr-FR')},{label:'مبيعات تراكمية',value:rival.sales.toLocaleString('fr-FR')+' دج'},{label:'حصة السوق',value:share.toFixed(1)+'%'}].forEach(item=>{const fact=document.createElement('div');fact.className='competitor-fact';const label=document.createElement('small');label.textContent=item.label;const value=document.createElement('b');value.textContent=item.value;fact.append(label,value);facts.append(fact);});
+  card.append(facts);
+  const track=document.createElement('div');track.className='competitor-share-track';const fill=document.createElement('span');fill.style.width=Math.max(2,share)+'%';track.append(fill);card.append(track);
+  const trend=document.createElement('small');trend.className='competitor-trend';trend.textContent=rival.campaignTime>0?'📣 عرض إشهاري نشط':rival.stock<8?'⚠️ مخزونه شبه منتهٍ':'السوق يتغير حسب الأسعار والجودة والسمعة';card.append(trend);list.append(card);
+ });
+ const ad=panel.querySelector<HTMLButtonElement>('#competition-advertise')!;ad.disabled=money<1800||competition.marketingTime>0;ad.textContent=competition.marketingTime>0?'📣 الحملة نشطة · '+Math.ceil(competition.marketingTime)+' ثانية':'📣 حملة إشهارية · 1,800 دج';
+ const quality=panel.querySelector<HTMLButtonElement>('#competition-quality')!;quality.disabled=money<5000||competition.qualityLevel>=5;quality.textContent=competition.qualityLevel>=5?'⭐ الجودة القصوى · 5/5':'⭐ تحسين الجودة · 5,000 دج ('+competition.qualityLevel+'/5)';
+ const feedback=panel.querySelector<HTMLElement>('#competition-feedback')!;
+ feedback.textContent=metrics.ownShare>=40?'أداؤك قوي! حافظ على الجودة والمخزون لتوسيع حصتك.':metrics.ownShare>=30?'منافسة متوازنة؛ الإشهار أو تحسين الجودة قد يرفعان إقبال الزبائن.':'المنافسون يجذبون حصة أكبر حالياً؛ راجع أسعارك وجودة منتجاتك.';
+}
+function updateCompetition(dt:number){
+ if(!started)return;
+ competition.marketingTime=Math.max(0,competition.marketingTime-dt);
+ competition.marketCycle+=dt;
+ for(const rival of competition.competitors)rival.campaignTime=Math.max(0,rival.campaignTime-dt);
+ if(competition.marketCycle<60)return;
+ competition.marketCycle-=60;
+ for(const rival of competition.competitors){
+  const meals=rival.stock>0?Math.min(rival.stock,3+Math.floor(Math.random()*5)):0;
+  rival.stock-=meals;rival.customers+=meals?1+Math.floor(meals/2):0;
+  rival.sales+=meals*Math.round(averagePlayerPrice()*rival.priceFactor);
+  rival.reputation=Math.max(35,Math.min(98,rival.reputation+(Math.random()>.52?1:-1)));
+  rival.quality=Math.max(2,Math.min(5,Math.round((rival.quality+(Math.random()-.5)*.08)*10)/10));
+  rival.priceFactor=Math.max(.78,Math.min(1.32,Math.round((rival.priceFactor+(Math.random()-.5)*.035)*100)/100));
+  if(rival.stock<12)rival.stock+=18+Math.floor(Math.random()*13);
+  if(Math.random()<.16)rival.campaignTime=35;
+ }
+ saveGameState();refreshCompetitionPanel();
+}
 function refreshFinancePanel(){
  const panel=managementPanel.querySelector<HTMLElement>('#finance-panel');if(!panel)return;
  const metrics=panel.querySelector<HTMLElement>('#finance-metrics')!;
@@ -847,7 +931,7 @@ function refreshManagement(){
  const payrollStatus=managementPanel.querySelector<HTMLElement>('#payroll-status');if(payrollStatus)payrollStatus.textContent=`راتب الموظف: ${salaryPerWorker} دج كل 90 ثانية · الدفعة القادمة بعد ${Math.ceil(payrollTimer)} ثانية`;
  const staffList=managementPanel.querySelector<HTMLElement>('#staff-list');if(staffList){staffList.innerHTML='';staffMembers.forEach(worker=>{const card=document.createElement('div');card.className='staff-card';const info=document.createElement('span');info.textContent=worker.name+' · المعنويات '+worker.morale+'%';const roleSelect=document.createElement('select');roleSelect.className='staff-role-select';['طباخ','بائع','عامل تنظيف'].forEach(role=>{const option=document.createElement('option');option.value=role;option.textContent=role;option.selected=worker.role===role;roleSelect.append(option);});roleSelect.addEventListener('change',()=>{worker.role=roleSelect.value;worker.target.set(worker.role==='بائع'?-0.2:worker.role==='عامل تنظيف'?-6.8:3.4,0,worker.role==='بائع'?-2:worker.role==='عامل تنظيف'?5.6:-5.9);saveGameState();refreshManagement();});const actions=document.createElement('div');actions.className='staff-actions';const slap=document.createElement('button');slap.type='button';slap.textContent='صفعة كرتونية';slap.addEventListener('click',()=>slapEmployee(worker.id));const fire=document.createElement('button');fire.type='button';fire.textContent='طرد';fire.addEventListener('click',()=>fireEmployee(worker.id));actions.append(slap,fire);card.append(info,roleSelect,actions);staffList.append(card);});if(!staffMembers.length)staffList.textContent='لا يوجد موظفون حالياً.';}
  const editor=managementPanel.querySelector<HTMLElement>('#price-editor');if(!editor)return;editor.innerHTML='';
- (Object.keys(productMenu) as ProductId[]).forEach(id=>{const row=document.createElement('label');row.className='price-row';const name=document.createElement('span');name.textContent=productMenu[id].name;const input=document.createElement('input');input.type='number';input.min='50';input.max='1000';input.step='10';input.value=String(productMenu[id].price);input.inputMode='numeric';input.setAttribute('aria-label','سعر '+productMenu[id].name);input.addEventListener('change',()=>{productMenu[id].price=Math.max(50,Math.min(1000,Math.round(Number(input.value)||productMenu[id].price)));input.value=String(productMenu[id].price);showToast('تم تحديث سعر '+productMenu[id].name);});row.append(name,input);editor.append(row);});
+ (Object.keys(productMenu) as ProductId[]).forEach(id=>{const row=document.createElement('label');row.className='price-row';const name=document.createElement('span');name.textContent=productMenu[id].name;const input=document.createElement('input');input.type='number';input.min='50';input.max='1000';input.step='10';input.value=String(productMenu[id].price);input.inputMode='numeric';input.setAttribute('aria-label','سعر '+productMenu[id].name);input.addEventListener('change',()=>{productMenu[id].price=Math.max(50,Math.min(1000,Math.round(Number(input.value)||productMenu[id].price)));input.value=String(productMenu[id].price);refreshCompetitionPanel();showToast('تم تحديث سعر '+productMenu[id].name);});row.append(name,input);editor.append(row);});
  refreshFinancePanel();
 }
 
@@ -1104,7 +1188,7 @@ const clock=new THREE.Clock();
 const desiredCamera=new THREE.Vector3();
 
 function saveGameState(){
- try{const data:SavedGame={money,reputation,completed,xp,level:playerLevel,ingredientStock,equipmentLevel,helperLevel,shopUpgrades:[...purchasedShopUpgrades],staff:staffMembers.map(worker=>({name:worker.name,role:worker.role,morale:worker.morale})),customerProfiles,finance,branch,empireBranches};localStorage.setItem(SAVE_KEY,JSON.stringify(data));}catch{showToast('تعذر حفظ التقدم على هذا الجهاز.');}
+ try{const data:SavedGame={money,reputation,completed,xp,level:playerLevel,ingredientStock,equipmentLevel,helperLevel,shopUpgrades:[...purchasedShopUpgrades],staff:staffMembers.map(worker=>({name:worker.name,role:worker.role,morale:worker.morale})),customerProfiles,finance,branch,empireBranches,competition};localStorage.setItem(SAVE_KEY,JSON.stringify(data));}catch{showToast('تعذر حفظ التقدم على هذا الجهاز.');}
 }
 function renderProgressCard(){
  let card=document.querySelector<HTMLElement>('#progress-card');
@@ -1522,7 +1606,7 @@ function updateCustomers(dt:number){
  requestInboxRefreshTimer-=dt;if(requestInboxRefreshTimer<=0){requestInboxRefreshTimer=1;refreshRequestInboxes();}
  if(!started)return;
  customerTimer-=dt;
- if(customerTimer<=0){spawnCustomer();const eventFactor=activeNeighborhoodEvent?.spawnFactor??1;customerTimer=Math.max(19,(30+Math.random()*12-helperLevel*2)*eventFactor);}
+ if(customerTimer<=0){spawnCustomer();const eventFactor=activeNeighborhoodEvent?.spawnFactor??1;const marketFactor=getCompetitionMetrics().ownShare<25?1.22:getCompetitionMetrics().ownShare<33?1.1:getCompetitionMetrics().ownShare>43?.91:1;customerTimer=Math.max(19,(30+Math.random()*12-helperLevel*2)*eventFactor*marketFactor);}
  for(const c of [...customers]){
   const delta=c.target.clone().sub(c.group.position);delta.y=0;
   if(delta.length()>.08){
@@ -1648,7 +1732,7 @@ function animate(){
  requestAnimationFrame(animate);
  const dt=Math.min(clock.getDelta(),.04);
  if(started){marketTimer-=dt;if(marketTimer<=0){marketTimer=90;updateMarketPrices();}}updateNeighborhoodEvent(dt);
- updatePlayer(dt);updateCamera(dt);updateStreetLife(dt);updateCustomers(dt);updateHiring(dt);updatePayroll(dt);updateBranchEconomy(dt);updateStations();updateServingHandoff(dt);updateCookingSteam(dt);updateCookingOil(dt);updateSpeechBubbles();
+ updatePlayer(dt);updateCamera(dt);updateStreetLife(dt);updateCustomers(dt);updateHiring(dt);updatePayroll(dt);updateBranchEconomy(dt);updateCompetition(dt);updateStations();updateServingHandoff(dt);updateCookingSteam(dt);updateCookingOil(dt);updateSpeechBubbles();
  if(cookingTime>0){
   cookingElapsed+=dt;cookingTime-=dt;updateDoughAppearance(cookingElapsed/Math.max(.1,cookingElapsed+cookingTime));
   if(!cookingFlipDone&&cookingElapsed>=Math.max(1.2,(6.2-equipmentLevel*.3-staffMembers.length*.25)*.48)){cookingFlipDone=true;doughFlipActive=true;doughFlipProgress=0;chefSpatula.visible=true;updateDoughAppearance(cookingElapsed/Math.max(.1,cookingElapsed+cookingTime));arms[0].rotation.x=-1.55;arms[0].rotation.z=-.42;arms[1].rotation.x=-1.45;arms[1].rotation.z=.3;updateCookingHud('يرفع الطاهي المحجوبة بالملعقة ويقلبها في الهواء...');}
