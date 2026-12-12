@@ -745,7 +745,7 @@ const empireBranches:EmpireBranch[]=empireBranchDefaults.map(defaults=>{
  };
 });
 const customerProfiles:Record<string,CustomerProfile>={};
-if(savedGame.customerProfiles&&typeof savedGame.customerProfiles==='object')Object.entries(savedGame.customerProfiles).forEach(([name,profile])=>{if(profile&&typeof profile==='object')customerProfiles[name]={visits:validNumber(profile.visits,0,0,9999),lastRating:validNumber(profile.lastRating,3,1,5),totalSpent:validNumber(profile.totalSpent,0,0,100000000),points:validNumber(profile.points,0,0,999999),freeMeals:validNumber(profile.freeMeals,0,0,99)};});
+if(savedGame.customerProfiles&&typeof savedGame.customerProfiles==='object')Object.entries(savedGame.customerProfiles).forEach(([name,profile])=>{if(profile&&typeof profile==='object')customerProfiles[name]={visits:validNumber(profile.visits,0,0,9999),lastRating:validNumber(profile.lastRating,3,1,5),totalSpent:validNumber(profile.totalSpent,0,0,100000000),points:validNumber(profile.points,0,0,999999),freeMeals:validNumber(profile.freeMeals,0,0,99),prestigeVisits:validNumber(profile.prestigeVisits,0,0,9999)};});
 let xp=validNumber(savedGame.xp,0), playerLevel=1, gameStep:GameStep=0, started=false;
 function levelForXp(value:number){let level=1;for(let i=1;i<levelThresholds.length;i++)if(value>=levelThresholds[i])level=i+1;return level;}
 playerLevel=levelForXp(xp);
