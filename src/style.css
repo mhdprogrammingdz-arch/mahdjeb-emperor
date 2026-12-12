@@ -423,3 +423,31 @@ button{margin:8px 0;padding:10px 20px;font-size:13px}
 .finance-entry.expense b{color:#f0a18e}
 .finance-empty{padding:10px;color:#aaa08e;line-height:1.7}
 @media(max-width:560px){.finance-panel{padding:10px}.finance-metric{padding:9px}.finance-metric strong{font-size:14px}.finance-panel-heading{align-items:flex-start;flex-direction:column}}
+
+/* Second branch / empire expansion */
+.branch-manage-toggle{width:100%;margin:4px 0 10px;padding:12px 14px;border:1px solid #d6a65c88;border-radius:13px;background:linear-gradient(120deg,#47321d,#24261b);color:#ffe0a0;font-weight:900;text-align:right;cursor:pointer}
+#branch-panel{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:14px;background:rgba(8,10,8,.82);backdrop-filter:blur(10px)}
+#branch-panel.hidden{display:none!important}
+.branch-shell{width:min(94vw,690px);max-height:92vh;overflow:auto;padding:22px;border:1px solid #c99b5c99;border-radius:23px;background:radial-gradient(ellipse at top right,#38402a 0,#211d16 48%,#151510 100%);box-shadow:0 28px 100px #000c;color:#f7ecd8;text-align:right}
+.branch-header{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding-bottom:16px;border-bottom:1px solid #d5b27a35}
+.branch-kicker{font-size:10px;font-weight:900;letter-spacing:.12em;color:#e0b76e}
+.branch-header h2{margin:5px 0;color:#ffe1a7;font-size:25px}
+.branch-header p{margin:0;color:#c6b99f;font-size:12px;line-height:1.8}
+#branch-close{width:40px;height:40px;margin:0;padding:0;border:1px solid #ffffff2b;border-radius:12px;background:#ffffff0c;color:#fff;font-size:25px}
+.branch-status{margin:15px 0 8px;padding:12px 14px;border-radius:12px;font-size:14px;font-weight:900}
+.branch-status.is-open{border:1px solid #62c78c66;background:#2d71422b;color:#a6edb7}
+.branch-status.is-locked{border:1px solid #d9aa5b66;background:#9a6a2524;color:#f2cc82}
+.branch-requirements{padding:10px 12px;border-radius:11px;background:#ffffff09;color:#d3c5ad;font-size:12px;line-height:1.9}
+.branch-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:14px 0}
+.branch-metric{display:grid;gap:6px;min-width:0;padding:12px;border:1px solid #ffffff17;border-radius:13px;background:linear-gradient(145deg,#ffffff0c,#ffffff04)}
+.branch-metric small{color:#b8ac98;font-size:10px}
+.branch-metric strong{color:#ffe0a0;font-size:16px;overflow-wrap:anywhere}
+.branch-cycle{padding:11px 13px;border:1px solid #d6a65c45;border-radius:11px;background:#d6a65c12;color:#f0d49e;font-size:12px;font-weight:800}
+.branch-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:14px}
+.branch-action{width:100%;margin:0;padding:13px 10px;border-radius:12px;font-size:13px;font-weight:900}
+.branch-action.primary{background:linear-gradient(135deg,#e9bd70,#ad7138);color:#21170d}
+.branch-action.secondary{background:#4b4438;color:#f6e8cf;border:1px solid #ffffff20}
+.branch-action:disabled{opacity:.42;filter:grayscale(.65);cursor:not-allowed}
+.branch-action-note{grid-column:1/-1;color:#d2b98d;font-size:11px;line-height:1.8}
+.branch-footnote{margin:14px 0 0;color:#a99e8c;font-size:10px;line-height:1.8}
+@media(max-width:600px){.branch-shell{width:100%;max-height:94vh;padding:15px;border-radius:18px}.branch-header h2{font-size:20px}.branch-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.branch-metric{padding:10px}.branch-metric strong{font-size:14px}.branch-actions{grid-template-columns:1fr}.branch-action{font-size:12px;padding:12px}}
