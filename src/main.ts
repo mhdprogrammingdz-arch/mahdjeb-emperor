@@ -438,6 +438,21 @@ function playShopSound(kind:'arrival'|'cook'|'cash'){
 const customers:Customer[]=[];
 const customerColors=[mat('#8d4638'),mat('#426c50'),mat('#66558b'),mat('#b17a32')];
 let customerTimer=34;
+type NeighborhoodEvent={id:string;title:string;description:string;duration:number;spawnFactor:number;marketFactor:number};
+const neighborhoodEvents:NeighborhoodEvent[]=[
+ {id:'rush',title:'🚦 ساعة الذروة',description:'الحومة عامرة والطلبات تزيد بسرعة. حضّر مخزونك!',duration:75,spawnFactor:.68,marketFactor:1},
+ {id:'market',title:'🧺 سوق الجملة',description:'الممون خفّض أسعار المكونات مؤقتاً.',duration:75,spawnFactor:1,marketFactor:.78},
+ {id:'calm',title:'☕ هدوء الحومة',description:'الحركة خفيفة؛ فرصة لترتيب المحل وتجديد المخزون.',duration:65,spawnFactor:1.35,marketFactor:1},
+ {id:'festival',title:'🎉 أجواء الحومة',description:'الناس خارجة تتمشى والطلب على المحاجب يرتفع!',duration:75,spawnFactor:.76,marketFactor:.92}
+];
+let activeNeighborhoodEvent:NeighborhoodEvent|null=null;
+let neighborhoodEventTime=0;
+let nextNeighborhoodEvent=48;
+function updateNeighborhoodEvent(dt:number){
+ if(!started)return;
+ if(activeNeighborhoodEvent){neighborhoodEventTime-=dt;if(neighborhoodEventTime<=0){activeNeighborhoodEvent=null;nextNeighborhoodEvent=95;refreshManagement();}}
+ else{nextNeighborhoodEvent-=dt;if(nextNeighborhoodEvent<=0){activeNeighborhoodEvent=neighborhoodEvents[Math.floor(Math.random()*neighborhoodEvents.length)];neighborhoodEventTime=activeNeighborhoodEvent.duration;if(activeNeighborhoodEvent.marketFactor!==1){Object.keys(marketPrices).forEach(key=>{const id=key as IngredientId;marketPrices[id]=Math.max(4,Math.round(marketPrices[id]*activeNeighborhoodEvent!.marketFactor));});}refreshManagement();}}
+}
 function spawnCustomer(){
  if(!started||customers.length>=(isMobileDevice?2:3+helperLevel))return;
  const look=customerLooks[Math.floor(Math.random()*customerLooks.length)];
@@ -549,6 +564,12 @@ managementButton.addEventListener('click',()=>managementPanel.classList.toggle('
 managementPanel.querySelector('#management-close')!.addEventListener('click',()=>managementPanel.classList.add('hidden'));
 function refreshManagement(){
  const low=lowIngredients();
+ let eventPanel=managementPanel.querySelector<HTMLElement>('#neighborhood-event-panel');
+ if(!eventPanel){eventPanel=document.createElement('section');eventPanel.id='neighborhood-event-panel';eventPanel.className='neighborhood-event-panel';managementPanel.prepend(eventPanel);}
+ eventPanel.innerHTML='';
+ const eventTitle=document.createElement('strong');eventTitle.textContent=activeNeighborhoodEvent?activeNeighborhoodEvent.title:'🏘️ أخبار الحومة';eventPanel.append(eventTitle);
+ const eventDescription=document.createElement('span');eventDescription.textContent=activeNeighborhoodEvent?activeNeighborhoodEvent.description:'لا يوجد حدث الآن. ترقّب حركة الحومة؛ الأحداث تتغير أثناء اللعب.';eventPanel.append(eventDescription);
+ const eventTimer=document.createElement('small');eventTimer.textContent=activeNeighborhoodEvent?'ينتهي الحدث بعد '+Math.ceil(neighborhoodEventTime)+' ثانية':'الحدث القادم خلال '+Math.max(0,Math.ceil(nextNeighborhoodEvent))+' ثانية';eventPanel.append(eventTimer);
  let loyaltyPanel=managementPanel.querySelector<HTMLElement>('#customer-loyalty-panel');
  if(!loyaltyPanel){loyaltyPanel=document.createElement('section');loyaltyPanel.id='customer-loyalty-panel';loyaltyPanel.className='customer-loyalty-panel';managementPanel.append(loyaltyPanel);}
  const loyalEntries=Object.entries(customerProfiles).filter(([,profile])=>profile.visits>0).sort((a,b)=>b[1].visits-a[1].visits).slice(0,5);
@@ -1016,7 +1037,7 @@ function updateCustomers(dt:number){
  requestInboxRefreshTimer-=dt;if(requestInboxRefreshTimer<=0){requestInboxRefreshTimer=1;refreshRequestInboxes();}
  if(!started)return;
  customerTimer-=dt;
- if(customerTimer<=0){spawnCustomer();customerTimer=Math.max(27,30+Math.random()*12-helperLevel*2);}
+ if(customerTimer<=0){spawnCustomer();const eventFactor=activeNeighborhoodEvent?.spawnFactor??1;customerTimer=Math.max(19,(30+Math.random()*12-helperLevel*2)*eventFactor);}
  for(const c of [...customers]){
   const delta=c.target.clone().sub(c.group.position);delta.y=0;
   if(delta.length()>.08){
@@ -1092,7 +1113,7 @@ function updateStations(){
 function animate(){
  requestAnimationFrame(animate);
  const dt=Math.min(clock.getDelta(),.04);
- if(started){marketTimer-=dt;if(marketTimer<=0){marketTimer=90;updateMarketPrices();}}
+ if(started){marketTimer-=dt;if(marketTimer<=0){marketTimer=90;updateMarketPrices();}}updateNeighborhoodEvent(dt);
  updatePlayer(dt);updateCamera(dt);updateCustomers(dt);updateHiring(dt);updatePayroll(dt);updateStations();updateServingHandoff(dt);updateCookingSteam(dt);updateCookingOil(dt);updateSpeechBubbles();
  if(cookingTime>0){
   cookingElapsed+=dt;cookingTime-=dt;updateDoughAppearance(cookingElapsed/Math.max(.1,cookingElapsed+cookingTime));
