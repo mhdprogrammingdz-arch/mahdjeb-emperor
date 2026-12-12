@@ -798,7 +798,7 @@ function getCompetitionMetrics(){
  const ownRating=Math.min(100,reputation*.72+ownQuality*5.6+Math.min(10,completed/12));
  const ownPriceAppeal=Math.max(.65,Math.min(1.3,1+(ownPrice-Object.values(competition.competitors).reduce((sum,r)=>sum+competitorAveragePrice(r),0)/3)/-350));
  const ownAppeal=(ownRating*.55+ownQuality*8)*ownPriceAppeal*(competition.marketingTime>0?1.22:1);
- const rivals=competition.competitors.map(rival=>{const rivalAppeal=(rival.reputation*.55+rival.quality*8)*Math.max(.65,Math.min(1.3,1+(ownPrice-competitorAveragePrice(rival))/-350))*(rival.campaignTime>0?1.18:1);return {rival,appeal:rivalAppeal};});
+ const rivals=competition.competitors.map(rival=>{const rivalAppeal=(rival.reputation*.55+rival.quality*8)*Math.max(.65,Math.min(1.3,1+(competitorAveragePrice(rival)-ownPrice)/-350))*(rival.campaignTime>0?1.18:1);return {rival,appeal:rivalAppeal};});
  const total=ownAppeal+rivals.reduce((sum,item)=>sum+item.appeal,0);
  return {ownPrice,ownQuality,ownRating,ownShare:total?ownAppeal/total*100:0,rivals:rivals.map(item=>({...item,share:total?item.appeal/total*100:0}))};
 }
