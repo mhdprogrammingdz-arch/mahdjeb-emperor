@@ -1117,7 +1117,7 @@ function stationAction(_station:StationData){
  showToast('الطاهي يتكفل بالتحضير والطهي تلقائياً.');
 }
 function interact(){
- if(!dialoguePanel.classList.contains('hidden')||!paymentPanel.classList.contains('hidden')||!marketPanel.classList.contains('hidden')===false)return;
+ if(!dialoguePanel.classList.contains('hidden')||!paymentPanel.classList.contains('hidden')||!marketPanel.classList.contains('hidden'))return;
  if(player.position.distanceTo(marketLocation)<3.8){
   Object.keys(marketCart).forEach(id=>marketCart[id as IngredientId]=0);
   renderMarketCatalog();marketPanel.classList.remove('hidden');orbit.enabled=false;
@@ -1197,9 +1197,7 @@ function updatePlayer(dt:number){
   const forwardInput=Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown'));
   const sideInput=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'));
   if(forwardInput||sideInput){
-   const forward=new THREE.Vector3(Math.sin(player.rotation.y),0,-Math.cos(player.rotation.y));
-   const right=new THREE.Vector3(-Math.cos(player.rotation.y),0,-Math.sin(player.rotation.y));
-   const direction=forward.multiplyScalar(forwardInput).add(right.multiplyScalar(sideInput)).normalize();
+   const direction=new THREE.Vector3(sideInput,0,forwardInput).normalize();
    const speed=keys.has('shift')?5.6:3.8;
    player.position.addScaledVector(direction,dt*speed);
    player.position.x=THREE.MathUtils.clamp(player.position.x,-10.4,10.4);
