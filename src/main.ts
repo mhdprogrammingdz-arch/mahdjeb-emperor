@@ -622,7 +622,7 @@ function spawnCustomer(){
  const lineCount=kind==='worker'||kind==='student'||kind==='negotiator'?1:kind==='family'?2+Math.floor(Math.random()*2):1+Math.floor(Math.random()*2);
  const pool=kind==='student'?['classic','cheese'] as ProductId[]:ids;
  const chosen=pool.sort(()=>Math.random()-.5).slice(0,lineCount);
- const signatureRequest=brandLevel()>=2&&Math.random()<Math.min(.62,.16+brandLevel()*.11);
+ const signatureRequest=brandLevel()>=2&&Math.random()<Math.min(.72,.16+brandLevel()*.11+(brand.campaignTime>0?.12:0));
  const order=chosen.map((id,index)=>({id,name:signatureRequest&&index===0?'محجوبة إمضاء «'+brand.name+'» · '+productMenu[id].name:productMenu[id].name,price:productMenu[id].price,quantity:kind==='family'?2:kind==='student'||kind==='worker'?1:1+Math.floor(Math.random()*2)}));
  if(signatureRequest)brand.requests++;
  const occupiedDiningSeats=new Set(customers.filter(item=>item.state==='dining').map(item=>item.seatSlot));
@@ -821,7 +821,7 @@ function getCompetitionMetrics(){
  const ownQuality=Math.min(5,3+competition.qualityLevel*.35+equipmentLevel*.08+staffMembers.length*.035+brandLevel()*.04);
  const ownRating=Math.min(100,reputation*.85+Math.min(10,completed/12));
  const ownPriceAppeal=Math.max(.65,Math.min(1.3,1+(ownPrice-Object.values(competition.competitors).reduce((sum,r)=>sum+competitorAveragePrice(r),0)/3)/-350));
- const ownAppeal=(ownRating*.55+ownQuality*8)*ownPriceAppeal*(competition.marketingTime>0?1.22:1)*(1+brandLevel()*.075);
+ const ownAppeal=(ownRating*.55+ownQuality*8)*ownPriceAppeal*(competition.marketingTime>0?1.22:1)*(brand.campaignTime>0?1.12:1)*(1+brandLevel()*.075);
  const rivals=competition.competitors.map(rival=>{const rivalAppeal=(rival.reputation*.55+rival.quality*8)*Math.max(.65,Math.min(1.3,1+(competitorAveragePrice(rival)-ownPrice)/-350))*(rival.campaignTime>0?1.18:1);return {rival,appeal:rivalAppeal};});
  const total=ownAppeal+rivals.reduce((sum,item)=>sum+item.appeal,0);
  return {ownPrice,ownQuality,ownRating,ownShare:total?ownAppeal/total*100:0,rivals:rivals.map(item=>({...item,share:total?item.appeal/total*100:0}))};
@@ -880,10 +880,11 @@ function drawBrandIdentity(){
  draw(brandSignCtx,640,150,brand.slogan);brandSignTexture.needsUpdate=true;
  branchWorlds.forEach(world=>{draw(world.signContext,640,150,getBranchName(world.id));world.signTexture.needsUpdate=true;});
 }
+let brandUiRefresh=0;
 function updateBrand(dt:number){
  if(!started)return;
- brand.campaignTime=Math.max(0,brand.campaignTime-dt);
- if(brand.campaignTime>0&&Math.floor(brand.campaignTime)%8===0&&Math.random()<dt*.12)brand.awareness=Math.min(100000,brand.awareness+1);
+ const before=Math.ceil(brand.campaignTime);brand.campaignTime=Math.max(0,brand.campaignTime-dt);
+ if(Math.ceil(brand.campaignTime)!==before){brandUiRefresh-=dt;if(brandUiRefresh<=0){brandUiRefresh=1;refreshBrandPanel();}}
 }
 function updateCompetition(dt:number){
  if(!started)return;
