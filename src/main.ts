@@ -1537,7 +1537,7 @@ function finishSale(){
  const loyaltyLine=(profile.freeMeals??0)>0?'🎁 بطاقة '+loyaltyTier(profile.visits).name+' · '+(profile.freeMeals??0)+' محجوبة مجانية جاهزة للزيارة القادمة.':profile.visits>=25?'💎 '+servedCustomer.customerName+' زبون VIP ماسي! يستفيد من خصم 6%.':profile.visits>=12?'🥇 '+servedCustomer.customerName+' زبون ذهبي! يستفيد من خصم 4%.':profile.visits>=5?'🥈 '+servedCustomer.customerName+' زبون فضي! يستفيد من خصم 2%.':'جمع '+(profile.points??0)+'/10 نقاط في بطاقة الولاء. '+servedCustomer.customerName+' · '+profile.visits+' زيارة.';
  brand.sales++;brand.awareness=Math.min(100000,brand.awareness+(rating>=5?3:rating===4?2:rating===3?1:0));
  if(rating===5&&brandLevel()>=3)brand.referrals++;drawBrandIdentity();refreshBrandPanel();
- if(profile.visits>1&&profile.visits%5===0){money+=100;recordFinance('income','rewards','مكافأة الزبون الوفي',100);}
+ 
  const ratingText='تقييم الزبون: '+('★'.repeat(rating))+('☆'.repeat(5-rating))+' ('+rating+'/5) · الخدمة '+(serviceSeconds<45?'سريعة':serviceSeconds<80?'مقبولة':'بطيئة')+' · السعر '+(averagePriceRatio<=1.05?'مناسب':averagePriceRatio<=1.2?'مرتفع قليلاً':'غالي');
  const reactionLine=rating>=5?(servedCustomer.returning?'رجعت عندك وما خيبتنيش! المحاجب ديما بنينة، نولي زبون دائم!':'واااو! محجوبة بنينة بزاف، نرجع غدوة إن شاء الله!'):rating===4?'يعطيك الصحة خويا، جات بنينة ونستاهل نعاود!':rating===3?'مليحة خويا، المرة الجاية زيد حسنها شوية.':rating===2?'الصراحة ماشي كيما توقعت، تأخرت عليا بزاف.':'ما عجبتنيش خويا، لا الطياب لا الخدمة!';
  drawSpeechBubble(servedCustomer.bubble,reactionLine);setCustomerGesture(servedCustomer,rating>=4?'happy':rating===3?'neutral':'angry');refreshManagement();
