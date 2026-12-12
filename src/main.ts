@@ -365,7 +365,7 @@ for(const [x,z] of[[-10.1,-8.7],[10.1,7.2]] as [number,number][]) {cylinder(scen
 type SpeechBubble={sprite:THREE.Sprite;canvas:HTMLCanvasElement;ctx:CanvasRenderingContext2D;texture:THREE.CanvasTexture;expiresAt:number};
 const speechBubbles:SpeechBubble[]=[];
 type CustomerKind='student'|'worker'|'family'|'negotiator'|'neighbor';
-type Customer={group:THREE.Group; state:'arriving'|'waiting'|'dining'|'leaving'; target:THREE.Vector3; patience:number; patienceMax:number; serviceStartedAt:number; color:number; order:OrderLine[]; bubble:SpeechBubble;seatSlot:number;diningUntil:number;suggestion:ProductId|null;personality:'calm'|'energetic'|'impatient'|'friendly';kind:CustomerKind;walkSpeed:number};
+type Customer={group:THREE.Group; state:'arriving'|'waiting'|'dining'|'leaving'; target:THREE.Vector3; patience:number; patienceMax:number; patienceStage:0|1|2; queueLineShown:boolean; serviceStartedAt:number; color:number; order:OrderLine[]; bubble:SpeechBubble;seatSlot:number;diningUntil:number;suggestion:ProductId|null;personality:'calm'|'energetic'|'impatient'|'friendly';kind:CustomerKind;walkSpeed:number};
 function createSpeechBubble(parent:THREE.Group):SpeechBubble{
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=192;
  const ctx=canvas.getContext('2d')!;
@@ -436,8 +436,9 @@ function spawnCustomer(){
  const suggestion=availableSuggestions[Math.floor(Math.random()*availableSuggestions.length)]??null;
  const personality:Customer['personality']=kind==='worker'?'impatient':kind==='family'?'energetic':kind==='neighbor'?'friendly':'calm';
  const patienceMax=personality==='impatient'?62:personality==='calm'?155:personality==='energetic'?92:125;
- const customer={group:c,state:'arriving' as const,target,patience:patienceMax,patienceMax,serviceStartedAt:clock.elapsedTime,color:0,order,bubble:createSpeechBubble(c),seatSlot,diningUntil:0,suggestion,personality,kind,walkSpeed:personality==='energetic'?2.6:personality==='calm'?1.55:2.0};
- drawSpeechBubble(customer.bubble,activeDialogue.customer);
+ const customer={group:c,state:'arriving' as const,target,patience:patienceMax,patienceMax,patienceStage:0 as 0|1|2,queueLineShown:false,serviceStartedAt:clock.elapsedTime,color:0,order,bubble:createSpeechBubble(c),seatSlot,diningUntil:0,suggestion,personality,kind,walkSpeed:personality==='energetic'?2.6:personality==='calm'?1.55:2.0};
+ const greetings:Record<CustomerKind,string>={student:'السلام عليكم خويا، ديرلي محجوبة بسومة طالب!',worker:'خويا راني مستعجل، عندي الخدمة!',family:'السلام عليكم، نحتاجو محاجب للعائلة كامل.',negotiator:'خويا شحال السومة؟ ماكانش تخفيض؟',neighbor:'واش راك جارنا؟ جيت نشجعك ونذوق الجديد!'};
+ drawSpeechBubble(customer.bubble,greetings[kind]);setCustomerGesture(customer,'greet');
  playShopSound('arrival');
  customers.push(customer);
  refreshRequestInboxes();
@@ -965,7 +966,7 @@ function updateCustomers(dt:number){
    if(c.state==='waiting'&&c!==currentCustomer&&!c.group.userData.isSeated){
     poseCustomer(c.group,true);
     c.group.rotation.y=Math.PI;
-    drawSpeechBubble(c.bubble,'سأنتظر دوري، شكراً.');
+    if(!c.queueLineShown){const queueLines:Record<CustomerKind,string>={student:'نستنى دوري خويا، غير ما تنساش حساب الطالب ههه.',worker:'نستنى برك، بصح راني مستعجل شوية.',family:'ماشي مشكل، رانا نستناو كامل.',negotiator:'نشوف واش عندك من عروض اليوم.',neighbor:'على راحتك خويا، راني في الحومة!'};drawSpeechBubble(c.bubble,queueLines[c.kind]);c.queueLineShown=true;}
    }
    if(c.state==='arriving'){
     c.state='waiting';
@@ -995,6 +996,9 @@ function updateCustomers(dt:number){
  }
  if(currentCustomer&&currentCustomer.state==='waiting'){
   currentCustomer.patience-=dt;
+  const remaining=currentCustomer.patience/currentCustomer.patienceMax;
+  if(remaining<=.5&&currentCustomer.patienceStage===0){currentCustomer.patienceStage=1;const line=currentCustomer.personality==='impatient'?'خويا راني قلتلك مستعجل، واش راهي؟':'خويا طولنا شوية، كلش لاباس؟';drawSpeechBubble(currentCustomer.bubble,line);setCustomerGesture(currentCustomer,'order');}
+  if(remaining<=.2&&currentCustomer.patienceStage===1){currentCustomer.patienceStage=2;const line=currentCustomer.personality==='impatient'?'إذا تزيد تطول نروح نشري من بلاصة أخرى!':currentCustomer.personality==='friendly'?'خويا ما نحبش نضغط عليك، بصح راني جيعان.':'خويا راني نستنى من مدة، قربت؟';drawSpeechBubble(currentCustomer.bubble,line);}
   if(currentCustomer.patience<=0){
    reputation=Math.max(0,reputation-8);currentCustomer.state='leaving';
    currentCustomer.target.set(currentCustomer.group.position.x,0,10.5);
