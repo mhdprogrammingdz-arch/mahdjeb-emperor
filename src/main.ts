@@ -1514,7 +1514,7 @@ function updateCamera(dt:number){
  orbit.target.set(player.position.x, player.position.y + 1.2, player.position.z);
  orbit.update();
  camera.position.x=THREE.MathUtils.clamp(camera.position.x,-12.2,12.2);
- camera.position.z=THREE.MathUtils.clamp(camera.position.z,-10.5,53.5);
+ camera.position.z=THREE.MathUtils.clamp(camera.position.z,-10.5,77.5);
  camera.position.y=THREE.MathUtils.clamp(camera.position.y,1.65,8.2);
 }
 let requestInboxRefreshTimer=0;
