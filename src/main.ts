@@ -50,9 +50,9 @@ const dialogueCancel = document.querySelector<HTMLButtonElement>('#dialogue-canc
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xb9c5c7);
-scene.fog = new THREE.Fog(0xb9c5c7, 24, 55);
+scene.fog = new THREE.Fog(0xb9c5c7, 35, 88);
 
-const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 100);
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 150);
 const isMobileDevice = matchMedia('(max-width: 800px), (pointer: coarse)').matches;
 const renderer = new THREE.WebGLRenderer({ antialias: !isMobileDevice, powerPreference: 'high-performance' });
 renderer.setSize(innerWidth, innerHeight);
@@ -233,12 +233,12 @@ for(let x=-9;x<=9;x+=1) {
 box(scene,0,-.24,14,24,.15,7,mat('#77716a'));
 // Algerian neighborhood street outside the shop: road, pavements, homes and local storefronts.
 const streetAsphalt=mat('#34383a'),streetConcrete=mat('#a69d8d'),streetCurb=mat('#d4c9b5'),streetWhite=mat('#e7dfce');
-box(scene,0,-.31,35,15,.12,42,streetAsphalt,false);
-box(scene,-9.1,-.22,35,3.2,.18,42,streetConcrete,false);
-box(scene,9.1,-.22,35,3.2,.18,42,streetConcrete,false);
+box(scene,0,-.31,43,15,.12,58,streetAsphalt,false);
+box(scene,-9.1,-.22,43,3.2,.18,58,streetConcrete,false);
+box(scene,9.1,-.22,43,3.2,.18,58,streetConcrete,false);
 box(scene,0,-.20,18.2,24,.16,1.2,streetCurb,false);
-for(let z=21;z<55;z+=5.5)box(scene,0,-.235,z,.14,.025,2.4,streetWhite,false);
-for(const x of [-7.55,7.55])box(scene,x,-.17,35,.16,.18,42,streetCurb,false);
+for(let z=21;z<77;z+=5.5)box(scene,0,-.235,z,.14,.025,2.4,streetWhite,false);
+for(const x of [-7.55,7.55])box(scene,x,-.17,43,.16,.18,58,streetCurb,false);
 
 // Small shop signs use real Arabic lettering rather than placeholder labels.
 function streetSign(x:number,y:number,z:number,label:string,color:string){
@@ -354,6 +354,26 @@ const branchSign=new THREE.Mesh(new THREE.PlaneGeometry(4.5,.92),new THREE.MeshB
 branchSign.position.set(0,3.62,2.92);branchStore.add(branchSign);
 const branchStatusLamp=sphere(branchStore,2.05,2.68,2.88,.12,mat('#c85b43'));
 const branchLocation=new THREE.Vector3(8.15,0,34.15);
+branchDoorLeft.name='branch-door-left';branchDoorRight.name='branch-door-right';branchSign.name='branch-sign';branchStatusLamp.name='branch-lamp';
+type BranchWorld={id:number;group:THREE.Group;left:THREE.Group;right:THREE.Group;sign:THREE.Mesh;signContext:CanvasRenderingContext2D;signTexture:THREE.CanvasTexture;lamp:THREE.Mesh;location:THREE.Vector3};
+const branchWorlds:BranchWorld[]=[{id:2,group:branchStore,left:branchDoorLeft,right:branchDoorRight,sign:branchSign,signContext:branchSignCtx,signTexture:branchSignTexture,lamp:branchStatusLamp,location:branchLocation}];
+function addBranchWorld(id:number,x:number,z:number,name:string){
+ const group=branchStore.clone(true);group.position.set(x,0,z);scene.add(group);
+ const left=group.getObjectByName('branch-door-left') as THREE.Group;
+ const right=group.getObjectByName('branch-door-right') as THREE.Group;
+ const sign=group.getObjectByName('branch-sign') as THREE.Mesh;
+ const lamp=group.getObjectByName('branch-lamp') as THREE.Mesh;
+ const signMaterial=(sign.material as THREE.MeshBasicMaterial).clone();
+ const canvas=document.createElement('canvas');canvas.width=640;canvas.height=150;
+ const ctx=canvas.getContext('2d')!;
+ ctx.fillStyle='#263c2b';ctx.fillRect(0,0,640,150);ctx.fillStyle='#ffebc4';ctx.font='bold 58px Cairo,sans-serif';ctx.textAlign='center';ctx.fillText(name,320,98);
+ const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;signMaterial.map=texture;signMaterial.needsUpdate=true;sign.material=signMaterial;
+ lamp.material=(lamp.material as THREE.Material).clone();
+ const world={id,group,left,right,sign,signContext:ctx,signTexture:texture,lamp,location:new THREE.Vector3(x,0,z+3.65)};
+ branchWorlds.push(world);
+}
+addBranchWorld(3,8.15,50.5,'فرع المنصورة 03');
+addBranchWorld(4,-8.15,65.5,'فرع إمامة 04');
 
 
 const entranceDoor=new THREE.Group();scene.add(entranceDoor);
@@ -641,8 +661,9 @@ type CustomerProfile={visits:number;lastRating:number;totalSpent:number};
 type FinanceCategory='sales'|'supplies'|'payroll'|'upgrades'|'rewards';
 type FinanceEntry={kind:'income'|'expense';category:FinanceCategory;label:string;amount:number;at:number};
 type FinanceLedger={sales:number;supplies:number;payroll:number;upgrades:number;rewards:number;entries:FinanceEntry[]};
-type BranchState={open:boolean;manager:boolean;paused:boolean;stock:number;totalSales:number;totalExpenses:number;investment:number;ordersServed:number;cycleProgress:number};
-type SavedGame={money:number;reputation:number;completed:number;xp:number;level:number;ingredientStock:Record<IngredientId,number>;equipmentLevel:number;helperLevel:number;shopUpgrades?:string[];staff?:{name:string;role:string;morale:number}[];customerProfiles?:Record<string,CustomerProfile>;finance?:Partial<FinanceLedger>;branch?:Partial<BranchState>};
+type BranchState={open:boolean;manager:boolean;paused:boolean;managerSkill:number;managerName:string;stock:number;totalSales:number;totalExpenses:number;investment:number;ordersServed:number;customerVisits:number;lastCustomer?:string;cycleProgress:number};
+type EmpireBranch=BranchState&{id:number;name:string;neighborhood:string};
+type SavedGame={money:number;reputation:number;completed:number;xp:number;level:number;ingredientStock:Record<IngredientId,number>;equipmentLevel:number;helperLevel:number;shopUpgrades?:string[];staff?:{name:string;role:string;morale:number}[];customerProfiles?:Record<string,CustomerProfile>;finance?:Partial<FinanceLedger>;branch?:Partial<BranchState>;empireBranches?:Partial<EmpireBranch>[]};
 function readSavedGame():Partial<SavedGame>{try{const raw=localStorage.getItem(SAVE_KEY);if(!raw)return {};const value=JSON.parse(raw) as Partial<SavedGame>;return value&&typeof value==='object'?value:{};}catch{return {};}}
 const savedGame=readSavedGame();
 function validNumber(value:unknown,fallback:number,min=0,max=1000000){return typeof value==='number'&&Number.isFinite(value)?Math.max(min,Math.min(max,Math.floor(value))):fallback;}
@@ -659,13 +680,37 @@ const branch:BranchState={
  open:savedGame.branch?.open===true,
  manager:savedGame.branch?.manager===true,
  paused:savedGame.branch?.paused===true,
+ managerSkill:validNumber(savedGame.branch?.managerSkill,1,1,3),
+ managerName:typeof savedGame.branch?.managerName==='string'?savedGame.branch.managerName:'سفيان',
  stock:validNumber(savedGame.branch?.stock,0,0,300),
  totalSales:validNumber(savedGame.branch?.totalSales,0,0,1000000000),
  totalExpenses:validNumber(savedGame.branch?.totalExpenses,0,0,1000000000),
  investment:validNumber(savedGame.branch?.investment,0,0,1000000000),
  ordersServed:validNumber(savedGame.branch?.ordersServed,0,0,10000000),
+ customerVisits:validNumber(savedGame.branch?.customerVisits,0,0,10000000),
+ lastCustomer:typeof savedGame.branch?.lastCustomer==='string'?savedGame.branch.lastCustomer:'',
  cycleProgress:validNumber(savedGame.branch?.cycleProgress,0,0,59)
 };
+const empireBranchDefaults:EmpireBranch[]=[
+ {id:3,name:'فرع المنصورة',neighborhood:'المنصورة',open:false,manager:false,paused:false,managerSkill:1,managerName:'مراد',stock:0,totalSales:0,totalExpenses:0,investment:0,ordersServed:0,customerVisits:0,lastCustomer:'',cycleProgress:0},
+ {id:4,name:'فرع إمامة',neighborhood:'إمامة',open:false,manager:false,paused:false,managerSkill:1,managerName:'ياسين',stock:0,totalSales:0,totalExpenses:0,investment:0,ordersServed:0,customerVisits:0,lastCustomer:'',cycleProgress:0}
+];
+const empireBranches:EmpireBranch[]=empireBranchDefaults.map(defaults=>{
+ const saved=savedGame.empireBranches?.find(item=>item.id===defaults.id);
+ return {...defaults,
+  open:saved?.open===true,manager:saved?.manager===true,paused:saved?.paused===true,
+  managerSkill:validNumber(saved?.managerSkill,1,1,3),
+  managerName:typeof saved?.managerName==='string'?saved.managerName:defaults.managerName,
+  stock:validNumber(saved?.stock,0,0,300),
+  totalSales:validNumber(saved?.totalSales,0,0,1000000000),
+  totalExpenses:validNumber(saved?.totalExpenses,0,0,1000000000),
+  investment:validNumber(saved?.investment,0,0,1000000000),
+  ordersServed:validNumber(saved?.ordersServed,0,0,10000000),
+  customerVisits:validNumber(saved?.customerVisits,0,0,10000000),
+  lastCustomer:typeof saved?.lastCustomer==='string'?saved.lastCustomer:'',
+  cycleProgress:validNumber(saved?.cycleProgress,0,0,59)
+ };
+});
 const customerProfiles:Record<string,CustomerProfile>={};
 if(savedGame.customerProfiles&&typeof savedGame.customerProfiles==='object')Object.entries(savedGame.customerProfiles).forEach(([name,profile])=>{if(profile&&typeof profile==='object')customerProfiles[name]={visits:validNumber(profile.visits,0,0,9999),lastRating:validNumber(profile.lastRating,3,1,5),totalSpent:validNumber(profile.totalSpent,0,0,100000000)};});
 let xp=validNumber(savedGame.xp,0), playerLevel=1, gameStep:GameStep=0, started=false;
@@ -745,21 +790,22 @@ function refreshFinancePanel(){
   row.append(label,amount);list.append(row);
  });
 }
-function updateBranchStoreVisual(){
- branchDoorLeft.position.x=branch.open?-1.18:-.52;
- branchDoorRight.position.x=branch.open?1.18:.52;
- const lampMaterial=branchStatusLamp.material as THREE.MeshStandardMaterial;
- lampMaterial.color.set(branch.open?'#55c77b':'#c85b43');
- lampMaterial.emissive.set(branch.open?'#1e6b36':'#68251c');
- lampMaterial.emissiveIntensity=branch.open?.65:.18;
- branchSignCtx.fillStyle=branch.open?'#244a32':'#493326';
- branchSignCtx.fillRect(0,0,640,150);
- branchSignCtx.fillStyle='#ffebc4';
- branchSignCtx.font='bold 58px Cairo,sans-serif';
- branchSignCtx.textAlign='center';
- branchSignCtx.fillText(branch.open?'فرع المحاجب · مفتوح':'فرع جديد · قريباً',320,98);
- branchSignTexture.needsUpdate=true;
+function getEmpireBranch(id:number):BranchState{return id===2?branch:empireBranches.find(item=>item.id===id)!;}
+function getBranchWorld(id:number){return branchWorlds.find(item=>item.id===id)!;}
+function updateOneBranchVisual(id:number){
+ const state=getEmpireBranch(id),world=getBranchWorld(id);
+ world.left.position.x=state.open?-1.18:-.52;world.right.position.x=state.open?1.18:.52;
+ const lampMaterial=world.lamp.material as THREE.MeshStandardMaterial;
+ lampMaterial.color.set(state.open?'#55c77b':'#c85b43');
+ lampMaterial.emissive.set(state.open?'#1e6b36':'#68251c');
+ lampMaterial.emissiveIntensity=state.open?.65:.18;
+ world.signContext.fillStyle=state.open?'#244a32':'#493326';
+ world.signContext.fillRect(0,0,640,150);world.signContext.fillStyle='#ffebc4';
+ world.signContext.font='bold 58px Cairo,sans-serif';world.signContext.textAlign='center';
+ world.signContext.fillText(state.open?'فرع المحاجب · مفتوح':'فرع جديد · قريباً',320,98);
+ world.signTexture.needsUpdate=true;
 }
+function updateBranchStoreVisual(){branchWorlds.forEach(world=>updateOneBranchVisual(world.id));}
 updateBranchStoreVisual();
 function recordFinance(kind:'income'|'expense',category:FinanceCategory,label:string,amount:number){
  const value=Math.max(0,Math.round(amount));if(!value)return;
@@ -848,103 +894,131 @@ marketClose.addEventListener('click',()=>{marketPanel.classList.add('hidden');or
 
 const branchPanel=document.createElement('section');
 branchPanel.id='branch-panel';branchPanel.className='hidden';
-branchPanel.innerHTML='<div class="branch-shell"><header class="branch-header"><div><span class="branch-kicker">MAHDJEB EMPIRE · الفرع 02</span><h2>🏬 إدارة فرع المحاجب</h2><p>فرع مستقل يعمل بمدير ومخزون وحسابات خاصة.</p></div><button id="branch-close" type="button" aria-label="إغلاق">×</button></header><div id="branch-status" class="branch-status"></div><div id="branch-requirements" class="branch-requirements"></div><div id="branch-metrics" class="branch-metrics"></div><div id="branch-cycle" class="branch-cycle"></div><div id="branch-actions" class="branch-actions"></div><p class="branch-footnote">مبيعات الفرع ومصاريفه تُسجّل تلقائياً في دفتر الحسابات العام، ويُحفظ تقدمك على هذا الجهاز.</p></div>';
+branchPanel.innerHTML='<div class="branch-shell empire-shell"><header class="branch-header"><div><span class="branch-kicker">MAHDJEB EMPIRE · HEAD OFFICE</span><h2>🏙️ القيادة المركزية للإمبراطورية</h2><p>شبكة فروع مستقلة عبر أحياء المدينة، لكل فرع مديره وزبائنه وحساباته.</p></div><button id="branch-close" type="button" aria-label="إغلاق">×</button></header><div id="empire-summary" class="empire-summary"></div><div class="empire-city-strip"><span>خريطة التوسّع</span><strong>وسط المدينة ← المنصورة ← إمامة</strong><small>تجوّل في الشوارع للوصول إلى كل فرع.</small></div><div id="branch-cards" class="branch-cards"></div><p class="branch-footnote">كل فرع يملك طلباً محلياً مستقلاً، ومديراً بكفاءة قابلة للتطوير، ومخزوناً ونتائج مالية منفصلة. الأرباح والمصاريف تُدمج في دفتر الحسابات العام.</p></div>';
 app.append(branchPanel);
+function getBranchName(id:number){return id===2?'فرع وسط المدينة':empireBranches.find(item=>item.id===id)?.name??'فرع المحاجب';}
+function getBranchNeighborhood(id:number){return id===2?'وسط المدينة':empireBranches.find(item=>item.id===id)?.neighborhood??'الحومة';}
+function getBranchUnlockCost(id:number){return id===2?18000:id===3?38000:65000;}
+function getBranchManagerCost(id:number){return id===2?2500:id===3?4500:6500;}
+function getBranchRequirements(id:number){
+ if(id===2)return {level:5,orders:12,rep:55};
+ if(id===3)return {level:8,orders:35,rep:65};
+ return {level:12,orders:75,rep:75};
+}
+function branchProfit(state:BranchState){return state.totalSales-state.totalExpenses-state.investment;}
 function renderBranchPanel(){
- const status=branchPanel.querySelector<HTMLElement>('#branch-status')!;
- const requirements=branchPanel.querySelector<HTMLElement>('#branch-requirements')!;
- const metrics=branchPanel.querySelector<HTMLElement>('#branch-metrics')!;
- const cycle=branchPanel.querySelector<HTMLElement>('#branch-cycle')!;
- const actions=branchPanel.querySelector<HTMLElement>('#branch-actions')!;
- status.className='branch-status '+(branch.open?'is-open':'is-locked');
- status.textContent=!branch.open?'🔒 الفرع لم يُفتتح بعد':!branch.manager?'🟠 الفرع مفتوح، لكنه يحتاج إلى مدير':branch.paused?'🟡 الفرع متوقف مؤقتاً':'🟢 الفرع يعمل بصورة مستقلة';
- requirements.textContent=!branch.open?'شروط الافتتاح: المستوى 5 · 12 طلباً مكتملاً · سمعة 55% · رأس مال 18,000 دج':!branch.manager?'عيّن مديراً ليستقبل الطلبات ويشغّل الفرع. أجرة المدير 180 دج كل دقيقة.':branch.paused?'الفرع متوقف مؤقتاً؛ لن تُخصم أجرة المدير ولن تُسجّل مبيعات حتى تستأنف التشغيل.':'المدير يبيع 4 وجبات كل دقيقة عند توفر المخزون. راقب التموين والأجور للحفاظ على الربحية.';
- const profit=branch.totalSales-branch.totalExpenses-branch.investment;
- const cards=[
-  {label:'مخزون الوجبات',value:branch.stock+' وجبة'},
-  {label:'إجمالي المبيعات',value:branch.totalSales.toLocaleString('fr-FR')+' دج'},
-  {label:'مصاريف التشغيل',value:branch.totalExpenses.toLocaleString('fr-FR')+' دج'},
-  {label:'استثمار التأسيس',value:branch.investment.toLocaleString('fr-FR')+' دج'},
-  {label:'صافي نتيجة الفرع',value:profit.toLocaleString('fr-FR')+' دج'},
-  {label:'وجبات مباعة',value:branch.ordersServed.toLocaleString('fr-FR')}
- ];
- metrics.innerHTML='';
- cards.forEach(item=>{const card=document.createElement('article');card.className='branch-metric';const label=document.createElement('small');label.textContent=item.label;const value=document.createElement('strong');value.textContent=item.value;card.append(label,value);metrics.append(card);});
- cycle.textContent=branch.open&&branch.manager&&!branch.paused?'الدورة التشغيلية القادمة خلال '+Math.max(0,60-Math.floor(branch.cycleProgress))+' ثانية':'الدورة التشغيلية متوقفة حالياً';
- actions.innerHTML='';
- const addAction=(action:string,label:string,disabled:boolean,kind='primary')=>{const button=document.createElement('button');button.type='button';button.dataset.branchAction=action;button.className='branch-action '+kind;button.textContent=label;button.disabled=disabled;actions.append(button);};
- if(!branch.open){
-  const eligible=playerLevel>=5&&completed>=12&&reputation>=55;
-  const reasons:string[]=[];
-  if(playerLevel<5)reasons.push('المستوى '+(5-playerLevel)+' مستويات إضافية');
-  if(completed<12)reasons.push((12-completed)+' طلباً إضافياً');
-  if(reputation<55)reasons.push('رفع السمعة إلى 55%');
-  if(money<18000)reasons.push('توفير '+(18000-money).toLocaleString('fr-FR')+' دج');
-  addAction('unlock','افتتاح الفرع · 18,000 دج',!eligible||money<18000);
-  if(reasons.length){const note=document.createElement('small');note.className='branch-action-note';note.textContent='المتبقي: '+reasons.join(' · ');actions.append(note);}
- }else if(!branch.manager){
-  addAction('hire','توظيف مدير الفرع · 2,500 دج',money<2500);
- }else{
-  addAction('restock','تموين 24 وجبة · 900 دج',money<900||branch.stock>276);
-  const note=document.createElement('small');note.className='branch-action-note';note.textContent=branch.stock<4?'⚠️ المخزون لا يكفي للدورة القادمة.':branch.stock<12?'اقترب المخزون من النفاد؛ جهّز تمويناً جديداً.':'المخزون كافٍ حالياً. تابع المبيعات والأجور.';actions.append(note);
-  addAction('toggle-pause',branch.paused?'استئناف تشغيل الفرع':'إيقاف مؤقت دون فصل المدير',false,'secondary');
- }
+ const summary=branchPanel.querySelector<HTMLElement>('#empire-summary')!;
+ const cards=branchPanel.querySelector<HTMLElement>('#branch-cards')!;
+ const all=[{id:2,state:branch},...empireBranches.map(item=>({id:item.id,state:item as BranchState}))];
+ const openCount=all.filter(item=>item.state.open).length;
+ const sales=all.reduce((sum,item)=>sum+item.state.totalSales,0);
+ const costs=all.reduce((sum,item)=>sum+item.state.totalExpenses+item.state.investment,0);
+ const profit=sales-costs;
+ summary.innerHTML='';
+ [{label:'الفروع المفتوحة',value:openCount+' / 3'},{label:'إجمالي المبيعات',value:sales.toLocaleString('fr-FR')+' دج'},{label:'صافي نتائج الشبكة',value:profit.toLocaleString('fr-FR')+' دج'},{label:'زبائن خُدموا',value:all.reduce((sum,item)=>sum+item.state.customerVisits,0).toLocaleString('fr-FR')}].forEach(item=>{
+  const tile=document.createElement('article');tile.className='empire-summary-tile';
+  const label=document.createElement('small');label.textContent=item.label;
+  const value=document.createElement('strong');value.textContent=item.value;
+  tile.append(label,value);summary.append(tile);
+ });
+ cards.innerHTML='';
+ all.forEach(({id,state})=>{
+  const card=document.createElement('article');card.className='empire-branch-card '+(state.open?'is-open':'is-locked');
+  const header=document.createElement('div');header.className='empire-branch-card-head';
+  const heading=document.createElement('div');
+  const title=document.createElement('h3');title.textContent='🏬 '+getBranchName(id);
+  const area=document.createElement('small');area.textContent='📍 '+getBranchNeighborhood(id);
+  heading.append(title,area);
+  const badge=document.createElement('span');badge.className='empire-branch-badge';badge.textContent=!state.open?'مغلق':!state.manager?'يحتاج مدير':state.paused?'متوقف مؤقتاً':'يعمل';
+  header.append(heading,badge);card.append(header);
+  const status=document.createElement('p');status.className='empire-branch-status';
+  status.textContent=!state.open?'استثمر لفتح هذا الموقع وابدأ بناء قاعدة زبائنه.':!state.manager?'المحل مفتوح، عيّن مديراً لتشغيله تلقائياً.':state.paused?'المدير محفوظ، لكن نشاط الفرع متوقف ولن تُخصم أجرة.':'المدير يستقبل زبائن الحي ويبيع الوجبات بصورة مستقلة.';
+  card.append(status);
+  const manager=document.createElement('div');manager.className='empire-manager-line';
+  manager.textContent=state.manager?'👨‍💼 '+state.managerName+' · كفاءة '+state.managerSkill+'/3 · '+(180+(state.managerSkill-1)*90)+' دج/دقيقة':'👤 لا يوجد مدير معيّن';
+  card.append(manager);
+  const metrics=document.createElement('div');metrics.className='empire-branch-metrics';
+  [{label:'المخزون',value:state.stock+' وجبة'},{label:'المبيعات',value:state.totalSales.toLocaleString('fr-FR')+' دج'},{label:'المصاريف',value:(state.totalExpenses+state.investment).toLocaleString('fr-FR')+' دج'},{label:'صافي الفرع',value:branchProfit(state).toLocaleString('fr-FR')+' دج'},{label:'الوجبات المباعة',value:state.ordersServed.toLocaleString('fr-FR')},{label:'الزبائن المحليون',value:state.customerVisits.toLocaleString('fr-FR')}].forEach(item=>{const cell=document.createElement('div');cell.className='empire-branch-metric';const label=document.createElement('small');label.textContent=item.label;const value=document.createElement('strong');value.textContent=item.value;cell.append(label,value);metrics.append(cell);});
+  card.append(metrics);
+  if(state.customerVisits>0){const last=document.createElement('small');last.className='empire-last-customer';last.textContent='آخر زبون: '+(state.lastCustomer||'زبون من الحي');card.append(last);}
+  const actions=document.createElement('div');actions.className='empire-branch-actions';
+  const add=(action:string,label:string,disabled=false,kind='primary')=>{const button=document.createElement('button');button.type='button';button.dataset.branchAction=action;button.dataset.branchId=String(id);button.className='branch-action '+kind;button.textContent=label;button.disabled=disabled;actions.append(button);};
+  if(!state.open){
+   const req=getBranchRequirements(id),cost=getBranchUnlockCost(id);
+   const eligible=playerLevel>=req.level&&completed>=req.orders&&reputation>=req.rep&&money>=cost;
+   add('unlock','افتتاح الفرع · '+cost.toLocaleString('fr-FR')+' دج',!eligible);
+   const missing:string[]=[];if(playerLevel<req.level)missing.push('المستوى '+req.level);if(completed<req.orders)missing.push(req.orders+' طلباً');if(reputation<req.rep)missing.push('سمعة '+req.rep+'%');if(money<cost)missing.push('رصيد '+cost.toLocaleString('fr-FR')+' دج');
+   const note=document.createElement('small');note.className='empire-requirements';note.textContent='الشروط: '+(missing.length?missing.join(' · '):'جميع الشروط مستوفاة');actions.append(note);
+  }else if(!state.manager){
+   add('hire','تعيين مدير · '+getBranchManagerCost(id).toLocaleString('fr-FR')+' دج',money<getBranchManagerCost(id));
+  }else{
+   add('restock','تموين 24 وجبة · 900 دج',money<900||state.stock>276);
+   if(state.managerSkill<3)add('train','تدريب المدير إلى المستوى '+(state.managerSkill+1)+' · '+(2000*state.managerSkill).toLocaleString('fr-FR')+' دج',money<2000*state.managerSkill);
+   add('pause',state.paused?'استئناف العمل':'إيقاف مؤقت',false,'secondary');
+  }
+  card.append(actions);cards.append(card);
+ });
 }
-function openBranchPanel(){
- renderBranchPanel();branchPanel.classList.remove('hidden');orbit.enabled=false;
-}
+function openBranchPanel(){renderBranchPanel();branchPanel.classList.remove('hidden');orbit.enabled=false;}
 branchPanel.querySelector<HTMLButtonElement>('#branch-close')!.addEventListener('click',()=>{branchPanel.classList.add('hidden');orbit.enabled=true;});
 branchPanel.addEventListener('click',event=>{
  const button=(event.target as HTMLElement).closest<HTMLButtonElement>('[data-branch-action]');
  if(!button||button.disabled)return;
- const action=button.dataset.branchAction;
+ const id=Number(button.dataset.branchId),state=getEmpireBranch(id),action=button.dataset.branchAction;
  if(action==='unlock'){
-  if(playerLevel<5||completed<12||reputation<55||money<18000){renderBranchPanel();return;}
-  money-=18000;branch.open=true;branch.investment+=18000;branch.cycleProgress=0;
-  recordFinance('expense','upgrades','تأسيس الفرع الثاني',18000);
-  updateBranchStoreVisual();updateHud();showToast('مبروك! افتتحت فرع المحاجب الثاني في الحومة.');
+  const req=getBranchRequirements(id),cost=getBranchUnlockCost(id);
+  if(state.open||playerLevel<req.level||completed<req.orders||reputation<req.rep||money<cost)return;
+  money-=cost;state.open=true;state.investment+=cost;state.cycleProgress=0;
+  recordFinance('expense','upgrades','تأسيس '+getBranchName(id),cost);
+  updateOneBranchVisual(id);showToast('مبروك! افتتحت '+getBranchName(id)+' في '+getBranchNeighborhood(id)+'.');
  }else if(action==='hire'){
-  if(!branch.open||branch.manager||money<2500)return;
-  money-=2500;branch.manager=true;branch.investment+=2500;branch.cycleProgress=0;
-  recordFinance('expense','upgrades','تجهيز وتوظيف مدير الفرع الثاني',2500);
-  updateHud();showToast('تم تعيين مدير الفرع. أصبح بإمكانه تسيير المبيعات تلقائياً.');
+  const cost=getBranchManagerCost(id);if(!state.open||state.manager||money<cost)return;
+  money-=cost;state.manager=true;state.paused=false;state.investment+=cost;state.managerSkill=1;state.managerName=(id===2?'سفيان':id===3?'مراد':'ياسين');
+  recordFinance('expense','upgrades','توظيف مدير '+getBranchName(id),cost);
+  showToast('تم تعيين '+state.managerName+' مديراً لـ '+getBranchName(id)+'.');
  }else if(action==='restock'){
-  if(!branch.open||!branch.manager||money<900||branch.stock>276)return;
-  money-=900;branch.stock+=24;branch.totalExpenses+=900;
-  recordFinance('expense','supplies','تموين الفرع الثاني · 24 وجبة',900);
-  updateHud();showToast('تم إرسال 24 وجبة إلى مخزون الفرع الثاني.');
- }else if(action==='toggle-pause'){
-  branch.paused=!branch.paused;showToast(branch.paused?'تم إيقاف الفرع مؤقتاً دون فصل المدير أو خصم أجرته.':'عاد الفرع إلى العمل من جديد.');
+  if(!state.open||!state.manager||money<900||state.stock>276)return;
+  money-=900;state.stock+=24;state.totalExpenses+=900;
+  recordFinance('expense','supplies','تموين '+getBranchName(id)+' · 24 وجبة',900);
+  showToast('وصلت 24 وجبة إلى '+getBranchName(id)+'.');
+ }else if(action==='train'){
+  const cost=2000*state.managerSkill;if(!state.manager||state.managerSkill>=3||money<cost)return;
+  money-=cost;state.managerSkill++;state.totalExpenses+=cost;
+  recordFinance('expense','payroll','تدريب مدير '+getBranchName(id),cost);
+  showToast('ارتفعت كفاءة مدير '+getBranchName(id)+' إلى '+state.managerSkill+'/3.');
+ }else if(action==='pause'){
+  state.paused=!state.paused;showToast(state.paused?'تم إيقاف الفرع مؤقتاً دون فصل المدير.':'عاد الفرع إلى العمل.');
  }
- saveGameState();renderBranchPanel();refreshManagement();
+ updateHud();saveGameState();renderBranchPanel();refreshManagement();
 });
 function updateBranchEconomy(dt:number){
- if(!started||!branch.open||!branch.manager||branch.paused)return;
- branch.cycleProgress+=dt;
- if(branch.cycleProgress<60)return;
- branch.cycleProgress-=60;
- const salary=180;
- if(money<salary){
-  branch.manager=false;branch.cycleProgress=0;
-  showToast('توقف الفرع: الرصيد لا يكفي لدفع أجرة المدير.');
-  saveGameState();renderBranchPanel();return;
+ if(!started)return;
+ const all=[{id:2,state:branch},...empireBranches.map(item=>({id:item.id,state:item as BranchState}))];
+ for(const {id,state} of all){
+  if(!state.open||!state.manager||state.paused)continue;
+  state.cycleProgress+=dt;if(state.cycleProgress<60)continue;state.cycleProgress-=60;
+  const salary=180+(state.managerSkill-1)*90;
+  if(money<salary){state.manager=false;state.cycleProgress=0;showToast('توقف '+getBranchName(id)+' لعدم كفاية الرصيد لدفع أجرة المدير.');saveGameState();renderBranchPanel();continue;}
+  money-=salary;state.totalExpenses+=salary;
+  recordFinance('expense','payroll','أجرة مدير '+getBranchName(id),salary);
+  if(state.stock>=4){
+   const meals=3+state.managerSkill;
+   state.stock-=meals;
+   const avg=Object.values(productMenu).reduce((sum,item)=>sum+item.price,0)/Object.keys(productMenu).length;
+   const neighborhoodFactor=id===3?1.12:id===4?.94:1;
+   const demandFactor=(activeNeighborhoodEvent?(activeNeighborhoodEvent.spawnFactor>=1.2?1.15:activeNeighborhoodEvent.spawnFactor<=.85?.9:1.05):1)*neighborhoodFactor;
+   const revenue=Math.round(meals*avg*(.85+reputation/300)*demandFactor*(1+(state.managerSkill-1)*.08));
+   const names=id===2?['سفيان','ياسين','مراد','بلال','كمال']:id===3?['أمين','وليد','إلياس','حمزة','فارس']:['رياض','أنيس','أيوب','عبد الرحمن','نبيل'];
+   const lastCustomer=names[(state.customerVisits+Math.floor(clock.elapsedTime/60))%names.length];
+   state.lastCustomer=lastCustomer;
+   state.customerVisits++;state.stock=Math.max(0,state.stock);
+   money+=revenue;state.totalSales+=revenue;state.ordersServed+=meals;
+   recordFinance('income','sales','مبيعات '+getBranchName(id)+' · '+meals+' وجبات',revenue);
+   showToast(getBranchName(id)+': '+lastCustomer+' اشترى '+meals+' وجبات · '+revenue.toLocaleString('fr-FR')+' دج.');
+  }else showToast('مخزون '+getBranchName(id)+' نفد. أرسل التموين.');
+  updateHud();renderBranchPanel();saveGameState();
  }
- money-=salary;branch.totalExpenses+=salary;
- recordFinance('expense','payroll','أجرة مدير الفرع الثاني',salary);
- if(branch.stock>=4){
-  branch.stock-=4;
-  const averagePrice=Object.values(productMenu).reduce((sum,item)=>sum+item.price,0)/Object.keys(productMenu).length;
-  const demandFactor=activeNeighborhoodEvent?(activeNeighborhoodEvent.spawnFactor>=1.2?1.15:activeNeighborhoodEvent.spawnFactor<=.85?.9:1.05):1;
-  const revenue=Math.round(4*averagePrice*(.85+reputation/300)*demandFactor);
-  money+=revenue;branch.totalSales+=revenue;branch.ordersServed+=4;
-  recordFinance('income','sales','مبيعات الفرع الثاني · 4 وجبات',revenue);
-  showToast('فرعك الثاني باع 4 وجبات وحقق '+revenue.toLocaleString('fr-FR')+' دج.');
- }else{
-  showToast('تنبيه: مخزون الفرع الثاني نفد تقريباً. أرسل التموين قبل الدورة القادمة.');
- }
- updateHud();renderBranchPanel();saveGameState();
 }
-
 marketPanel.querySelector<HTMLButtonElement>('#market-buy')!.addEventListener('click',()=>{
  const total=(Object.keys(marketCart) as IngredientId[]).reduce((sum,id)=>sum+marketCart[id]*marketPrices[id]*10,0);
  if(total<=0){showToast('اختار المكونات التي تحتاجها أولاً.');return;}
@@ -1030,7 +1104,7 @@ const clock=new THREE.Clock();
 const desiredCamera=new THREE.Vector3();
 
 function saveGameState(){
- try{const data:SavedGame={money,reputation,completed,xp,level:playerLevel,ingredientStock,equipmentLevel,helperLevel,shopUpgrades:[...purchasedShopUpgrades],staff:staffMembers.map(worker=>({name:worker.name,role:worker.role,morale:worker.morale})),customerProfiles,finance,branch};localStorage.setItem(SAVE_KEY,JSON.stringify(data));}catch{showToast('تعذر حفظ التقدم على هذا الجهاز.');}
+ try{const data:SavedGame={money,reputation,completed,xp,level:playerLevel,ingredientStock,equipmentLevel,helperLevel,shopUpgrades:[...purchasedShopUpgrades],staff:staffMembers.map(worker=>({name:worker.name,role:worker.role,morale:worker.morale})),customerProfiles,finance,branch,empireBranches};localStorage.setItem(SAVE_KEY,JSON.stringify(data));}catch{showToast('تعذر حفظ التقدم على هذا الجهاز.');}
 }
 function renderProgressCard(){
  let card=document.querySelector<HTMLElement>('#progress-card');
@@ -1341,7 +1415,8 @@ function interact(){
   showToast('مرحبا بيك في بقالة الحومة! اختار المكونات والكمية.');
   return;
  }
- if(player.position.distanceTo(branchLocation)<4.0){openBranchPanel();return;}
+ const nearbyBranch=branchWorlds.find(world=>player.position.distanceTo(world.location)<4.0);
+ if(nearbyBranch){openBranchPanel();return;}
  if(player.position.z>16){
   let nearestPerson:THREE.Group|null=null,personDistance=2.7;
   for(const person of streetWalkers){const d=player.position.distanceTo(person.position);if(d<personDistance){nearestPerson=person;personDistance=d;}}
@@ -1421,7 +1496,7 @@ function updatePlayer(dt:number){
    const speed=keys.has('shift')?5.6:3.8;
    player.position.addScaledVector(direction,dt*speed);
    player.position.x=THREE.MathUtils.clamp(player.position.x,-10.4,10.4);
-   player.position.z=THREE.MathUtils.clamp(player.position.z,-8.4,51.5);
+   player.position.z=THREE.MathUtils.clamp(player.position.z,-8.4,75.5);
    player.rotation.y=Math.atan2(direction.x,-direction.z);
    const walk=clock.elapsedTime*10;
    legs.forEach((leg,i)=>leg.rotation.x=Math.sin(walk+i*Math.PI)*.62);
@@ -1439,7 +1514,7 @@ function updateCamera(dt:number){
  orbit.target.set(player.position.x, player.position.y + 1.2, player.position.z);
  orbit.update();
  camera.position.x=THREE.MathUtils.clamp(camera.position.x,-12.2,12.2);
- camera.position.z=THREE.MathUtils.clamp(camera.position.z,-10.5,53.5);
+ camera.position.z=THREE.MathUtils.clamp(camera.position.z,-10.5,77.5);
  camera.position.y=THREE.MathUtils.clamp(camera.position.y,1.65,8.2);
 }
 let requestInboxRefreshTimer=0;
@@ -1513,8 +1588,10 @@ function updateCustomers(dt:number){
  }
 }
 function updateStations(){
- if(player.position.distanceTo(branchLocation)<4.0){
-  promptEl.textContent=branch.open?'اضغط E لفتح إدارة فرع المحاجب الثاني':'اضغط E لاستعراض وافتتاح فرع المحاجب الثاني';
+ const nearbyBranch=branchWorlds.find(world=>player.position.distanceTo(world.location)<4.0);
+ if(nearbyBranch){
+  const state=getEmpireBranch(nearbyBranch.id);
+  promptEl.textContent=state.open?'اضغط E لفتح إدارة '+getBranchName(nearbyBranch.id):'اضغط E لاستعراض وافتتاح '+getBranchName(nearbyBranch.id);
   promptEl.classList.remove('hidden');return;
  }
  if(player.position.z>16&&player.position.distanceTo(marketLocation)<3.8){
@@ -1553,6 +1630,9 @@ function createStreetWalker(x:number,z:number,shirtColor:string,phase:number){
 createStreetWalker(-8.65,25,'#41677b',.4);
 createStreetWalker(8.65,34,'#7b4d3c',1.8);
 createStreetWalker(-8.65,46,'#56744b',3.1);
+createStreetWalker(8.65,54,'#9b6944',4.2);
+createStreetWalker(-8.65,63,'#596c91',5.1);
+createStreetWalker(7.8,69,'#875b72',6.2);
 function updateStreetLife(dt:number){
  for(const person of streetWalkers){
   const phase=clock.elapsedTime*person.userData.speed+person.userData.phase;
