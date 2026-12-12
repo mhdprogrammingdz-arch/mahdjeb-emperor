@@ -306,6 +306,23 @@ const produceStand= new THREE.Group();scene.add(produceStand);produceStand.posit
 box(produceStand,0,.75,0,2.1,1.4,.85,materials.wood);
 for(let i=0;i<7;i++)sphere(produceStand,-.78+(i%4)*.48,1.55+(i%2)*.08,-.12+Math.floor(i/4)*.28,.19,mat(['#b84432','#e0a53e','#63834b'][i%3]));
 box(produceStand,0,2.0,0,2.35,.12,1.05,materials.woodLight);
+box(produceStand,0,2.55,0,2.9,.16,1.65,materials.red);
+box(produceStand,-1.22,1.75,.42,.12,1.6,.12,materials.woodLight);
+box(produceStand,1.22,1.75,.42,.12,1.6,.12,materials.woodLight);
+box(produceStand,0,2.18,.45,2.5,.58,.08,materials.wood);
+for(let i=0;i<4;i++){
+ const sack=cylinder(produceStand,-.92+i*.61,.48,-.18,.22,.24,.72,i%2?materials.cream:materials.green,18);
+ sack.rotation.z=(i%2?.05:-.04);
+}
+const grocerySignCanvas=document.createElement('canvas');grocerySignCanvas.width=512;grocerySignCanvas.height=144;
+const grocerySignCtx=grocerySignCanvas.getContext('2d')!;
+grocerySignCtx.fillStyle='#244632';grocerySignCtx.fillRect(0,0,512,144);
+grocerySignCtx.fillStyle='#fff0c9';grocerySignCtx.font='bold 62px Cairo,sans-serif';grocerySignCtx.textAlign='center';grocerySignCtx.fillText('بقالة الحومة',256,94);
+const grocerySignTexture=new THREE.CanvasTexture(grocerySignCanvas);grocerySignTexture.colorSpace=THREE.SRGBColorSpace;
+const grocerySign=new THREE.Mesh(new THREE.PlaneGeometry(2.35,.66),new THREE.MeshBasicMaterial({map:grocerySignTexture}));
+grocerySign.position.set(0,2.2,.51);produceStand.add(grocerySign);
+const marketLocation=new THREE.Vector3(-8.1,0,39);
+
 
 const entranceDoor=new THREE.Group();scene.add(entranceDoor);
 const doorLeft=new THREE.Group();doorLeft.position.set(-1.55,0,10.72);entranceDoor.add(doorLeft);
@@ -670,9 +687,59 @@ function refreshManagement(){
  const editor=managementPanel.querySelector<HTMLElement>('#price-editor');if(!editor)return;editor.innerHTML='';
  (Object.keys(productMenu) as ProductId[]).forEach(id=>{const row=document.createElement('label');row.className='price-row';const name=document.createElement('span');name.textContent=productMenu[id].name;const input=document.createElement('input');input.type='number';input.min='50';input.max='1000';input.step='10';input.value=String(productMenu[id].price);input.inputMode='numeric';input.setAttribute('aria-label','سعر '+productMenu[id].name);input.addEventListener('change',()=>{productMenu[id].price=Math.max(50,Math.min(1000,Math.round(Number(input.value)||productMenu[id].price)));input.value=String(productMenu[id].price);showToast('تم تحديث سعر '+productMenu[id].name);});row.append(name,input);editor.append(row);});
 }
+
+const marketPanel=document.createElement('section');
+marketPanel.id='market-panel';marketPanel.className='hidden';
+marketPanel.innerHTML='<div class="market-shell"><header class="market-header"><div><span class="market-eyebrow">سوق الحومة · تموين المحل</span><h2>🧺 بقالة الحومة</h2><p>اشري بالجملة، عمّر المخزون وارجع حضّر المحاجب.</p></div><button id="market-close" type="button" aria-label="إغلاق">×</button></header><div class="market-summary"><span>رصيدك: <b id="market-wallet">0 دج</b></span><span>كل حزمة = 10 وحدات</span></div><div id="market-catalog" class="market-catalog"></div><footer class="market-footer"><div><small>إجمالي السلة</small><strong id="market-total">0 دج</strong></div><button id="market-buy" type="button">تأكيد الشراء</button></footer></div>';
+app.append(marketPanel);
+const marketCart:Record<IngredientId,number>={flour:0,oil:0,onion:0,tomato:0,pepper:0,chicken:0,meat:0,cheese:0,sardine:0,merguez:0,harissa:0};
+const marketClose=marketPanel.querySelector<HTMLButtonElement>('#market-close')!;
+function renderMarketCatalog(){
+ const catalog=marketPanel.querySelector<HTMLElement>('#market-catalog')!;
+ const wallet=marketPanel.querySelector<HTMLElement>('#market-wallet')!;
+ const totalEl=marketPanel.querySelector<HTMLElement>('#market-total')!;
+ wallet.textContent=money.toLocaleString('fr-FR')+' دج';
+ catalog.innerHTML='';
+ (Object.keys(ingredientLabels) as IngredientId[]).forEach(id=>{
+  const row=document.createElement('article');row.className='market-item';
+  const details=document.createElement('div');details.className='market-item-details';
+  const name=document.createElement('strong');name.textContent=ingredientLabels[id];
+  const price=document.createElement('span');price.textContent=(marketPrices[id]*10).toLocaleString('fr-FR')+' دج / حزمة';
+  const stock=document.createElement('small');stock.textContent='مخزون المحل: '+ingredientStock[id]+' وحدة';
+  details.append(name,price,stock);
+  const controls=document.createElement('div');controls.className='market-quantity';
+  const minus=document.createElement('button');minus.type='button';minus.dataset.marketChange='-1';minus.dataset.ingredient=id;minus.textContent='−';minus.setAttribute('aria-label','إنقاص');
+  const count=document.createElement('b');count.textContent=String(marketCart[id]);
+  const plus=document.createElement('button');plus.type='button';plus.dataset.marketChange='1';plus.dataset.ingredient=id;plus.textContent='+';
+  controls.append(minus,count,plus);row.append(details,controls);catalog.append(row);
+ });
+ const total=(Object.keys(marketCart) as IngredientId[]).reduce((sum,id)=>sum+marketCart[id]*marketPrices[id]*10,0);
+ totalEl.textContent=total.toLocaleString('fr-FR')+' دج';
+ const buy=marketPanel.querySelector<HTMLButtonElement>('#market-buy')!;
+ buy.disabled=total<=0||total>money;
+ buy.textContent=total>money?'الرصيد غير كافٍ':'تأكيد الشراء';
+}
+marketPanel.addEventListener('click',event=>{
+ const button=(event.target as HTMLElement).closest<HTMLButtonElement>('button[data-market-change]');
+ if(!button)return;
+ const id=button.dataset.ingredient as IngredientId,change=Number(button.dataset.marketChange);
+ if(!id||!Number.isFinite(change))return;
+ marketCart[id]=Math.max(0,Math.min(30,marketCart[id]+change));
+ renderMarketCatalog();
+});
+marketClose.addEventListener('click',()=>{marketPanel.classList.add('hidden');orbit.enabled=true;});
+marketPanel.querySelector<HTMLButtonElement>('#market-buy')!.addEventListener('click',()=>{
+ const total=(Object.keys(marketCart) as IngredientId[]).reduce((sum,id)=>sum+marketCart[id]*marketPrices[id]*10,0);
+ if(total<=0){showToast('اختار المكونات التي تحتاجها أولاً.');return;}
+ if(total>money){showToast('رصيدك لا يكفي لهذه المشتريات.');return;}
+ money-=total;
+ (Object.keys(marketCart) as IngredientId[]).forEach(id=>{ingredientStock[id]+=marketCart[id]*10;marketCart[id]=0;});
+ updateHud();refreshManagement();renderMarketCatalog();
+ showToast('تم الشراء بنجاح! المكونات وصلت إلى مخزون محل المحاجب.');
+});
 let marketTimer=90;
 function purchaseShopUpgrade(id:string){const item=shopUpgradeCatalog.find(entry=>entry.id===id),fixture=shopFurniture.get(id);if(!item||!fixture||purchasedShopUpgrades.has(id))return;if(money<item.cost){showToast('رصيدك غير كافٍ لشراء '+item.name+'.');return;}money-=item.cost;purchasedShopUpgrades.add(id);fixture.visible=true;if(id==='sign')reputation=Math.min(100,reputation+3);updateHud();refreshManagement();showToast('تم شراء '+item.name+' وإضافتها إلى المحل!');}
-function updateMarketPrices(){(Object.keys(marketPrices) as IngredientId[]).forEach(id=>{const discount=activeNeighborhoodEvent?.marketFactor??1;marketPrices[id]=Math.max(5,Math.round(ingredientBasePrice[id]*(.88+Math.random()*.25)*discount));});refreshManagement();showToast('تغيّرت أسعار الجملة في السوق! راجع أسعار المكونات قبل الشراء.');}
+function updateMarketPrices(){(Object.keys(marketPrices) as IngredientId[]).forEach(id=>{const discount=activeNeighborhoodEvent?.marketFactor??1;marketPrices[id]=Math.max(5,Math.round(ingredientBasePrice[id]*(.88+Math.random()*.25)*discount));});refreshManagement();if(!marketPanel.classList.contains('hidden'))renderMarketCatalog();showToast('تغيّرت أسعار الجملة في السوق! راجع أسعار المكونات قبل الشراء.');}
 managementPanel.querySelector('#upgrade-griddle')!.addEventListener('click',()=>{const next=griddleUpgrades[equipmentLevel];if(!next){showToast('وصلت إلى أقصى تطوير للمطبخ!');return;}if(playerLevel<next.required){showToast('تحتاج إلى المستوى '+next.required+' لفتح هذا التطوير.');return;}if(money<next.cost){showToast('تحتاج '+next.cost+' دج لشراء '+next.name+'.');return;}money-=next.cost;equipmentLevel=next.level;updateHud();refreshManagement();if(money<=0)triggerGameOver();});
 managementPanel.querySelector('#applicant-now')!.addEventListener('click',()=>{if(staffMembers.length>=2){showToast('الفريق مكتمل حالياً، لا توجد مناصب شاغرة.');return;}if(applicant){showToast('هناك مترشح ينتظر قرارك بالفعل.');applicantPanel.classList.remove('hidden');return;}applicantTimer=0;showToast('سيصل مترشح للعمل إلى باب المحل.');});
 let orderAccepted=false;
@@ -1050,7 +1117,13 @@ function stationAction(_station:StationData){
  showToast('الطاهي يتكفل بالتحضير والطهي تلقائياً.');
 }
 function interact(){
- if(!dialoguePanel.classList.contains('hidden')||!paymentPanel.classList.contains('hidden'))return;
+ if(!dialoguePanel.classList.contains('hidden')||!paymentPanel.classList.contains('hidden')||!marketPanel.classList.contains('hidden')===false)return;
+ if(player.position.distanceTo(marketLocation)<3.8){
+  Object.keys(marketCart).forEach(id=>marketCart[id as IngredientId]=0);
+  renderMarketCatalog();marketPanel.classList.remove('hidden');orbit.enabled=false;
+  showToast('مرحبا بيك في بقالة الحومة! اختار المكونات والكمية.');
+  return;
+ }
  if(player.position.z>16){
   let nearestPerson:THREE.Group|null=null,personDistance=2.7;
   for(const person of streetWalkers){const d=player.position.distanceTo(person.position);if(d<personDistance){nearestPerson=person;personDistance=d;}}
@@ -1120,6 +1193,23 @@ function updatePlayer(dt:number){
   return;
  }
  if(!started)return;
+ if(!cookingView&&!handoffShot&&marketPanel.classList.contains('hidden')){
+  const forwardInput=Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown'));
+  const sideInput=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'));
+  if(forwardInput||sideInput){
+   const forward=new THREE.Vector3(Math.sin(player.rotation.y),0,-Math.cos(player.rotation.y));
+   const right=new THREE.Vector3(-Math.cos(player.rotation.y),0,-Math.sin(player.rotation.y));
+   const direction=forward.multiplyScalar(forwardInput).add(right.multiplyScalar(sideInput)).normalize();
+   const speed=keys.has('shift')?5.6:3.8;
+   player.position.addScaledVector(direction,dt*speed);
+   player.position.x=THREE.MathUtils.clamp(player.position.x,-10.4,10.4);
+   player.position.z=THREE.MathUtils.clamp(player.position.z,-8.4,51.5);
+   player.rotation.y=Math.atan2(direction.x,-direction.z);
+   const walk=clock.elapsedTime*10;
+   legs.forEach((leg,i)=>leg.rotation.x=Math.sin(walk+i*Math.PI)*.62);
+   arms.forEach((arm,i)=>arm.rotation.x=-Math.sin(walk+i*Math.PI)*.25);
+  }
+ }
  legs.forEach(l=>l.rotation.x=THREE.MathUtils.damp(l.rotation.x,0,8,dt));
  if(cookingView){updateChefCookingAnimation(dt);}
  else{arms.forEach((a,i)=>{a.rotation.x=THREE.MathUtils.damp(a.rotation.x,i===1?-.12:.08,8,dt);a.rotation.z=THREE.MathUtils.damp(a.rotation.z,0,8,dt);});playerBody.rotation.x=THREE.MathUtils.damp(playerBody.rotation.x,0,8,dt);}
@@ -1130,9 +1220,9 @@ function updateCamera(dt:number){
  // Keep the orbit target on the chef and constrain the camera to the shop interior.
  orbit.target.set(player.position.x, player.position.y + 1.2, player.position.z);
  orbit.update();
- camera.position.x=THREE.MathUtils.clamp(camera.position.x,-10.7,10.7);
- camera.position.z=THREE.MathUtils.clamp(camera.position.z,-9.9,17.0);
- camera.position.y=THREE.MathUtils.clamp(camera.position.y,1.65,6.4);
+ camera.position.x=THREE.MathUtils.clamp(camera.position.x,-12.2,12.2);
+ camera.position.z=THREE.MathUtils.clamp(camera.position.z,-10.5,53.5);
+ camera.position.y=THREE.MathUtils.clamp(camera.position.y,1.65,8.2);
 }
 let requestInboxRefreshTimer=0;
 function updateCustomers(dt:number){
@@ -1205,6 +1295,10 @@ function updateCustomers(dt:number){
  }
 }
 function updateStations(){
+ if(player.position.z>16&&player.position.distanceTo(marketLocation)<3.8){
+  promptEl.textContent='اضغط E للدخول إلى بقالة الحومة وشراء المكونات';
+  promptEl.classList.remove('hidden');return;
+ }
  if(player.position.z>16){
   let nearby=false;for(const person of streetWalkers){if(player.position.distanceTo(person.position)<3.1){nearby=true;break;}}
   promptEl.textContent=nearby?'اضغط E للتحدث مع جار من الحومة':'WASD أو الأسهم للتجول · اقترب من المارة واضغط E';
