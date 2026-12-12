@@ -360,3 +360,6 @@ button{margin:8px 0;padding:10px 20px;font-size:13px}
 .neighborhood-event-panel strong{font-size:13px;color:#ffdc9b}
 .neighborhood-event-panel span{font-size:11px;line-height:1.7;color:#fff0d1}
 .neighborhood-event-panel small{font-size:10px;color:#d6b982}
+
+/* Neighborhood streetscape ambience */
+.neighborhood-event-panel{backdrop-filter:blur(5px)}
