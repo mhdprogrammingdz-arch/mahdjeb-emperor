@@ -363,3 +363,12 @@ button{margin:8px 0;padding:10px 20px;font-size:13px}
 
 /* Neighborhood streetscape ambience */
 .neighborhood-event-panel{backdrop-filter:blur(5px)}
+
+/* Walkable neighborhood controls */
+#street-controls{position:fixed;left:18px;bottom:22px;z-index:30;display:none;gap:5px;flex-direction:column;align-items:center;touch-action:none;user-select:none}
+#street-controls>div{display:flex;gap:5px}
+#street-controls button,#street-interact{width:48px;height:46px;border:1px solid #f2d39a99;border-radius:13px;background:#241b14d9;color:#fff1d4;font-size:19px;font-weight:800;box-shadow:0 4px 14px #0006;touch-action:none}
+#street-controls button:active,#street-interact:active{background:#9b642e;color:#fff}
+#street-controls small{padding:4px 8px;border-radius:8px;background:#21180fce;color:#fff0d1;font-size:10px;white-space:nowrap}
+#street-interact{position:fixed;left:20px;bottom:174px;z-index:30;width:auto;height:42px;padding:0 14px;font-size:12px;display:none}
+@media (max-width:800px),(pointer:coarse){#street-controls{display:flex}#street-interact{display:block}}
