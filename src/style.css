@@ -321,3 +321,11 @@ button{margin:8px 0;padding:10px 20px;font-size:13px}
 
 /* Remove nonessential static progression and order note cards. */
 #progress-card,#order-card{display:none!important}
+
+/* Purchasable shop fixtures and staff role assignment */
+.shop-upgrade-list{display:grid;gap:8px}
+.shop-upgrade-row{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;padding:9px;border:1px solid #d8a85b44;border-radius:10px;background:#ffffff0a}
+.shop-upgrade-row>div{display:grid;gap:3px}.shop-upgrade-row strong{font-size:11px;color:#ffe0a0}.shop-upgrade-row small{font-size:10px;color:#d8c9b4;line-height:1.5}
+.shop-upgrade-row button{margin:0;padding:8px 10px;font-size:10px;white-space:nowrap}.shop-upgrade-row button:disabled{opacity:.48;cursor:default}
+.staff-role-select{width:100%;padding:7px 9px;border:1px solid #9b7544;border-radius:8px;background:#fff8ed;color:#24170d;font:700 12px Cairo}
+@media(max-width:520px){.shop-upgrade-row{grid-template-columns:1fr}.shop-upgrade-row button{width:100%;padding:8px}.staff-role-select{font-size:11px}}
