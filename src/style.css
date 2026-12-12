@@ -537,3 +537,21 @@ button{margin:8px 0;padding:10px 20px;font-size:13px}
 .brand-campaign:disabled{opacity:.5}
 .brand-explanation{color:#cbb997;font-size:10px;line-height:1.8}
 @media(max-width:600px){.brand-panel{padding:11px}.brand-stats{gap:5px}.brand-stat{padding:8px 5px}.brand-stat strong{font-size:14px}}
+
+/* Takeaway brand packaging and VIP loyalty cards */
+.loyalty-tier-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}
+.loyalty-tier-summary span{padding:8px 5px;border:1px solid #c9a56a55;border-radius:9px;background:#ffffff09;color:#e9d5ad;font-size:9px;text-align:center;line-height:1.6}
+.packaging-info{display:grid;gap:4px;padding:10px 11px;border:1px solid #d0ad7055;border-radius:10px;background:linear-gradient(100deg,#76522c33,#d5ad6c12)}
+.packaging-info strong{color:#f1d69e;font-size:11px}
+.packaging-info small{color:#c8b798;font-size:10px;line-height:1.7}
+.vip-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;align-items:center;padding:10px 11px;margin-top:7px;border:1px solid #b5a17c55;border-radius:11px;background:linear-gradient(110deg,#354139,#202a25)}
+.vip-card-identity,.vip-card-balance{display:grid;gap:3px;min-width:0}
+.vip-card-identity strong{font-size:12px;color:#fff0d0;overflow-wrap:anywhere}
+.vip-card-identity small,.vip-card-balance small{font-size:9px;color:#c9b895}
+.vip-card-balance{text-align:left}
+.vip-card-balance b{font-size:11px;color:#f4d99d}
+.vip-card-rating{grid-column:1/-1;font-size:11px;color:#e8c67f;letter-spacing:1px}
+.vip-card-silver{border-color:#bdc8cc99;background:linear-gradient(110deg,#59666a55,#253139)}
+.vip-card-gold{border-color:#e5bd6399;background:linear-gradient(110deg,#81602e66,#34291e)}
+.vip-card-diamond{border-color:#9adbe8aa;background:linear-gradient(110deg,#27657877,#1d3342)}
+@media(max-width:600px){.loyalty-tier-summary{gap:4px}.loyalty-tier-summary span{font-size:8px;padding:7px 3px}.vip-card{padding:9px}.vip-card-identity strong{font-size:11px}}
