@@ -543,7 +543,7 @@ for(const [x,z] of[[-10.1,-8.7],[10.1,7.2]] as [number,number][]) {cylinder(scen
 type SpeechBubble={sprite:THREE.Sprite;canvas:HTMLCanvasElement;ctx:CanvasRenderingContext2D;texture:THREE.CanvasTexture;expiresAt:number};
 const speechBubbles:SpeechBubble[]=[];
 type CustomerKind='student'|'worker'|'family'|'negotiator'|'neighbor';
-type Customer={group:THREE.Group; state:'arriving'|'waiting'|'dining'|'leaving'; target:THREE.Vector3; patience:number; patienceMax:number; patienceStage:0|1|2; queueLineShown:boolean; serviceStartedAt:number; color:number; order:OrderLine[]; bubble:SpeechBubble;seatSlot:number;diningUntil:number;suggestion:ProductId|null;personality:'calm'|'energetic'|'impatient'|'friendly';kind:CustomerKind;walkSpeed:number;customerName:string;returning:boolean;previousVisits:number};
+type Customer={group:THREE.Group; state:'arriving'|'waiting'|'dining'|'leaving'; target:THREE.Vector3; patience:number; patienceMax:number; patienceStage:0|1|2; queueLineShown:boolean; serviceStartedAt:number; color:number; order:OrderLine[]; bubble:SpeechBubble;seatSlot:number;diningUntil:number;suggestion:ProductId|null;personality:'calm'|'energetic'|'impatient'|'friendly';kind:CustomerKind;walkSpeed:number;customerName:string;returning:boolean;previousVisits:number;prestigeGuest?:boolean;prestigeTitle?:string};
 function createSpeechBubble(parent:THREE.Group):SpeechBubble{
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=192;
  const ctx=canvas.getContext('2d')!;
@@ -621,16 +621,18 @@ function spawnCustomer(){
  const knownCustomers=Object.entries(customerProfiles).filter(([,profile])=>profile.visits>0&&profile.lastRating>=3);
  const bringBackChance=Math.min(.58,.08+reputation/220);
  const returningProfile=knownCustomers.length&&Math.random()<bringBackChance?knownCustomers[Math.floor(Math.random()*knownCustomers.length)]:null;
- const customerName=returningProfile?.[0]??customerNames[Math.floor(Math.random()*customerNames.length)];
+ const prestigeGuest=Math.random()<Math.min(.16,.055+brandLevel()*.025+(brand.awareness>=140?.025:0));
+ const prestigeTitle=prestigeGuest?(['صانع محتوى محلي معروف','رجل أعمال من تلمسان','ناقد ذواق للمأكولات','شخصية معروفة في الحومة'][Math.floor(Math.random()*4)]):undefined;
+ const customerName=prestigeGuest?(['مراد بن عيسى','سليم قادري','نذير بوعلام','ياسين شريف'][Math.floor(Math.random()*4)]):(returningProfile?.[0]??customerNames[Math.floor(Math.random()*customerNames.length)]);
  const previousVisits=customerProfiles[customerName]?.visits??0;
  const returning=!!returningProfile;
- const lineCount=kind==='worker'||kind==='student'||kind==='negotiator'?1:kind==='family'?2+Math.floor(Math.random()*2):1+Math.floor(Math.random()*2);
- const pool=kind==='student'?['classic','cheese'] as ProductId[]:ids;
+ const lineCount=prestigeGuest?3+Math.floor(Math.random()*2):kind==='worker'||kind==='student'||kind==='negotiator'?1:kind==='family'?2+Math.floor(Math.random()*2):1+Math.floor(Math.random()*2);
+ const pool=kind==='student'&&!prestigeGuest?['classic','cheese'] as ProductId[]:ids;
  const chosen=pool.sort(()=>Math.random()-.5).slice(0,lineCount);
  const signatureRequest=brandLevel()>=2&&Math.random()<Math.min(.72,.16+brandLevel()*.11+(brand.campaignTime>0?.12:0));
  const customerProfile=customerProfiles[customerName]??{visits:0,lastRating:3,totalSpent:0,points:0,freeMeals:0};
  const customerTier=loyaltyTier(previousVisits);
- const order=chosen.map((id,index)=>({id,name:signatureRequest&&index===0?'محجوبة إمضاء «'+brand.name+'» · '+productMenu[id].name:customerTier.discount>0?customerTier.icon+' '+productMenu[id].name+' · خصم '+Math.round(customerTier.discount*100)+'%':productMenu[id].name,price:Math.max(0,Math.round(productMenu[id].price*(1-customerTier.discount)/5)*5),quantity:kind==='family'?2:kind==='student'||kind==='worker'?1:1+Math.floor(Math.random()*2)}));
+ const order=chosen.map((id,index)=>({id,name:signatureRequest&&index===0?'محجوبة إمضاء «'+brand.name+'» · '+productMenu[id].name:customerTier.discount>0?customerTier.icon+' '+productMenu[id].name+' · خصم '+Math.round(customerTier.discount*100)+'%':productMenu[id].name,price:Math.max(0,Math.round(productMenu[id].price*(1-customerTier.discount)/5)*5),quantity:prestigeGuest?2+Math.floor(Math.random()*2):kind==='family'?2:kind==='student'||kind==='worker'?1:1+Math.floor(Math.random()*2)}));
  if(customerProfile.freeMeals&&customerProfile.freeMeals>0)order.push({id:'classic',name:'🎁 محجوبة مجانية من بطاقة الولاء',price:0,quantity:1});
  if(signatureRequest)brand.requests++;
  const occupiedDiningSeats=new Set(customers.filter(item=>item.state==='dining').map(item=>item.seatSlot));
@@ -641,9 +643,10 @@ function spawnCustomer(){
  const suggestion=availableSuggestions[Math.floor(Math.random()*availableSuggestions.length)]??null;
  const personality:Customer['personality']=kind==='worker'?'impatient':kind==='family'?'energetic':kind==='neighbor'?'friendly':'calm';
  const patienceMax=personality==='impatient'?62:personality==='calm'?155:personality==='energetic'?92:125;
- const customer:Customer={group:c,state:'arriving',target,patience:patienceMax,patienceMax,patienceStage:0,queueLineShown:false,serviceStartedAt:clock.elapsedTime,color:0,order,bubble:createSpeechBubble(c),seatSlot,diningUntil:0,suggestion,personality,kind,walkSpeed:personality==='energetic'?2.6:personality==='calm'?1.55:2.0,customerName,returning,previousVisits};
+ const customer:Customer={group:c,state:'arriving',target,patience:prestigeGuest?patienceMax+35:patienceMax,patienceMax:prestigeGuest?patienceMax+35:patienceMax,patienceStage:0,queueLineShown:false,serviceStartedAt:clock.elapsedTime,color:0,order,bubble:createSpeechBubble(c),seatSlot,diningUntil:0,suggestion,personality,kind,walkSpeed:personality==='energetic'?2.6:personality==='calm'?1.55:2.0,customerName,returning,previousVisits,prestigeGuest,prestigeTitle};
+ if(prestigeGuest){const badgeCanvas=document.createElement('canvas');badgeCanvas.width=512;badgeCanvas.height=128;const badgeCtx=badgeCanvas.getContext('2d')!;badgeCtx.fillStyle='rgba(48,34,17,.94)';badgeCtx.beginPath();badgeCtx.roundRect(8,8,496,112,36);badgeCtx.fill();badgeCtx.strokeStyle='#edc56e';badgeCtx.lineWidth=8;badgeCtx.stroke();badgeCtx.fillStyle='#ffe4a1';badgeCtx.font='bold 48px Cairo,sans-serif';badgeCtx.textAlign='center';badgeCtx.textBaseline='middle';badgeCtx.fillText('👑 ضيف مميز · VIP',256,66);const badgeTexture=new THREE.CanvasTexture(badgeCanvas);badgeTexture.colorSpace=THREE.SRGBColorSpace;const badge=new THREE.Sprite(new THREE.SpriteMaterial({map:badgeTexture,transparent:true,depthWrite:false}));badge.position.set(0,3.35,0);badge.scale.set(1.75,.44,1);c.add(badge);const vipRing=new THREE.Mesh(new THREE.TorusGeometry(.48,.035,8,32),new THREE.MeshBasicMaterial({color:0xe7b957}));vipRing.rotation.x=Math.PI/2;vipRing.position.y=.055;c.add(vipRing);}
  const greetings:Record<CustomerKind,string>={student:'السلام عليكم خويا، ديرلي محجوبة بسومة طالب!',worker:'خويا راني مستعجل، عندي الخدمة!',family:'السلام عليكم، نحتاجو محاجب للعائلة كامل.',negotiator:'خويا شحال السومة؟ ماكانش تخفيض؟',neighbor:'واش راك جارنا؟ جيت نشجعك ونذوق الجديد!'};
- drawSpeechBubble(customer.bubble,returning?'آه خويا '+customerName+'! رجعتلنا؟ المحاجب تاعك راهي تستناك!':greetings[kind]);setCustomerGesture(customer,'greet');
+ drawSpeechBubble(customer.bubble,prestigeGuest?'السلام عليكم! أنا '+prestigeTitle+'، سمعت بسمعة محلك وجيت نجرب المحاجب. نحتاج طلبية كبيرة!':returning?'آه خويا '+customerName+'! رجعتلنا؟ المحاجب تاعك راهي تستناك!':greetings[kind]);setCustomerGesture(customer,'greet');
  playShopSound('arrival');
  customers.push(customer);
  refreshRequestInboxes();
@@ -672,7 +675,7 @@ addStation('serve','الكاشير · بجانب الطاجين',1.25,-3.75,'ق�
 const SAVE_KEY='mahjouba-simulator-save-v1';
 const levelThresholds=[0,50,130,240,380,550,760,1000,1280,1600];
 const levelNames=['بداية الحومة','محل معروف','محبوب الزبائن','ملك المحاجب','مطعم الحومة','اسم مشهور','علامة محلية','إمبراطور المحاجب','أسطورة المدينة','الاسم الأول'];
-type CustomerProfile={visits:number;lastRating:number;totalSpent:number;points?:number;freeMeals?:number};
+type CustomerProfile={visits:number;lastRating:number;totalSpent:number;points?:number;freeMeals?:number;prestigeVisits?:number};
 type FinanceCategory='sales'|'supplies'|'payroll'|'upgrades'|'rewards';
 type FinanceEntry={kind:'income'|'expense';category:FinanceCategory;label:string;amount:number;at:number};
 type FinanceLedger={sales:number;supplies:number;payroll:number;upgrades:number;rewards:number;entries:FinanceEntry[]};
@@ -989,6 +992,7 @@ function refreshManagement(){
  const tierSummary=document.createElement('div');tierSummary.className='loyalty-tier-summary';tierSummary.innerHTML='<span>🥈 فضي · 5 زيارات · خصم 2%</span><span>🥇 ذهبي · 12 زيارة · خصم 4%</span><span>💎 VIP · 25 زيارة · خصم 6%</span>';loyaltyPanel.append(tierSummary);
  const packagingInfo=document.createElement('div');packagingInfo.className='packaging-info';packagingInfo.innerHTML='<strong>🥡 تغليف العلامة التجارية</strong><small>كل طلب جاهز يُسلّم في كيس ورقي يحمل اسم وشعار محلك، مع ختم بصري موحّد للفروع.</small>';loyaltyPanel.append(packagingInfo);
  if(!loyalEntries.length){const empty=document.createElement('small');empty.textContent='اهتم بجودة المحاجب وسرعة الخدمة ليعود الزبائن مرة أخرى.';loyaltyPanel.append(empty);}
+ const prestigePanel=document.createElement('section');prestigePanel.className='prestige-guest-panel';const prestigeTitle=document.createElement('strong');prestigeTitle.textContent='👑 سجل الضيوف المميزين والطلبيات الكبيرة';prestigePanel.append(prestigeTitle);const prestigeEntries=Object.entries(customerProfiles).filter(([,profile])=>(profile.prestigeVisits??0)>0).sort((a,b)=>(b[1].prestigeVisits??0)-(a[1].prestigeVisits??0)).slice(0,4);if(!prestigeEntries.length){const hint=document.createElement('small');hint.textContent='قد يزورك صانع محتوى أو رجل أعمال أو ذواق معروف. قدّم أفضل خدمة لتحصل على إكرامية وسمعة إضافية.';prestigePanel.append(hint);}else prestigeEntries.forEach(([name,profile])=>{const row=document.createElement('div');row.className='prestige-guest-row';const guest=document.createElement('span');guest.textContent='👑 '+name;const visits=document.createElement('b');visits.textContent=(profile.prestigeVisits??0)+' زيارة مميزة';row.append(guest,visits);prestigePanel.append(row);});loyaltyPanel.append(prestigePanel);
  loyalEntries.forEach(([name,profile])=>{const row=document.createElement('article');row.className='loyal-customer-row vip-card '+(profile.visits>=25?'vip-diamond':profile.visits>=12?'vip-gold':profile.visits>=5?'vip-silver':'');const tier=loyaltyTier(profile.visits);const identity=document.createElement('div');identity.className='vip-card-identity';const label=document.createElement('strong');label.textContent=name;const detail=document.createElement('small');detail.textContent=tier.icon+' '+tier.name+' · '+profile.visits+' زيارة';identity.append(label,detail);const balance=document.createElement('div');balance.className='vip-card-balance';const points=document.createElement('b');points.textContent=(profile.points??0)+'/10 نقطة';const reward=document.createElement('small');reward.textContent=(profile.freeMeals??0)+' وجبة مجانية';balance.append(points,reward);const rating=document.createElement('span');rating.className='vip-card-rating';rating.textContent='★'.repeat(profile.lastRating)+'☆'.repeat(5-profile.lastRating);row.append(identity,balance,rating);loyaltyPanel.append(row);});
  const stockBadge=managementButton.querySelector<HTMLElement>('#stock-warning-badge');
  const stockAlert=managementPanel.querySelector<HTMLElement>('#stock-alert');
@@ -1368,7 +1372,7 @@ function refreshRequestInboxes(){
   const card=document.createElement('div');card.className='inbox-item service-order-card';
   const total=customer.order.reduce((sum,line)=>sum+line.price*line.quantity,0);
   const heading=document.createElement('div');heading.className='service-order-heading';
-  const name=document.createElement('strong');name.textContent=customer.customerName+(customer.returning?' · زبون دائم':'')+' · '+(customer.kind==='family'?'طلب عائلي':customer.kind==='worker'?'زبون مستعجل':customer.kind==='student'?'طالب':'زبون '+(index+1));
+  const name=document.createElement('strong');name.textContent=(customer.prestigeGuest?'👑 ضيف مميز · ':'')+customer.customerName+(customer.returning?' · زبون دائم':'')+' · '+(customer.prestigeGuest?'طلبية خاصة كبيرة':customer.kind==='family'?'طلب عائلي':customer.kind==='worker'?'زبون مستعجل':customer.kind==='student'?'طالب':'زبون '+(index+1));
   const status=document.createElement('em');
   status.textContent=customer.state==='dining'?'يتناول الطعام':customer===currentCustomer?(orderAccepted?'قيد التحضير':'دورك الآن'):'في الانتظار';
   status.className=customer===currentCustomer&&customer.patience/customer.patienceMax<.35?'service-urgent':'';
@@ -1535,11 +1539,12 @@ function finishSale(){
  if(servedCustomer.order.some(line=>line.name.includes('محجوبة مجانية من بطاقة الولاء')))profile.freeMeals=Math.max(0,(profile.freeMeals??0)-1);
  customerProfiles[servedCustomer.customerName]=profile;
  const loyaltyLine=(profile.freeMeals??0)>0?'🎁 بطاقة '+loyaltyTier(profile.visits).name+' · '+(profile.freeMeals??0)+' محجوبة مجانية جاهزة للزيارة القادمة.':profile.visits>=25?'💎 '+servedCustomer.customerName+' زبون VIP ماسي! يستفيد من خصم 6%.':profile.visits>=12?'🥇 '+servedCustomer.customerName+' زبون ذهبي! يستفيد من خصم 4%.':profile.visits>=5?'🥈 '+servedCustomer.customerName+' زبون فضي! يستفيد من خصم 2%.':'جمع '+(profile.points??0)+'/10 نقاط في بطاقة الولاء. '+servedCustomer.customerName+' · '+profile.visits+' زيارة.';
+ let prestigeBonus=0;if(servedCustomer.prestigeGuest){profile.prestigeVisits=(profile.prestigeVisits??0)+1;if(rating>=4){prestigeBonus=Math.min(700,Math.round(orderTotal*.18/10)*10);money+=prestigeBonus;recordFinance('income','rewards','إكرامية ضيف مميز · '+servedCustomer.customerName,prestigeBonus);brand.awareness=Math.min(100000,brand.awareness+8);brand.referrals++;showToast('👑 الضيف المميز أعجبته المحاجب! إكرامية '+prestigeBonus+' دج وسمعة إضافية للعلامة.');}else{showToast('👑 الضيف المميز غادر دون إكرامية. حسّن جودة الطلبية القادمة!');}}
  brand.sales++;brand.awareness=Math.min(100000,brand.awareness+(rating>=5?3:rating===4?2:rating===3?1:0));
  if(rating===5&&brandLevel()>=3)brand.referrals++;drawBrandIdentity();refreshBrandPanel();
  
- const ratingText='تقييم الزبون: '+('★'.repeat(rating))+('☆'.repeat(5-rating))+' ('+rating+'/5) · الخدمة '+(serviceSeconds<45?'سريعة':serviceSeconds<80?'مقبولة':'بطيئة')+' · السعر '+(averagePriceRatio<=1.05?'مناسب':averagePriceRatio<=1.2?'مرتفع قليلاً':'غالي');
- const reactionLine=rating>=5?(servedCustomer.returning?'رجعت عندك وما خيبتنيش! المحاجب ديما بنينة، نولي زبون دائم!':'واااو! محجوبة بنينة بزاف، نرجع غدوة إن شاء الله!'):rating===4?'يعطيك الصحة خويا، جات بنينة ونستاهل نعاود!':rating===3?'مليحة خويا، المرة الجاية زيد حسنها شوية.':rating===2?'الصراحة ماشي كيما توقعت، تأخرت عليا بزاف.':'ما عجبتنيش خويا، لا الطياب لا الخدمة!';
+ const ratingText=(servedCustomer.prestigeGuest?'👑 ضيف مميز · '+servedCustomer.prestigeTitle+' · ':'')+'تقييم الزبون: '+('★'.repeat(rating))+('☆'.repeat(5-rating))+' ('+rating+'/5) · الخدمة '+(serviceSeconds<45?'سريعة':serviceSeconds<80?'مقبولة':'بطيئة')+' · السعر '+(averagePriceRatio<=1.05?'مناسب':averagePriceRatio<=1.2?'مرتفع قليلاً':'غالي');
+ const reactionLine=servedCustomer.prestigeGuest&&rating>=4?'بصراحة المحاجب تستاهل الشهرة! راح نوصي الناس كامل يجربوها. يعطيك الصحة!':rating>=5?(servedCustomer.returning?'رجعت عندك وما خيبتنيش! المحاجب ديما بنينة، نولي زبون دائم!':'واااو! محجوبة بنينة بزاف، نرجع غدوة إن شاء الله!'):rating===4?'يعطيك الصحة خويا، جات بنينة ونستاهل نعاود!':rating===3?'مليحة خويا، المرة الجاية زيد حسنها شوية.':rating===2?'الصراحة ماشي كيما توقعت، تأخرت عليا بزاف.':'ما عجبتنيش خويا، لا الطياب لا الخدمة!';
  drawSpeechBubble(servedCustomer.bubble,reactionLine);setCustomerGesture(servedCustomer,rating>=4?'happy':rating===3?'neutral':'angry');refreshManagement();
  currentCustomer.state='dining';currentCustomer.diningUntil=0;
  currentCustomer.target.copy(diningSeats[currentCustomer.seatSlot]);
