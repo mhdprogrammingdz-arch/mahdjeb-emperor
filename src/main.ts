@@ -641,7 +641,7 @@ type CustomerProfile={visits:number;lastRating:number;totalSpent:number};
 type FinanceCategory='sales'|'supplies'|'payroll'|'upgrades'|'rewards';
 type FinanceEntry={kind:'income'|'expense';category:FinanceCategory;label:string;amount:number;at:number};
 type FinanceLedger={sales:number;supplies:number;payroll:number;upgrades:number;rewards:number;entries:FinanceEntry[]};
-type BranchState={open:boolean;manager:boolean;stock:number;totalSales:number;totalExpenses:number;investment:number;ordersServed:number;cycleProgress:number};
+type BranchState={open:boolean;manager:boolean;paused:boolean;stock:number;totalSales:number;totalExpenses:number;investment:number;ordersServed:number;cycleProgress:number};
 type SavedGame={money:number;reputation:number;completed:number;xp:number;level:number;ingredientStock:Record<IngredientId,number>;equipmentLevel:number;helperLevel:number;shopUpgrades?:string[];staff?:{name:string;role:string;morale:number}[];customerProfiles?:Record<string,CustomerProfile>;finance?:Partial<FinanceLedger>;branch?:Partial<BranchState>};
 function readSavedGame():Partial<SavedGame>{try{const raw=localStorage.getItem(SAVE_KEY);if(!raw)return {};const value=JSON.parse(raw) as Partial<SavedGame>;return value&&typeof value==='object'?value:{};}catch{return {};}}
 const savedGame=readSavedGame();
@@ -658,6 +658,7 @@ const finance:FinanceLedger={
 const branch:BranchState={
  open:savedGame.branch?.open===true,
  manager:savedGame.branch?.manager===true,
+ paused:savedGame.branch?.paused===true,
  stock:validNumber(savedGame.branch?.stock,0,0,300),
  totalSales:validNumber(savedGame.branch?.totalSales,0,0,1000000000),
  totalExpenses:validNumber(savedGame.branch?.totalExpenses,0,0,1000000000),
@@ -856,8 +857,8 @@ function renderBranchPanel(){
  const cycle=branchPanel.querySelector<HTMLElement>('#branch-cycle')!;
  const actions=branchPanel.querySelector<HTMLElement>('#branch-actions')!;
  status.className='branch-status '+(branch.open?'is-open':'is-locked');
- status.textContent=!branch.open?'🔒 الفرع لم يُفتتح بعد':!branch.manager?'🟠 الفرع مفتوح، لكنه يحتاج إلى مدير':'🟢 الفرع يعمل بصورة مستقلة';
- requirements.textContent=!branch.open?'شروط الافتتاح: المستوى 5 · 12 طلباً مكتملاً · سمعة 55% · رأس مال 18,000 دج':!branch.manager?'عيّن مديراً ليستقبل الطلبات ويشغّل الفرع. أجرة المدير 180 دج كل دقيقة.':'المدير يبيع 4 وجبات كل دقيقة عند توفر المخزون. راقب التموين والأجور للحفاظ على الربحية.';
+ status.textContent=!branch.open?'🔒 الفرع لم يُفتتح بعد':!branch.manager?'🟠 الفرع مفتوح، لكنه يحتاج إلى مدير':branch.paused?'🟡 الفرع متوقف مؤقتاً':'🟢 الفرع يعمل بصورة مستقلة';
+ requirements.textContent=!branch.open?'شروط الافتتاح: المستوى 5 · 12 طلباً مكتملاً · سمعة 55% · رأس مال 18,000 دج':!branch.manager?'عيّن مديراً ليستقبل الطلبات ويشغّل الفرع. أجرة المدير 180 دج كل دقيقة.':branch.paused?'الفرع متوقف مؤقتاً؛ لن تُخصم أجرة المدير ولن تُسجّل مبيعات حتى تستأنف التشغيل.':'المدير يبيع 4 وجبات كل دقيقة عند توفر المخزون. راقب التموين والأجور للحفاظ على الربحية.';
  const profit=branch.totalSales-branch.totalExpenses-branch.investment;
  const cards=[
   {label:'مخزون الوجبات',value:branch.stock+' وجبة'},
@@ -869,7 +870,7 @@ function renderBranchPanel(){
  ];
  metrics.innerHTML='';
  cards.forEach(item=>{const card=document.createElement('article');card.className='branch-metric';const label=document.createElement('small');label.textContent=item.label;const value=document.createElement('strong');value.textContent=item.value;card.append(label,value);metrics.append(card);});
- cycle.textContent=branch.open&&branch.manager?'الدورة التشغيلية القادمة خلال '+Math.max(0,60-Math.floor(branch.cycleProgress))+' ثانية':'الدورة التشغيلية متوقفة حالياً';
+ cycle.textContent=branch.open&&branch.manager&&!branch.paused?'الدورة التشغيلية القادمة خلال '+Math.max(0,60-Math.floor(branch.cycleProgress))+' ثانية':'الدورة التشغيلية متوقفة حالياً';
  actions.innerHTML='';
  const addAction=(action:string,label:string,disabled:boolean,kind='primary')=>{const button=document.createElement('button');button.type='button';button.dataset.branchAction=action;button.className='branch-action '+kind;button.textContent=label;button.disabled=disabled;actions.append(button);};
  if(!branch.open){
@@ -886,9 +887,8 @@ function renderBranchPanel(){
  }else{
   addAction('restock','تموين 24 وجبة · 900 دج',money<900||branch.stock>276);
   const note=document.createElement('small');note.className='branch-action-note';note.textContent=branch.stock<4?'⚠️ المخزون لا يكفي للدورة القادمة.':branch.stock<12?'اقترب المخزون من النفاد؛ جهّز تمويناً جديداً.':'المخزون كافٍ حالياً. تابع المبيعات والأجور.';actions.append(note);
+  addAction('toggle-pause',branch.paused?'استئناف تشغيل الفرع':'إيقاف مؤقت دون فصل المدير',false,'secondary');
  }
- if(branch.open)addAction('close-branch','إيقاف تشغيل الفرع مؤقتاً',false,'secondary');
- if(branch.open&&!branch.manager)addAction('reopen-branch','إعادة تشغيل الفرع',false,'secondary');
 }
 function openBranchPanel(){
  renderBranchPanel();branchPanel.classList.remove('hidden');orbit.enabled=false;
@@ -913,15 +913,13 @@ branchPanel.addEventListener('click',event=>{
   money-=900;branch.stock+=24;branch.totalExpenses+=900;
   recordFinance('expense','supplies','تموين الفرع الثاني · 24 وجبة',900);
   updateHud();showToast('تم إرسال 24 وجبة إلى مخزون الفرع الثاني.');
- }else if(action==='close-branch'){
-  branch.manager=false;branch.cycleProgress=0;showToast('تم إيقاف تشغيل الفرع مؤقتاً. لن تُخصم أجرة المدير.');
- }else if(action==='reopen-branch'){
-  showToast('الفرع جاهز. وظّف مديراً لإعادة التشغيل.');
+ }else if(action==='toggle-pause'){
+  branch.paused=!branch.paused;showToast(branch.paused?'تم إيقاف الفرع مؤقتاً دون فصل المدير أو خصم أجرته.':'عاد الفرع إلى العمل من جديد.');
  }
  saveGameState();renderBranchPanel();refreshManagement();
 });
 function updateBranchEconomy(dt:number){
- if(!started||!branch.open||!branch.manager)return;
+ if(!started||!branch.open||!branch.manager||branch.paused)return;
  branch.cycleProgress+=dt;
  if(branch.cycleProgress<60)return;
  branch.cycleProgress-=60;
