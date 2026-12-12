@@ -302,6 +302,13 @@ function makeCustomer(look:CustomerLook) {
  const body=new THREE.Mesh(new THREE.CapsuleGeometry(.27,.5,5,10),shirt);body.position.y=1.05;body.castShadow=true;g.add(body);
  const head=sphere(g,0,1.78,0,.23,skin);
  const hair=sphere(g,0,1.91,-.015,.235,hairMaterial);hair.scale.y=.45;
+ const face=new THREE.Group();face.position.set(0,1.78,.205);g.add(face);
+ const eyeWhite=mat('#fff4e8'),eyeDark=mat('#211a18'),browMat=hairMaterial,mouthMat=mat('#6e302c');
+ const eyes:THREE.Mesh[]=[];
+ for(const x of[-.078,.078]){const eye=sphere(face,x,.018,0,.034,eyeWhite);eye.scale.set(.82,1.12,.42);eyes.push(eye);sphere(face,x,.018,.012,.014,eyeDark).scale.set(.9,1,.5);const brow=box(face,x,.075,-.004,.065,.014,.018,browMat);brow.rotation.z=x<0?-.12:.12;}
+ const mouth=new THREE.Mesh(new THREE.BoxGeometry(.09,.014,.018),mouthMat);mouth.position.set(0,-.075,.012);face.add(mouth);
+ const cheeks:THREE.Mesh[]=[];for(const x of[-.125,.125]){const cheek=sphere(face,x,-.045,.002,.032,mat('#c97869'));cheek.scale.set(1,.55,.25);cheek.visible=false;cheeks.push(cheek);}
+ g.userData.customerFace=face;g.userData.customerEyes=eyes;g.userData.customerMouth=mouth;g.userData.customerCheeks=cheeks;
  if(hat){cylinder(g,0,2.02,0,.245,.245,.09,mat('#3c3028'));sphere(g,0,2.08,-.01,.19,mat('#5b4635')).scale.set(1,.42,1);}
  if(beard){const beardMesh=sphere(g,0,1.63,.105,.14,hairMaterial);beardMesh.scale.set(.82,.62,.48);}
  g.userData.customerBody=body;g.userData.customerHead=head;g.userData.customerHair=hair;
@@ -340,6 +347,11 @@ function animateCustomerGesture(customer:Customer,dt:number){
  arms[1].rotation.x=THREE.MathUtils.damp(arms[1].rotation.x,right,10,dt);
  const head=customer.group.userData.customerHead as THREE.Mesh;
  head.rotation.x=gesture==='order'?Math.sin(clock.elapsedTime*2)*.05:gesture==='angry'?Math.sin(clock.elapsedTime*15)*.12:gesture==='happy'?-0.12+Math.sin(elapsed*7)*.035:Math.sin(elapsed*5)*.025;
+  const eyes=customer.group.userData.customerEyes as THREE.Mesh[];const mouth=customer.group.userData.customerMouth as THREE.Mesh;const cheeks=customer.group.userData.customerCheeks as THREE.Mesh[];
+  const happy=gesture==='happy'||gesture==='thanks',angry=gesture==='angry';
+  eyes.forEach(eye=>{eye.scale.y=happy?1.25:angry?.72:gesture==='neutral'?.95:1.12;});
+  mouth.scale.y=happy?2.7:angry?1.5:gesture==='neutral'?.7:1;mouth.scale.x=happy?1.28:angry?.82:1;
+  cheeks.forEach(cheek=>cheek.visible=happy);mouth.position.y=happy?-.078:angry?-.09:-.075;
 }
 function poseCustomer(group:THREE.Group,seated:boolean){
  const body=group.userData.customerBody as THREE.Mesh;
