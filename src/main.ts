@@ -451,7 +451,7 @@ let nextNeighborhoodEvent=48;
 function updateNeighborhoodEvent(dt:number){
  if(!started)return;
  if(activeNeighborhoodEvent){neighborhoodEventTime-=dt;if(neighborhoodEventTime<=0){activeNeighborhoodEvent=null;nextNeighborhoodEvent=95;refreshManagement();}}
- else{nextNeighborhoodEvent-=dt;if(nextNeighborhoodEvent<=0){activeNeighborhoodEvent=neighborhoodEvents[Math.floor(Math.random()*neighborhoodEvents.length)];neighborhoodEventTime=activeNeighborhoodEvent.duration;if(activeNeighborhoodEvent.marketFactor!==1){Object.keys(marketPrices).forEach(key=>{const id=key as IngredientId;marketPrices[id]=Math.max(4,Math.round(marketPrices[id]*activeNeighborhoodEvent!.marketFactor));});}refreshManagement();}}
+ else{nextNeighborhoodEvent-=dt;if(nextNeighborhoodEvent<=0){activeNeighborhoodEvent=neighborhoodEvents[Math.floor(Math.random()*neighborhoodEvents.length)];neighborhoodEventTime=activeNeighborhoodEvent.duration;updateMarketPrices();refreshManagement();}}
 }
 function spawnCustomer(){
  if(!started||customers.length>=(isMobileDevice?2:3+helperLevel))return;
@@ -595,7 +595,7 @@ function refreshManagement(){
 }
 let marketTimer=90;
 function purchaseShopUpgrade(id:string){const item=shopUpgradeCatalog.find(entry=>entry.id===id),fixture=shopFurniture.get(id);if(!item||!fixture||purchasedShopUpgrades.has(id))return;if(money<item.cost){showToast('رصيدك غير كافٍ لشراء '+item.name+'.');return;}money-=item.cost;purchasedShopUpgrades.add(id);fixture.visible=true;if(id==='sign')reputation=Math.min(100,reputation+3);updateHud();refreshManagement();showToast('تم شراء '+item.name+' وإضافتها إلى المحل!');}
-function updateMarketPrices(){(Object.keys(marketPrices) as IngredientId[]).forEach(id=>{marketPrices[id]=Math.max(5,Math.round(ingredientBasePrice[id]*(.88+Math.random()*.25)));});refreshManagement();showToast('تغيّرت أسعار الجملة في السوق! راجع أسعار المكونات قبل الشراء.');}
+function updateMarketPrices(){(Object.keys(marketPrices) as IngredientId[]).forEach(id=>{const discount=activeNeighborhoodEvent?.marketFactor??1;marketPrices[id]=Math.max(5,Math.round(ingredientBasePrice[id]*(.88+Math.random()*.25)*discount));});refreshManagement();showToast('تغيّرت أسعار الجملة في السوق! راجع أسعار المكونات قبل الشراء.');}
 managementPanel.querySelector('#upgrade-griddle')!.addEventListener('click',()=>{const next=griddleUpgrades[equipmentLevel];if(!next){showToast('وصلت إلى أقصى تطوير للمطبخ!');return;}if(playerLevel<next.required){showToast('تحتاج إلى المستوى '+next.required+' لفتح هذا التطوير.');return;}if(money<next.cost){showToast('تحتاج '+next.cost+' دج لشراء '+next.name+'.');return;}money-=next.cost;equipmentLevel=next.level;updateHud();refreshManagement();if(money<=0)triggerGameOver();});
 managementPanel.querySelector('#applicant-now')!.addEventListener('click',()=>{if(staffMembers.length>=2){showToast('الفريق مكتمل حالياً، لا توجد مناصب شاغرة.');return;}if(applicant){showToast('هناك مترشح ينتظر قرارك بالفعل.');applicantPanel.classList.remove('hidden');return;}applicantTimer=0;showToast('سيصل مترشح للعمل إلى باب المحل.');});
 let orderAccepted=false;
