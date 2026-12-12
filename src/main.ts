@@ -549,6 +549,14 @@ managementButton.addEventListener('click',()=>managementPanel.classList.toggle('
 managementPanel.querySelector('#management-close')!.addEventListener('click',()=>managementPanel.classList.add('hidden'));
 function refreshManagement(){
  const low=lowIngredients();
+ let loyaltyPanel=managementPanel.querySelector<HTMLElement>('#customer-loyalty-panel');
+ if(!loyaltyPanel){loyaltyPanel=document.createElement('section');loyaltyPanel.id='customer-loyalty-panel';loyaltyPanel.className='customer-loyalty-panel';managementPanel.append(loyaltyPanel);}
+ const loyalEntries=Object.entries(customerProfiles).filter(([,profile])=>profile.visits>0).sort((a,b)=>b[1].visits-a[1].visits).slice(0,5);
+ const loyalTotal=Object.keys(customerProfiles).filter(name=>customerProfiles[name].visits>0).length;
+ loyaltyPanel.innerHTML='';
+ const loyaltyTitle=document.createElement('strong');loyaltyTitle.textContent='⭐ زبائنك الدائمون · '+loyalTotal+' زبون';loyaltyPanel.append(loyaltyTitle);
+ if(!loyalEntries.length){const empty=document.createElement('small');empty.textContent='اهتم بجودة المحاجب وسرعة الخدمة ليعود الزبائن مرة أخرى.';loyaltyPanel.append(empty);}
+ loyalEntries.forEach(([name,profile])=>{const row=document.createElement('div');row.className='loyal-customer-row';const label=document.createElement('span');label.textContent=name+' · '+profile.visits+' زيارة';const rating=document.createElement('b');rating.textContent='★'.repeat(profile.lastRating)+'☆'.repeat(5-profile.lastRating);row.append(label,rating);loyaltyPanel.append(row);});
  const stockBadge=managementButton.querySelector<HTMLElement>('#stock-warning-badge');
  const stockAlert=managementPanel.querySelector<HTMLElement>('#stock-alert');
  if(stockBadge){stockBadge.classList.toggle('hidden',low.length===0);stockBadge.textContent=low.length?String(low.length):'!';}
@@ -746,7 +754,7 @@ function refreshRequestInboxes(){
   const card=document.createElement('div');card.className='inbox-item service-order-card';
   const total=customer.order.reduce((sum,line)=>sum+line.price*line.quantity,0);
   const heading=document.createElement('div');heading.className='service-order-heading';
-  const name=document.createElement('strong');name.textContent=customer.kind==='family'?'طلب عائلي':customer.kind==='worker'?'زبون مستعجل':customer.kind==='student'?'طالب':'زبون '+(index+1);
+  const name=document.createElement('strong');name.textContent=customer.customerName+(customer.returning?' · زبون دائم':'')+' · '+(customer.kind==='family'?'طلب عائلي':customer.kind==='worker'?'زبون مستعجل':customer.kind==='student'?'طالب':'زبون '+(index+1));
   const status=document.createElement('em');
   status.textContent=customer.state==='dining'?'يتناول الطعام':customer===currentCustomer?(orderAccepted?'قيد التحضير':'دورك الآن'):'في الانتظار';
   status.className=customer===currentCustomer&&customer.patience/customer.patienceMax<.35?'service-urgent':'';
