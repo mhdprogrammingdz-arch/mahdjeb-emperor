@@ -732,14 +732,30 @@ function refreshRequestInboxes(){
  orderCount.textContent=String(pendingOrders.length);
  orderList.innerHTML='';
  if(!pendingOrders.length)orderList.innerHTML='<small>لا توجد طلبات جديدة.</small>';
- pendingOrders.forEach(customer=>{
-  const card=document.createElement('div');card.className='inbox-item';
-  const info=document.createElement('span');
+ pendingOrders.forEach((customer,index)=>{
+  const card=document.createElement('div');card.className='inbox-item service-order-card';
   const total=customer.order.reduce((sum,line)=>sum+line.price*line.quantity,0);
-  info.textContent=customer.order.map(line=>line.name+' × '+line.quantity).join('، ')+' · '+total+' دج';
+  const heading=document.createElement('div');heading.className='service-order-heading';
+  const name=document.createElement('strong');name.textContent=customer.kind==='family'?'طلب عائلي':customer.kind==='worker'?'زبون مستعجل':customer.kind==='student'?'طالب':'زبون '+(index+1);
+  const status=document.createElement('em');
+  status.textContent=customer.state==='dining'?'يتناول الطعام':customer===currentCustomer?(orderAccepted?'قيد التحضير':'دورك الآن'):'في الانتظار';
+  status.className=customer===currentCustomer&&customer.patience/customer.patienceMax<.35?'service-urgent':'';
+  heading.append(name,status);
+  const info=document.createElement('span');
+  info.textContent=customer.order.map(line=>line.name+' × '+line.quantity).join('، ');
+  const footer=document.createElement('div');footer.className='service-order-footer';
+  const amount=document.createElement('b');amount.textContent=total+' دج';
   const action=document.createElement('button');action.type='button';action.dataset.request='order';action.dataset.customer=String(customers.indexOf(customer));action.textContent=customer===currentCustomer?'فتح الطلب':'عرض الطلب';
-  action.disabled=!!(currentCustomer&&currentCustomer!==customer&&orderAccepted);
-  card.append(info,action);orderList.append(card);
+  action.disabled=customer.state==='dining'||!!(currentCustomer&&currentCustomer!==customer&&orderAccepted);
+  footer.append(amount,action);
+  card.append(heading,info);
+  if(customer===currentCustomer&&customer.state==='waiting'){
+   const meter=document.createElement('div');meter.className='service-patience';
+   const fill=document.createElement('i');const remaining=Math.max(0,Math.min(1,customer.patience/customer.patienceMax));fill.style.width=(remaining*100)+'%';
+   if(remaining<.35)fill.classList.add('critical');else if(remaining<.6)fill.classList.add('warning');
+   meter.append(fill);card.append(meter);
+  }
+  card.append(footer);orderList.append(card);
  });
  const hiringList=hiringInbox.querySelector<HTMLElement>('#hiring-inbox-list')!;
  const hiringCount=hiringInbox.querySelector<HTMLElement>('#hiring-inbox-count')!;
@@ -747,7 +763,7 @@ function refreshRequestInboxes(){
  if(!applicant)hiringList.innerHTML='<small>لا يوجد مترشحون حالياً.</small>';
  else{
   const card=document.createElement('div');card.className='inbox-item';
-  const info=document.createElement('span');info.textContent=applicant.name+' · مساعد طاهي';
+  const info=document.createElement('span');info.textContent=applicant.name+' · '+applicant.role;
   const action=document.createElement('button');action.type='button';action.dataset.request='applicant';action.textContent='مراجعة الطلب';
   card.append(info,action);hiringList.append(card);
  }
@@ -973,7 +989,9 @@ function updateCamera(dt:number){
  camera.position.z=THREE.MathUtils.clamp(camera.position.z,-9.9,17.0);
  camera.position.y=THREE.MathUtils.clamp(camera.position.y,1.65,6.4);
 }
+let requestInboxRefreshTimer=0;
 function updateCustomers(dt:number){
+ requestInboxRefreshTimer-=dt;if(requestInboxRefreshTimer<=0){requestInboxRefreshTimer=1;refreshRequestInboxes();}
  if(!started)return;
  customerTimer-=dt;
  if(customerTimer<=0){spawnCustomer();customerTimer=Math.max(27,30+Math.random()*12-helperLevel*2);}
@@ -1032,8 +1050,8 @@ function updateCustomers(dt:number){
  if(currentCustomer&&currentCustomer.state==='waiting'){
   currentCustomer.patience-=dt;
   const remaining=currentCustomer.patience/currentCustomer.patienceMax;
-  if(remaining<=.5&&currentCustomer.patienceStage===0){currentCustomer.patienceStage=1;const line=currentCustomer.personality==='impatient'?'خويا راني قلتلك مستعجل، واش راهي؟':'خويا طولنا شوية، كلش لاباس؟';drawSpeechBubble(currentCustomer.bubble,line);setCustomerGesture(currentCustomer,'order');}
-  if(remaining<=.2&&currentCustomer.patienceStage===1){currentCustomer.patienceStage=2;const line=currentCustomer.personality==='impatient'?'إذا تزيد تطول نروح نشري من بلاصة أخرى!':currentCustomer.personality==='friendly'?'خويا ما نحبش نضغط عليك، بصح راني جيعان.':'خويا راني نستنى من مدة، قربت؟';drawSpeechBubble(currentCustomer.bubble,line);}
+  if(remaining<=.5&&currentCustomer.patienceStage===0){currentCustomer.patienceStage=1;refreshRequestInboxes();const line=currentCustomer.personality==='impatient'?'خويا راني قلتلك مستعجل، واش راهي؟':'خويا طولنا شوية، كلش لاباس؟';drawSpeechBubble(currentCustomer.bubble,line);setCustomerGesture(currentCustomer,'order');}
+  if(remaining<=.2&&currentCustomer.patienceStage===1){currentCustomer.patienceStage=2;refreshRequestInboxes();const line=currentCustomer.personality==='impatient'?'إذا تزيد تطول نروح نشري من بلاصة أخرى!':currentCustomer.personality==='friendly'?'خويا ما نحبش نضغط عليك، بصح راني جيعان.':'خويا راني نستنى من مدة، قربت؟';drawSpeechBubble(currentCustomer.bubble,line);}
   if(currentCustomer.patience<=0){
    reputation=Math.max(0,reputation-8);currentCustomer.state='leaving';
    currentCustomer.target.set(currentCustomer.group.position.x,0,10.5);

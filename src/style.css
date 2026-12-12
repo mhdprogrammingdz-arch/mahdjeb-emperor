@@ -329,3 +329,18 @@ button{margin:8px 0;padding:10px 20px;font-size:13px}
 .shop-upgrade-row button{margin:0;padding:8px 10px;font-size:10px;white-space:nowrap}.shop-upgrade-row button:disabled{opacity:.48;cursor:default}
 .staff-role-select{width:100%;padding:7px 9px;border:1px solid #9b7544;border-radius:8px;background:#fff8ed;color:#24170d;font:700 12px Cairo}
 @media(max-width:520px){.shop-upgrade-row{grid-template-columns:1fr}.shop-upgrade-row button{width:100%;padding:8px}.staff-role-select{font-size:11px}}
+
+
+/* Premium live customer-service queue */
+.service-order-card{gap:7px;padding:9px;border-color:#d8a85b55;background:linear-gradient(145deg,#ffffff0d,#ffffff04)}
+.service-order-heading,.service-order-footer{display:flex;align-items:center;justify-content:space-between;gap:7px}
+.service-order-heading strong{font-size:11px;color:#ffe0a0}
+.service-order-heading em{font-style:normal;font-size:9px;color:#b8dba7;white-space:nowrap}
+.service-order-heading em.service-urgent{color:#ff8d7d}
+.service-order-card>span{font-size:10px;line-height:1.65;color:#fff0d1}
+.service-order-footer b{font-size:11px;color:#ffd27f;white-space:nowrap}
+.service-order-footer button{flex:1}
+.service-patience{height:5px;border-radius:9px;overflow:hidden;background:#ffffff20}
+.service-patience i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#75bd70,#d5d879);transition:width .8s linear}
+.service-patience i.warning{background:#e9a54b}
+.service-patience i.critical{background:#df554b}
