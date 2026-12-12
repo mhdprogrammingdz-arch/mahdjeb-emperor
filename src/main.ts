@@ -387,7 +387,7 @@ for(const [x,z] of[[-10.1,-8.7],[10.1,7.2]] as [number,number][]) {cylinder(scen
 type SpeechBubble={sprite:THREE.Sprite;canvas:HTMLCanvasElement;ctx:CanvasRenderingContext2D;texture:THREE.CanvasTexture;expiresAt:number};
 const speechBubbles:SpeechBubble[]=[];
 type CustomerKind='student'|'worker'|'family'|'negotiator'|'neighbor';
-type Customer={group:THREE.Group; state:'arriving'|'waiting'|'dining'|'leaving'; target:THREE.Vector3; patience:number; patienceMax:number; patienceStage:0|1|2; queueLineShown:boolean; serviceStartedAt:number; color:number; order:OrderLine[]; bubble:SpeechBubble;seatSlot:number;diningUntil:number;suggestion:ProductId|null;personality:'calm'|'energetic'|'impatient'|'friendly';kind:CustomerKind;walkSpeed:number};
+type Customer={group:THREE.Group; state:'arriving'|'waiting'|'dining'|'leaving'; target:THREE.Vector3; patience:number; patienceMax:number; patienceStage:0|1|2; queueLineShown:boolean; serviceStartedAt:number; color:number; order:OrderLine[]; bubble:SpeechBubble;seatSlot:number;diningUntil:number;suggestion:ProductId|null;personality:'calm'|'energetic'|'impatient'|'friendly';kind:CustomerKind;walkSpeed:number;customerName:string;returning:boolean;previousVisits:number};
 function createSpeechBubble(parent:THREE.Group):SpeechBubble{
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=192;
  const ctx=canvas.getContext('2d')!;
@@ -446,6 +446,13 @@ function spawnCustomer(){
  const ids: ProductId[]=['classic','chicken','meat','cheese','sardine','merguez','harissa'];
  const kinds:CustomerKind[]=['student','worker','family','negotiator','neighbor'];
  const kind=kinds[Math.floor(Math.random()*kinds.length)];
+ const customerNames=['سفيان','ياسين','مراد','بلال','كمال','رياض','أمين','وليد','إلياس','عبد الرحمن','حمزة','أنيس','فارس','أيوب'];
+ const knownCustomers=Object.entries(customerProfiles).filter(([,profile])=>profile.visits>0&&profile.lastRating>=3);
+ const bringBackChance=Math.min(.58,.08+reputation/220);
+ const returningProfile=knownCustomers.length&&Math.random()<bringBackChance?knownCustomers[Math.floor(Math.random()*knownCustomers.length)]:null;
+ const customerName=returningProfile?.[0]??customerNames[Math.floor(Math.random()*customerNames.length)];
+ const previousVisits=customerProfiles[customerName]?.visits??0;
+ const returning=!!returningProfile;
  const lineCount=kind==='worker'||kind==='student'||kind==='negotiator'?1:kind==='family'?2+Math.floor(Math.random()*2):1+Math.floor(Math.random()*2);
  const pool=kind==='student'?['classic','cheese'] as ProductId[]:ids;
  const chosen=pool.sort(()=>Math.random()-.5).slice(0,lineCount);
@@ -458,9 +465,9 @@ function spawnCustomer(){
  const suggestion=availableSuggestions[Math.floor(Math.random()*availableSuggestions.length)]??null;
  const personality:Customer['personality']=kind==='worker'?'impatient':kind==='family'?'energetic':kind==='neighbor'?'friendly':'calm';
  const patienceMax=personality==='impatient'?62:personality==='calm'?155:personality==='energetic'?92:125;
- const customer={group:c,state:'arriving' as const,target,patience:patienceMax,patienceMax,patienceStage:0 as 0|1|2,queueLineShown:false,serviceStartedAt:clock.elapsedTime,color:0,order,bubble:createSpeechBubble(c),seatSlot,diningUntil:0,suggestion,personality,kind,walkSpeed:personality==='energetic'?2.6:personality==='calm'?1.55:2.0};
+ const customer:Customer={group:c,state:'arriving',target,patience:patienceMax,patienceMax,patienceStage:0,queueLineShown:false,serviceStartedAt:clock.elapsedTime,color:0,order,bubble:createSpeechBubble(c),seatSlot,diningUntil:0,suggestion,personality,kind,walkSpeed:personality==='energetic'?2.6:personality==='calm'?1.55:2.0,customerName,returning,previousVisits};
  const greetings:Record<CustomerKind,string>={student:'السلام عليكم خويا، ديرلي محجوبة بسومة طالب!',worker:'خويا راني مستعجل، عندي الخدمة!',family:'السلام عليكم، نحتاجو محاجب للعائلة كامل.',negotiator:'خويا شحال السومة؟ ماكانش تخفيض؟',neighbor:'واش راك جارنا؟ جيت نشجعك ونذوق الجديد!'};
- drawSpeechBubble(customer.bubble,greetings[kind]);setCustomerGesture(customer,'greet');
+ drawSpeechBubble(customer.bubble,returning?'آه خويا '+customerName+'! رجعتلنا؟ المحاجب تاعك راهي تستناك!':greetings[kind]);setCustomerGesture(customer,'greet');
  playShopSound('arrival');
  customers.push(customer);
  refreshRequestInboxes();
@@ -489,11 +496,14 @@ addStation('serve','الكاشير · بجانب الطاجين',1.25,-3.75,'ق�
 const SAVE_KEY='mahjouba-simulator-save-v1';
 const levelThresholds=[0,50,130,240,380,550,760,1000,1280,1600];
 const levelNames=['بداية الحومة','محل معروف','محبوب الزبائن','ملك المحاجب','مطعم الحومة','اسم مشهور','علامة محلية','إمبراطور المحاجب','أسطورة المدينة','الاسم الأول'];
-type SavedGame={money:number;reputation:number;completed:number;xp:number;level:number;ingredientStock:Record<IngredientId,number>;equipmentLevel:number;helperLevel:number;shopUpgrades?:string[];staff?:{name:string;role:string;morale:number}[]};
+type CustomerProfile={visits:number;lastRating:number;totalSpent:number};
+type SavedGame={money:number;reputation:number;completed:number;xp:number;level:number;ingredientStock:Record<IngredientId,number>;equipmentLevel:number;helperLevel:number;shopUpgrades?:string[];staff?:{name:string;role:string;morale:number}[];customerProfiles?:Record<string,CustomerProfile>};
 function readSavedGame():Partial<SavedGame>{try{const raw=localStorage.getItem(SAVE_KEY);if(!raw)return {};const value=JSON.parse(raw) as Partial<SavedGame>;return value&&typeof value==='object'?value:{};}catch{return {};}}
 const savedGame=readSavedGame();
 function validNumber(value:unknown,fallback:number,min=0,max=1000000){return typeof value==='number'&&Number.isFinite(value)?Math.max(min,Math.min(max,Math.floor(value))):fallback;}
 let money=validNumber(savedGame.money,2000), reputation=validNumber(savedGame.reputation,100,0,100), completed=validNumber(savedGame.completed,0);
+const customerProfiles:Record<string,CustomerProfile>={};
+if(savedGame.customerProfiles&&typeof savedGame.customerProfiles==='object')Object.entries(savedGame.customerProfiles).forEach(([name,profile])=>{if(profile&&typeof profile==='object')customerProfiles[name]={visits:validNumber(profile.visits,0,0,9999),lastRating:validNumber(profile.lastRating,3,1,5),totalSpent:validNumber(profile.totalSpent,0,0,100000000)};});
 let xp=validNumber(savedGame.xp,0), playerLevel=1, gameStep:GameStep=0, started=false;
 function levelForXp(value:number){let level=1;for(let i=1;i<levelThresholds.length;i++)if(value>=levelThresholds[i])level=i+1;return level;}
 playerLevel=levelForXp(xp);
@@ -539,6 +549,14 @@ managementButton.addEventListener('click',()=>managementPanel.classList.toggle('
 managementPanel.querySelector('#management-close')!.addEventListener('click',()=>managementPanel.classList.add('hidden'));
 function refreshManagement(){
  const low=lowIngredients();
+ let loyaltyPanel=managementPanel.querySelector<HTMLElement>('#customer-loyalty-panel');
+ if(!loyaltyPanel){loyaltyPanel=document.createElement('section');loyaltyPanel.id='customer-loyalty-panel';loyaltyPanel.className='customer-loyalty-panel';managementPanel.append(loyaltyPanel);}
+ const loyalEntries=Object.entries(customerProfiles).filter(([,profile])=>profile.visits>0).sort((a,b)=>b[1].visits-a[1].visits).slice(0,5);
+ const loyalTotal=Object.keys(customerProfiles).filter(name=>customerProfiles[name].visits>0).length;
+ loyaltyPanel.innerHTML='';
+ const loyaltyTitle=document.createElement('strong');loyaltyTitle.textContent='⭐ زبائنك الدائمون · '+loyalTotal+' زبون';loyaltyPanel.append(loyaltyTitle);
+ if(!loyalEntries.length){const empty=document.createElement('small');empty.textContent='اهتم بجودة المحاجب وسرعة الخدمة ليعود الزبائن مرة أخرى.';loyaltyPanel.append(empty);}
+ loyalEntries.forEach(([name,profile])=>{const row=document.createElement('div');row.className='loyal-customer-row';const label=document.createElement('span');label.textContent=name+' · '+profile.visits+' زيارة';const rating=document.createElement('b');rating.textContent='★'.repeat(profile.lastRating)+'☆'.repeat(5-profile.lastRating);row.append(label,rating);loyaltyPanel.append(row);});
  const stockBadge=managementButton.querySelector<HTMLElement>('#stock-warning-badge');
  const stockAlert=managementPanel.querySelector<HTMLElement>('#stock-alert');
  if(stockBadge){stockBadge.classList.toggle('hidden',low.length===0);stockBadge.textContent=low.length?String(low.length):'!';}
@@ -630,7 +648,7 @@ const clock=new THREE.Clock();
 const desiredCamera=new THREE.Vector3();
 
 function saveGameState(){
- try{const data:SavedGame={money,reputation,completed,xp,level:playerLevel,ingredientStock,equipmentLevel,helperLevel,shopUpgrades:[...purchasedShopUpgrades],staff:staffMembers.map(worker=>({name:worker.name,role:worker.role,morale:worker.morale}))};localStorage.setItem(SAVE_KEY,JSON.stringify(data));}catch{showToast('تعذر حفظ التقدم على هذا الجهاز.');}
+ try{const data:SavedGame={money,reputation,completed,xp,level:playerLevel,ingredientStock,equipmentLevel,helperLevel,shopUpgrades:[...purchasedShopUpgrades],staff:staffMembers.map(worker=>({name:worker.name,role:worker.role,morale:worker.morale})),customerProfiles};localStorage.setItem(SAVE_KEY,JSON.stringify(data));}catch{showToast('تعذر حفظ التقدم على هذا الجهاز.');}
 }
 function renderProgressCard(){
  let card=document.querySelector<HTMLElement>('#progress-card');
@@ -736,7 +754,7 @@ function refreshRequestInboxes(){
   const card=document.createElement('div');card.className='inbox-item service-order-card';
   const total=customer.order.reduce((sum,line)=>sum+line.price*line.quantity,0);
   const heading=document.createElement('div');heading.className='service-order-heading';
-  const name=document.createElement('strong');name.textContent=customer.kind==='family'?'طلب عائلي':customer.kind==='worker'?'زبون مستعجل':customer.kind==='student'?'طالب':'زبون '+(index+1);
+  const name=document.createElement('strong');name.textContent=customer.customerName+(customer.returning?' · زبون دائم':'')+' · '+(customer.kind==='family'?'طلب عائلي':customer.kind==='worker'?'زبون مستعجل':customer.kind==='student'?'طالب':'زبون '+(index+1));
   const status=document.createElement('em');
   status.textContent=customer.state==='dining'?'يتناول الطعام':customer===currentCustomer?(orderAccepted?'قيد التحضير':'دورك الآن'):'في الانتظار';
   status.className=customer===currentCustomer&&customer.patience/customer.patienceMax<.35?'service-urgent':'';
@@ -896,13 +914,17 @@ function finishSale(){
  money+=orderTotal;completed++;reputation=Math.max(0,Math.min(100,reputation+(rating>=4?2:rating===3?0:-3)));
  const oldLevel=playerLevel;xp+=10+rating*2;playerLevel=levelForXp(xp);
  if(playerLevel>oldLevel){const reward=(playerLevel-oldLevel)*250;money+=reward;showToast('مبروك! وصلت للمستوى '+playerLevel+' وحصلت على مكافأة '+reward+' دج.');}
+ const profile=customerProfiles[servedCustomer.customerName]??{visits:0,lastRating:3,totalSpent:0};
+ profile.visits++;profile.lastRating=rating;profile.totalSpent+=orderTotal;customerProfiles[servedCustomer.customerName]=profile;
+ const loyaltyLine=profile.visits===1?'أول زيارة مسجلة للزبون '+servedCustomer.customerName:profile.visits%5===0?'🎁 '+servedCustomer.customerName+' زبون وفيّ! مكافأة ولاء 100 دج.':'عاد '+servedCustomer.customerName+' للمحل للمرة '+profile.visits+'؛ شكراً على الوفاء!';
+ if(profile.visits>1&&profile.visits%5===0)money+=100;
  const ratingText='تقييم الزبون: '+('★'.repeat(rating))+('☆'.repeat(5-rating))+' ('+rating+'/5) · الخدمة '+(serviceSeconds<45?'سريعة':serviceSeconds<80?'مقبولة':'بطيئة')+' · السعر '+(averagePriceRatio<=1.05?'مناسب':averagePriceRatio<=1.2?'مرتفع قليلاً':'غالي');
- const reactionLine=rating>=5?'واااو! محجوبة بنينة بزاف، نرجع غدوة إن شاء الله!':rating===4?'يعطيك الصحة خويا، جات بنينة ونستاهل نعاود!':rating===3?'مليحة خويا، المرة الجاية زيد حسنها شوية.':rating===2?'الصراحة ماشي كيما توقعت، تأخرت عليا بزاف.':'ما عجبتنيش خويا، لا الطياب لا الخدمة!';
+ const reactionLine=rating>=5?(servedCustomer.returning?'رجعت عندك وما خيبتنيش! المحاجب ديما بنينة، نولي زبون دائم!':'واااو! محجوبة بنينة بزاف، نرجع غدوة إن شاء الله!'):rating===4?'يعطيك الصحة خويا، جات بنينة ونستاهل نعاود!':rating===3?'مليحة خويا، المرة الجاية زيد حسنها شوية.':rating===2?'الصراحة ماشي كيما توقعت، تأخرت عليا بزاف.':'ما عجبتنيش خويا، لا الطياب لا الخدمة!';
  drawSpeechBubble(servedCustomer.bubble,reactionLine);setCustomerGesture(servedCustomer,rating>=4?'happy':rating===3?'neutral':'angry');refreshManagement();
  currentCustomer.state='dining';currentCustomer.diningUntil=0;
  currentCustomer.target.copy(diningSeats[currentCustomer.seatSlot]);
  currentCustomer=null;orderAccepted=false;gameStep=0;paymentPanel.classList.add('hidden');dialoguePanel.classList.add('hidden');
- showToast(`تم البيع · تقييم الزبون ${rating}/5 ⭐ · ${rating>=4?'رضي بالخدمة!':rating===3?'كان عنده بعض الملاحظات.':'لم يعجبه التأخير أو السعر.'}`);refreshRequestInboxes();
+ showToast(`تم البيع · تقييم ${rating}/5 ⭐ · ${loyaltyLine}`);refreshRequestInboxes();saveGameState();
  updateHud();
 }
 paymentForm.addEventListener('submit',e=>{
