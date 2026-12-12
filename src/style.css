@@ -353,3 +353,10 @@ button{margin:8px 0;padding:10px 20px;font-size:13px}
 .loyal-customer-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:8px;background:#00000020;font-size:10px}
 .loyal-customer-row span{color:#fff0d1}.loyal-customer-row b{color:#ffc75f;letter-spacing:1px;white-space:nowrap}
 .service-order-heading strong{max-width:72%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+
+/* Living neighborhood event feed */
+.neighborhood-event-panel{display:grid;gap:5px;margin:8px 0 12px;padding:11px 12px;border:1px solid #d9ad65;border-radius:12px;background:linear-gradient(135deg,#73502a44,#ffffff08);box-shadow:inset 0 1px #ffffff18}
+.neighborhood-event-panel strong{font-size:13px;color:#ffdc9b}
+.neighborhood-event-panel span{font-size:11px;line-height:1.7;color:#fff0d1}
+.neighborhood-event-panel small{font-size:10px;color:#d6b982}
