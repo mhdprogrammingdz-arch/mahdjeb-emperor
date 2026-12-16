@@ -95,3 +95,27 @@ test('the buyer immediately prioritizes affordable low stock', async ({ page }) 
   await expect(page.locator('#staff-list .staff-card .staff-task-status').first()).toContainText('بقالة الحومة');
   expect(pageErrors, 'Urgent restocking should not cause uncaught browser errors').toEqual([]);
 });
+
+test('low staff morale reduces movement efficiency and is flagged in management', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.addInitScript(() => {
+    localStorage.setItem('mahjouba-simulator-save-v1', JSON.stringify({
+      money: 100000, reputation: 100, completed: 0, xp: 0, level: 1,
+      staff: [{ name: 'عامل اختبار المعنويات', role: 'عامل النظافة', morale: 100 }]
+    }));
+  });
+  const baseUrl = process.env.PLAYWRIGHT_TEST_BASE_URL || 'https://mhdprogrammingdz-arch.github.io/mahdjeb-emperor/';
+  await page.goto(baseUrl + (baseUrl.includes('?') ? '&' : '?') + 'e2e=1');
+  await expect(page.locator('canvas')).toBeVisible();
+  await page.getByRole('button', { name: /افتح باب المحل وادخل/ }).click();
+  await expect(page.locator('#start-screen')).toHaveClass(/hidden/);
+  await page.locator('#management-toggle').click();
+  const initialRate = await page.evaluate(() => (window as any).__mahdjebE2E.getState().staff[0].workRate);
+  await page.evaluate(() => (window as any).__mahdjebE2E.setStaffMorale('عامل النظافة', 20));
+  const lowMorale = await page.evaluate(() => (window as any).__mahdjebE2E.getState().staff[0]);
+  expect(initialRate).toBe(1);
+  expect(lowMorale.workRate).toBeCloseTo(0.76, 2);
+  await expect(page.locator('#staff-list .staff-card .staff-task-meta').first()).toContainText('معنويات منخفضة');
+  expect(pageErrors, 'Morale-based efficiency should not cause browser errors').toEqual([]);
+});
