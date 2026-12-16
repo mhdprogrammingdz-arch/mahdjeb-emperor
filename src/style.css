@@ -606,3 +606,7 @@ button{margin:8px 0;padding:10px 20px;font-size:13px}
 .municipality-chip[hidden]{display:none}
 .municipality-selector>small{font-size:9px;color:#b8c9b2;line-height:1.8}
 @media(max-width:600px){.municipality-grid{grid-template-columns:repeat(3,minmax(0,1fr));max-height:160px}.municipality-chip{font-size:9px;padding:6px 2px}.municipality-selector{padding:9px}}
+
+/* Live task status for specialist staff */
+.staff-task-status{display:block;padding:6px 8px;border-radius:8px;background:#d8a85b12;border:1px solid #d8a85b33;color:#d8e9c2;font-size:11px;line-height:1.6;font-weight:700}
+.staff-card{transition:border-color .2s,background .2s}.staff-card:has(.staff-task-status){border-color:#d8a85b55}
