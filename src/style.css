@@ -577,3 +577,13 @@ button{margin:8px 0;padding:10px 20px;font-size:13px}
 .delivery-status{white-space:pre-line;padding:12px;border:1px solid #85b99444;border-radius:11px;background:#5d9a6a12;color:#d7e9d0;font-size:11px;line-height:1.9;min-height:66px}
 .delivery-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.delivery-actions button{min-width:0;padding:11px 9px;border:1px solid #8dbd8d77;border-radius:10px;background:linear-gradient(110deg,#3d744c,#28513b);color:#f0ffe9;font-size:11px;font-weight:900}.delivery-actions button:first-child{background:linear-gradient(110deg,#785b32,#574020);border-color:#d4ae6280;color:#fff0cb}.delivery-actions button:disabled{opacity:.48;cursor:not-allowed}.delivery-note{color:#b7b09c;font-size:10px;line-height:1.9}
 @media(max-width:600px){.delivery-panel{padding:10px}.delivery-stats{gap:5px}.delivery-stat{padding:8px 5px}.delivery-stat strong{font-size:11px}.delivery-actions{grid-template-columns:1fr}.delivery-hero strong{font-size:13px}}
+
+
+/* Premium delivery service panel */
+.delivery-panel{position:relative;overflow:hidden;border-color:#b28b4e77;background:radial-gradient(ellipse at 8% 0%,#d6a64a22,transparent 45%),linear-gradient(145deg,#1a2c25,#151b19 72%);box-shadow:inset 0 1px 0 #ffffff12,0 12px 28px #0004}
+.delivery-hero{border-color:#d2b16a55;background:linear-gradient(110deg,#274c3a,#172d26)}
+.delivery-bike{box-shadow:inset 0 0 18px #e6c27b22;border-color:#d7b36d88;background:linear-gradient(145deg,#e3c47a22,#ffffff05)}
+.delivery-status{border-color:#c9a36355;background:linear-gradient(110deg,#c69a4817,#ffffff04);color:#f0e3c8}
+.delivery-actions button{transition:transform .16s ease,filter .16s ease,box-shadow .16s ease}
+.delivery-actions button:not(:disabled):active{transform:translateY(1px) scale(.985)}
+.delivery-actions button:not(:disabled):hover{filter:brightness(1.12);box-shadow:0 5px 16px #0004}
