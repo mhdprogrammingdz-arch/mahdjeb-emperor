@@ -145,3 +145,25 @@ test('exhausted staff take a short break and then resume work', async ({ page })
   await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staff[0].taskStage), { timeout: 5_000 }).toBe('restTestRoute');
   expect(pageErrors, 'Staff breaks should not cause uncaught browser errors').toEqual([]);
 });
+
+
+test('the buyer can rest when low stock cannot be afforded', async ({ page }) => {
+  test.setTimeout(45_000);
+  const pageErrors: string[] = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.addInitScript(() => {
+    localStorage.setItem('mahjouba-simulator-save-v1', JSON.stringify({
+      money: 1, reputation: 100, completed: 0, xp: 0, level: 1,
+      staff: [{ name: 'عامل مشتريات مرهق', role: 'موظف المشتريات', morale: 100, fatigue: 100 }]
+    }));
+  });
+  const baseUrl = process.env.PLAYWRIGHT_TEST_BASE_URL || 'https://mhdprogrammingdz-arch.github.io/mahdjeb-emperor/';
+  await page.goto(baseUrl + (baseUrl.includes('?') ? '&' : '?') + 'e2e=1');
+  await expect(page.locator('canvas')).toBeVisible();
+  await page.getByRole('button', { name: /افتح باب المحل وادخل/ }).click();
+  await expect(page.locator('#start-screen')).toHaveClass(/hidden/);
+  await page.evaluate(() => (window as any).__mahdjebE2E.setIngredientStock('flour', 2));
+  await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staff[0].restTimer), { timeout: 8_000 }).toBeGreaterThan(0);
+  await expect(page.locator('#staff-list .staff-card .staff-task-status').first()).toContainText('استراحة', { timeout: 8_000 });
+  expect(pageErrors, 'A buyer without restock budget should still rest safely').toEqual([]);
+});
