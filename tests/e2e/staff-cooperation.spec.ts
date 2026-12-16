@@ -228,3 +228,36 @@ test('staff ask for a break before reaching exhaustion', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staff[0].fatigueWarningSent), { timeout: 5_000 }).toBe(true);
   expect(pageErrors, 'Staff fatigue warnings should not cause browser errors').toEqual([]);
 });
+
+test('the active prep team accelerates when a queue forms', async ({ page }) => {
+  test.setTimeout(60_000);
+  const pageErrors: string[] = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.addInitScript(() => {
+    localStorage.setItem('mahjouba-simulator-save-v1', JSON.stringify({
+      money: 100000, reputation: 100, completed: 0, xp: 0, level: 1,
+      staff: [
+        { name: 'مشتريات وقت الذروة', role: 'موظف المشتريات', morale: 100 },
+        { name: 'طباخ وقت الذروة', role: 'طباخ مستقل', morale: 100 }
+      ]
+    }));
+  });
+  const baseUrl = process.env.PLAYWRIGHT_TEST_BASE_URL || 'https://mhdprogrammingdz-arch.github.io/mahdjeb-emperor/';
+  await page.goto(baseUrl + (baseUrl.includes('?') ? '&' : '?') + 'e2e=1');
+  await expect(page.locator('canvas')).toBeVisible();
+  await page.getByRole('button', { name: /افتح باب المحل وادخل/ }).click();
+  await expect(page.locator('#start-screen')).toHaveClass(/hidden/);
+  await page.evaluate(() => (window as any).__mahdjebE2E.startTestOrder());
+  await expect(page.locator('#dialogue-panel')).not.toHaveClass(/hidden/, { timeout: 10_000 });
+  await page.locator('#dialogue-accept').click();
+  await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staffOrderPrepActive), { timeout: 5_000 }).toBe(true);
+  await page.evaluate(() => (window as any).__mahdjebE2E.spawnTestQueueCustomer());
+  await page.evaluate(() => (window as any).__mahdjebE2E.spawnTestQueueCustomer());
+  await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staff.find((worker: any) => worker.role === 'موظف المشتريات')?.rushMultiplier), { timeout: 5_000 }).toBeGreaterThan(1);
+  const team = await page.evaluate(() => (window as any).__mahdjebE2E.getState().staff.filter((worker: any) => ['موظف المشتريات', 'طباخ مستقل'].includes(worker.role)));
+  expect(team).toHaveLength(2);
+  expect(team.every((worker: any) => worker.rushMultiplier > 1)).toBe(true);
+  await page.locator('#management-toggle').click();
+  await expect(page.locator('#staff-list .staff-card .staff-task-meta').first()).toContainText('تسريع تلقائي');
+  expect(pageErrors, 'Queue acceleration should not cause uncaught browser errors').toEqual([]);
+});
