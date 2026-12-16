@@ -110,6 +110,7 @@ test('low staff morale reduces movement efficiency and is flagged in management'
   await expect(page.locator('canvas')).toBeVisible();
   await page.getByRole('button', { name: /افتح باب المحل وادخل/ }).click();
   await expect(page.locator('#start-screen')).toHaveClass(/hidden/);
+  await page.evaluate(() => (window as any).__mahdjebE2E.startSimulation());
   await page.locator('#management-toggle').click();
   const initialRate = await page.evaluate(() => (window as any).__mahdjebE2E.getState().staff[0].workRate);
   await page.evaluate(() => (window as any).__mahdjebE2E.setStaffMorale('عامل النظافة', 20));
@@ -136,6 +137,7 @@ test('exhausted staff take a short break and then resume work', async ({ page })
   await expect(page.locator('canvas')).toBeVisible();
   await page.getByRole('button', { name: /افتح باب المحل وادخل/ }).click();
   await expect(page.locator('#start-screen')).toHaveClass(/hidden/);
+  await page.evaluate(() => (window as any).__mahdjebE2E.startSimulation());
   await page.evaluate(() => (window as any).__mahdjebE2E.setStaffRoutineStage('عامل النظافة', 'restTestRoute'));
   await page.evaluate(() => (window as any).__mahdjebE2E.setStaffFatigue('عامل النظافة', 100));
   await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staff[0].restTimer), { timeout: 8_000 }).toBeGreaterThan(0);
@@ -162,6 +164,7 @@ test('the buyer can rest when low stock cannot be afforded', async ({ page }) =>
   await expect(page.locator('canvas')).toBeVisible();
   await page.getByRole('button', { name: /افتح باب المحل وادخل/ }).click();
   await expect(page.locator('#start-screen')).toHaveClass(/hidden/);
+  await page.evaluate(() => (window as any).__mahdjebE2E.startSimulation());
   await page.evaluate(() => (window as any).__mahdjebE2E.setIngredientStock('flour', 2));
   await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staff[0].restTimer), { timeout: 8_000 }).toBeGreaterThan(0);
   await expect(page.locator('#staff-list .staff-card .staff-task-status').first()).toContainText('استراحة', { timeout: 8_000 });
