@@ -299,9 +299,9 @@ test('employee shifts rotate breaks and defer anyone with urgent work', async ({
   await expect(cleanerCard.locator('.staff-rest-button')).toContainText('الاستراحة مشغولة');
   await expect(page.locator('#staff-list .staff-card').first().locator('.staff-shift-meta')).toContainText('استراحة الوردية');
 
-  await page.evaluate(() => (window as any).__mahdjebE2E.finishStaffRest('موظف المشتريات'));
   state = await page.evaluate(() => {
     const game = (window as any).__mahdjebE2E;
+    game.finishStaffRest('موظف المشتريات');
     game.spawnTestDirt();
     game.runStaffShiftScheduler();
     return game.getState();
