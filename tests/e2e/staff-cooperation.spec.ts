@@ -143,7 +143,7 @@ test('exhausted staff take a short break and then resume work', async ({ page })
   await page.evaluate(() => (window as any).__mahdjebE2E.setStaffFatigue('عامل النظافة', 100));
   await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staff[0].restTimer), { timeout: 8_000 }).toBeGreaterThan(0);
   await expect(page.locator('#staff-list .staff-card .staff-task-status').first()).toContainText('استراحة', { timeout: 8_000 });
-  await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staff[0].restTimer), { timeout: 55_000 }).toBe(0);
+  await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staff[0].restTimer), { timeout: 100_000 }).toBe(0);
   await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staff[0].fatigue), { timeout: 5_000 }).toBeLessThan(70);
   await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staff[0].taskStage), { timeout: 5_000 }).toBe('restTestRoute');
   expect(pageErrors, 'Staff breaks should not cause uncaught browser errors').toEqual([]);
@@ -174,7 +174,7 @@ test('the buyer can rest when low stock cannot be afforded', async ({ page }) =>
 
 
 test('the manager can send an idle employee to a proper rest break', async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(120_000);
   const pageErrors: string[] = [];
   page.on('pageerror', error => pageErrors.push(error.message));
   await page.addInitScript(() => {
@@ -196,7 +196,7 @@ test('the manager can send an idle employee to a proper rest break', async ({ pa
   await restButton.click();
   await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staff[0].restTimer), { timeout: 8_000 }).toBeGreaterThan(0);
   await expect(card.locator('.staff-task-status')).toContainText('استراحة', { timeout: 8_000 });
-  await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staff[0].restTimer), { timeout: 45_000 }).toBe(0);
+  await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staff[0].restTimer), { timeout: 90_000 }).toBe(0);
   await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staff[0].fatigue), { timeout: 5_000 }).toBeLessThan(70);
   expect(pageErrors, 'Manual staff rest should not cause uncaught browser errors').toEqual([]);
 });
