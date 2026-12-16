@@ -136,10 +136,12 @@ test('exhausted staff take a short break and then resume work', async ({ page })
   await expect(page.locator('canvas')).toBeVisible();
   await page.getByRole('button', { name: /افتح باب المحل وادخل/ }).click();
   await expect(page.locator('#start-screen')).toHaveClass(/hidden/);
+  await page.evaluate(() => (window as any).__mahdjebE2E.setStaffRoutineStage('عامل النظافة', 'restTestRoute'));
   await page.evaluate(() => (window as any).__mahdjebE2E.setStaffFatigue('عامل النظافة', 100));
   await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staff[0].restTimer), { timeout: 8_000 }).toBeGreaterThan(0);
   await expect(page.locator('#staff-list .staff-card .staff-task-status').first()).toContainText('استراحة', { timeout: 8_000 });
   await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staff[0].restTimer), { timeout: 18_000 }).toBe(0);
   await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staff[0].fatigue), { timeout: 5_000 }).toBeLessThan(70);
+  await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staff[0].taskStage), { timeout: 5_000 }).toBe('restTestRoute');
   expect(pageErrors, 'Staff breaks should not cause uncaught browser errors').toEqual([]);
 });
