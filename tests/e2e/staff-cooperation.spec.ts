@@ -435,3 +435,88 @@ test('experienced department heads coordinate their team and keep the role after
   expect(state.staff[1].leadershipBonus).toBeCloseTo(0.05, 5);
   expect(pageErrors, 'Department head coordination should persist without browser errors').toEqual([]);
 });
+
+
+test('the department head can hold a team briefing and restore each employee task', async ({ page }) => {
+  test.setTimeout(75_000);
+  const pageErrors: string[] = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.addInitScript(() => {
+    localStorage.setItem('mahjouba-simulator-save-v1', JSON.stringify({
+      money: 100000, reputation: 100, completed: 0, xp: 0, level: 1,
+      staff: [
+        { name: 'رئيس اجتماع الاختبار', role: 'موظف المشتريات', morale: 60 },
+        { name: 'عامل اجتماع الاختبار', role: 'عامل النظافة', morale: 60 }
+      ]
+    }));
+  });
+  const baseUrl = process.env.PLAYWRIGHT_TEST_BASE_URL || 'https://mhdprogrammingdz-arch.github.io/mahdjeb-emperor/';
+  await page.goto(baseUrl + (baseUrl.includes('?') ? '&' : '?') + 'e2e=1');
+  await expect(page.locator('canvas')).toBeVisible();
+  await page.getByRole('button', { name: /افتح باب المحل وادخل/ }).click();
+  await page.evaluate(() => {
+    const game = (window as any).__mahdjebE2E;
+    game.startSimulation();
+    game.clearTestDirt();
+    game.setStaffRoutineStage('موظف المشتريات', 'briefing-route-buyer');
+    game.setStaffRoutineStage('عامل النظافة', 'briefing-route-cleaner');
+    game.awardStaffExperience('موظف المشتريات', 150);
+    game.appointStaffSupervisor('موظف المشتريات');
+  });
+  await page.locator('#management-toggle').click();
+  const leaderCard = page.locator('#staff-list .staff-card').first();
+  const meetingButton = leaderCard.locator('.staff-meeting-button');
+  await expect(meetingButton).toBeVisible();
+  await expect(meetingButton).toBeEnabled();
+  await meetingButton.click();
+  await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staffMeetingActive), { timeout: 5_000 }).toBe(true);
+  await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staffMeetingPhase), { timeout: 25_000 }).toBe('briefing');
+  await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staffMeetingActive), { timeout: 35_000 }).toBe(false);
+  const state = await page.evaluate(() => (window as any).__mahdjebE2E.getState());
+  expect(state.staff[0].morale).toBeGreaterThanOrEqual(68);
+  expect(state.staff[1].morale).toBeGreaterThanOrEqual(68);
+  expect(state.staff[0].experience).toBe(154);
+  expect(state.staff[1].experience).toBe(4);
+  expect(state.staff[0].taskStage).toBe('briefing-route-buyer');
+  expect(state.staff[1].taskStage).toBe('briefing-route-cleaner');
+  expect(pageErrors, 'A team briefing should not cause uncaught browser errors').toEqual([]);
+});
+
+test('an accepted customer order interrupts a team briefing immediately', async ({ page }) => {
+  test.setTimeout(60_000);
+  const pageErrors: string[] = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.addInitScript(() => {
+    localStorage.setItem('mahjouba-simulator-save-v1', JSON.stringify({
+      money: 100000, reputation: 100, completed: 0, xp: 0, level: 1,
+      staff: [
+        { name: 'رئيس قسم المشتريات', role: 'موظف المشتريات', morale: 80, experience: 150 },
+        { name: 'الطباخ المساعد', role: 'طباخ مستقل', morale: 80 }
+      ]
+    }));
+  });
+  const baseUrl = process.env.PLAYWRIGHT_TEST_BASE_URL || 'https://mhdprogrammingdz-arch.github.io/mahdjeb-emperor/';
+  await page.goto(baseUrl + (baseUrl.includes('?') ? '&' : '?') + 'e2e=1');
+  await expect(page.locator('canvas')).toBeVisible();
+  await page.getByRole('button', { name: /افتح باب المحل وادخل/ }).click();
+  await page.evaluate(() => {
+    const game = (window as any).__mahdjebE2E;
+    game.startSimulation();
+    game.clearTestDirt();
+    game.appointStaffSupervisor('موظف المشتريات');
+  });
+  await page.locator('#management-toggle').click();
+  const meetingButton = page.locator('#staff-list .staff-card').first().locator('.staff-meeting-button');
+  await expect(meetingButton).toBeEnabled();
+  await meetingButton.click();
+  await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staffMeetingActive), { timeout: 5_000 }).toBe(true);
+  await page.evaluate(() => (window as any).__mahdjebE2E.startTestOrder());
+  await expect(page.locator('#dialogue-panel')).not.toHaveClass(/hidden/, { timeout: 10_000 });
+  await page.locator('#dialogue-accept').click();
+  await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staffMeetingActive), { timeout: 5_000 }).toBe(false);
+  await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staffOrderPrepActive), { timeout: 5_000 }).toBe(true);
+  const state = await page.evaluate(() => (window as any).__mahdjebE2E.getState());
+  expect(state.staff.find((worker: any) => worker.role === 'موظف المشتريات')?.taskStage).toBe('orderPrepPickup');
+  expect(state.staff.find((worker: any) => worker.role === 'طباخ مستقل')?.taskStage).toBe('orderPrep');
+  expect(pageErrors, 'Customer orders should take priority over team meetings without browser errors').toEqual([]);
+});

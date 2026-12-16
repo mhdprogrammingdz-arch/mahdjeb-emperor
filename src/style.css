@@ -637,4 +637,7 @@ button{margin:8px 0;padding:10px 20px;font-size:13px}
 .staff-leadership-meta{direction:rtl;color:#a9d6ff;font-size:10px;font-weight:850;line-height:1.5}
 .staff-supervisor-button{flex-basis:100%;background:linear-gradient(135deg,#76551d,#b7893b)!important;color:#fff3cf!important;border:1px solid #f2cf7b66!important}
 .staff-supervisor-button:disabled{opacity:.4;filter:saturate(.45);cursor:not-allowed}
+.staff-meeting-button{flex-basis:100%;background:linear-gradient(135deg,#24563b,#387c53)!important;color:#e3ffe9!important;border:1px solid #9ad5a866!important}
+.staff-meeting-button:disabled{opacity:.42;filter:saturate(.5);cursor:not-allowed}
+.staff-meeting-button:not(:disabled):hover{background:linear-gradient(135deg,#2d6a48,#459665)!important}
 .staff-actions{flex-wrap:wrap}
