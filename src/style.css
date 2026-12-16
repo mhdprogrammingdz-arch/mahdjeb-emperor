@@ -609,4 +609,5 @@ button{margin:8px 0;padding:10px 20px;font-size:13px}
 
 /* Live task status for specialist staff */
 .staff-task-status{display:block;padding:6px 8px;border-radius:8px;background:#d8a85b12;border:1px solid #d8a85b33;color:#d8e9c2;font-size:11px;line-height:1.6;font-weight:700}
+.staff-task-meta{padding:5px 8px;border-radius:7px;background:#173d2b;color:#c9f1d5;font-size:10px;font-weight:800;line-height:1.5}.staff-task-meta.is-urgent{background:#512b20;color:#ffd0a6;border:1px solid #a95737}
 .staff-card{transition:border-color .2s,background .2s}.staff-card:has(.staff-task-status){border-color:#d8a85b55}
