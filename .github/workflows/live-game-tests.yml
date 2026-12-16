@@ -1,0 +1,48 @@
+name: Live game browser tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'tests/e2e/**'
+      - 'playwright.config.ts'
+      - '.github/workflows/live-game-tests.yml'
+  workflow_dispatch:
+  deployment_status:
+
+jobs:
+  browser-tests:
+    if: github.event_name != 'deployment_status' || github.event.deployment_status.state == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install game dependencies
+        run: npm install
+      - name: Install Playwright test runner
+        run: npm install --no-save @playwright/test
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Build PR game and start local preview
+        if: github.event_name != 'deployment_status'
+        run: |
+          npm run build
+          (npm run preview -- --host 127.0.0.1 > /tmp/mahdjeb-preview.log 2>&1 &)
+          for attempt in {1..30}; do
+            if curl -fsS http://127.0.0.1:4173/mahdjeb-emperor/ >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/mahdjeb-preview.log
+          exit 1
+      - name: Test the game in Chromium
+        run: npx playwright test
+        env:
+          PLAYWRIGHT_TEST_BASE_URL: ${{ github.event_name == 'deployment_status' && github.event.deployment_status.target_url || 'http://127.0.0.1:4173/mahdjeb-emperor/' }}

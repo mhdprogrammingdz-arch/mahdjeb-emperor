@@ -1298,7 +1298,7 @@ let marketTimer=90;
 function purchaseShopUpgrade(id:string){const item=shopUpgradeCatalog.find(entry=>entry.id===id),fixture=shopFurniture.get(id);if(!item||!fixture||purchasedShopUpgrades.has(id))return;if(money<item.cost){showToast('رصيدك غير كافٍ لشراء '+item.name+'.');return;}money-=item.cost;recordFinance('expense','upgrades','تطوير المحل: '+item.name,item.cost);purchasedShopUpgrades.add(id);fixture.visible=true;if(id==='sign')reputation=Math.min(100,reputation+3);updateHud();refreshManagement();showToast('تم شراء '+item.name+' وإضافتها إلى المحل!');}
 function updateMarketPrices(){(Object.keys(marketPrices) as IngredientId[]).forEach(id=>{const discount=activeNeighborhoodEvent?.marketFactor??1;marketPrices[id]=Math.max(5,Math.round(ingredientBasePrice[id]*(.88+Math.random()*.25)*discount));});refreshManagement();if(!marketPanel.classList.contains('hidden'))renderMarketCatalog();showToast('تغيّرت أسعار الجملة في السوق! راجع أسعار المكونات قبل الشراء.');}
 managementPanel.querySelector('#upgrade-griddle')!.addEventListener('click',()=>{const next=griddleUpgrades[equipmentLevel];if(!next){showToast('وصلت إلى أقصى تطوير للمطبخ!');return;}if(playerLevel<next.required){showToast('تحتاج إلى المستوى '+next.required+' لفتح هذا التطوير.');return;}if(money<next.cost){showToast('تحتاج '+next.cost+' دج لشراء '+next.name+'.');return;}money-=next.cost;recordFinance('expense','upgrades','تطوير المطبخ: '+next.name,next.cost);equipmentLevel=next.level;updateHud();refreshManagement();if(money<=0)triggerGameOver();});
-managementPanel.querySelector('#applicant-now')!.addEventListener('click',()=>{if(staffMembers.length>=2){showToast('الفريق مكتمل حالياً، لا توجد مناصب شاغرة.');return;}if(applicant){showToast('هناك مترشح ينتظر قرارك بالفعل.');applicantPanel.classList.remove('hidden');return;}applicantTimer=0;showToast('سيصل مترشح للعمل إلى باب المحل.');});
+managementPanel.querySelector('#applicant-now')!.addEventListener('click',()=>{if(staffMembers.length>=4){showToast('الفريق مكتمل حالياً، لا توجد مناصب شاغرة.');return;}if(applicant){showToast('هناك مترشح ينتظر قرارك بالفعل.');applicantPanel.classList.remove('hidden');return;}applicantTimer=0;showToast('سيصل مترشح للعمل إلى باب المحل.');});
 let orderAccepted=false;
 let currentCustomer:Customer|null=null;
 let gameOver=false;
@@ -1434,7 +1434,7 @@ type StaffMember={id:number;name:string;role:string;group:THREE.Group;bubble:Spe
 type Applicant={name:string;role:string;group:THREE.Group;bubble:SpeechBubble;target:THREE.Vector3};
 const staffMembers:StaffMember[]=[];
 let staffOrderPrep:{active:boolean;ingredientsReady:boolean;doughReady:boolean}|null=null;
-function beginStaffOrderPrep(){const buyer=staffMembers.find(worker=>worker.role==='موظف المشتريات'),cook=staffMembers.find(worker=>worker.role==='طباخ مستقل');if(!buyer&&!cook){prepareCookingScene();return;}staffOrderPrep={active:true,ingredientsReady:!buyer,doughReady:!cook};if(buyer){buyer.taskStage='orderPrepPickup';buyer.taskTimer=0;buyer.taskLabel='يجمع مكونات الطلب الحالي';drawSpeechBubble(buyer.bubble,'نجهز مكونات طلب الزبون ونوصلها للمطبخ.');}if(cook){cook.taskStage='orderPrep';cook.taskTimer=7+Math.min(5,currentCustomer?.order.reduce((sum,line)=>sum+line.quantity,0)??1);cook.taskLabel='يحضّر عجينة الطلب في مطبخه المستقل';drawSpeechBubble(cook.bubble,'أنا نتكفل بالعجينة والطهي الأولي في مطبخي.');}showToast('الفريق بدأ تجهيز الطلب: جمع المكونات وتحضير العجينة بالتوازي.');}
+function beginStaffOrderPrep(){const buyer=staffMembers.find(worker=>worker.role==='موظف المشتريات'),cook=staffMembers.find(worker=>worker.role==='طباخ مستقل');if(!buyer&&!cook){prepareCookingScene();return;}staffOrderPrep={active:true,ingredientsReady:!buyer,doughReady:!cook};if(buyer){buyer.taskStage='orderPrepPickup';buyer.taskTimer=0;buyer.taskLabel='يجمع مكونات الطلب الحالي';drawSpeechBubble(buyer.bubble,'نجهز مكونات طلب الزبون ونوصلها للمطبخ.');}if(cook){cook.taskStage='orderPrep';cook.taskTimer=7+Math.min(5,currentCustomer?.order.reduce((sum,line)=>sum+line.quantity,0)??1);cook.taskLabel='يحضّر عجينة الطلب في مطبخه المستقل';drawSpeechBubble(cook.bubble,'أنا نتكفل بالعجينة والطهي الأولي في مطبخي.');}refreshManagement();showToast('الفريق بدأ تجهيز الطلب: جمع المكونات وتحضير العجينة بالتوازي.');}
 function finishStaffOrderPrepIfReady(){if(!staffOrderPrep?.active||!staffOrderPrep.ingredientsReady||!staffOrderPrep.doughReady)return;staffOrderPrep.active=false;staffOrderPrep=null;staffMembers.forEach(worker=>{if(worker.taskStage==='orderPrep'||worker.taskStage==='orderPrepPickup'||worker.taskStage==='orderPrepReturn'){worker.taskStage='idle';worker.taskTimer=20;}});if(currentCustomer&&orderAccepted){drawSpeechBubble(currentCustomer.bubble,'يعطيكم الصحة، الفريق راه يجهز طلبيتي!');prepareCookingScene();showToast('اكتمل تجهيز الفريق! دورك الآن تضيف اللمسة الأخيرة وتكمل الطهي.');}}
 const staffRoles=['موظف التوصيل','موظف المشتريات','عامل النظافة','طباخ مستقل'];
 function staffTarget(role:string){if(role==='موظف التوصيل')return new THREE.Vector3(-.2,0,-1.8);if(role==='موظف المشتريات')return new THREE.Vector3(-6.8,0,5.6);if(role==='عامل النظافة')return new THREE.Vector3(-5.2,0,1.8);return new THREE.Vector3(-7.25,0,-6.55);}
@@ -1951,6 +1951,12 @@ camera.position.set(0,4.8,19.2);
 orbit.target.set(0,1.2,10.5);
 camera.updateProjectionMatrix();
 orbit.update();
+if(new URLSearchParams(location.search).get('e2e')==='1'){
+ (window as Window&{__mahdjebE2E?:{getState:()=>unknown;startTestOrder:()=>void}}).__mahdjebE2E={
+  getState:()=>({started,enteringShop,customers:customers.length,currentCustomer:!!currentCustomer,orderAccepted,gameStep,applicant:!!applicant,staff:staffMembers.map(worker=>({role:worker.role,taskStage:worker.taskStage,taskLabel:worker.taskLabel}))}),
+  startTestOrder:()=>{enteringShop=false;started=true;player.position.copy(shopEntryTarget);startScreen.classList.add('hidden');if(!customers.length)spawnCustomer();const customer=customers[0];if(customer){customer.group.position.copy(customer.target);customer.state='waiting';openOrderDialogue(customer);}}
+ };
+}
 animate();
 
 window.addEventListener('resize',()=>{
