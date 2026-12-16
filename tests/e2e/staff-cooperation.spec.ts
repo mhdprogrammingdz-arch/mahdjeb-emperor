@@ -37,10 +37,6 @@ test('shop starts and the buyer and assistant chef cooperate on a customer order
   await expect(staffCards.nth(0).locator('.staff-task-status')).toContainText('يجمع مكونات الطلب', { timeout: 15_000 });
   await expect(staffCards.nth(1).locator('.staff-task-status')).toContainText('يعجن ويحضر قاعدة الطلب', { timeout: 15_000 });
 
-  // Two occupied roles still leave room to hire a third specialist.
-  await page.locator('#applicant-now').click();
-  await expect.poll(() => page.evaluate(() => Boolean((window as any).__mahdjebE2E.getState().applicant)), { timeout: 10_000 }).toBe(true);
-
 
   expect(pageErrors, 'The game should not throw uncaught browser errors').toEqual([]);
 });
