@@ -19,7 +19,7 @@ test('shop starts and the buyer and assistant chef cooperate on a customer order
     }));
   });
 
-  await page.goto('/');
+  await page.goto(process.env.PLAYWRIGHT_TEST_BASE_URL || 'https://mhdprogrammingdz-arch.github.io/mahdjeb-emperor/');
   await expect(page.locator('canvas')).toBeVisible();
   await page.getByRole('button', { name: /افتح باب المحل وادخل/ }).click();
   await expect(page.locator('#start-screen')).toHaveClass(/hidden/);
