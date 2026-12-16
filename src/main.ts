@@ -2008,7 +2008,7 @@ if(new URLSearchParams(location.search).get('e2e')==='1'){
   startSimulation:()=>{enteringShop=false;started=true;player.position.copy(shopEntryTarget);startScreen.classList.add('hidden');},
   setStaffRoutineStage:(role,stage)=>{const worker=staffMembers.find(item=>item.role===role);if(worker){worker.taskStage=stage;worker.taskTimer=90;worker.taskLabel='مهمة اختبار قابلة للاستئناف';}},
   setStaffMorale:(role,morale)=>{const worker=staffMembers.find(item=>item.role===role);if(worker){worker.morale=Math.max(0,Math.min(100,morale));refreshManagement();const card=managementPanel.querySelector<HTMLElement>('[data-staff-id=\"'+worker.id+'\"]');const meta=card?.querySelector<HTMLElement>('.staff-task-meta');if(meta){const summary=staffTaskSummary(worker);meta.textContent=(summary.priority==='عالية'?'🔴 أولوية عالية':'🟢 أولوية عادية')+' · '+summary.state+' · '+summary.eta;meta.classList.toggle('is-urgent',summary.priority==='عالية');}saveGameState();}},
-  setStaffFatigue:(role,fatigue)=>{const worker=staffMembers.find(item=>item.role===role);if(worker){worker.fatigue=Math.max(0,Math.min(100,fatigue));refreshManagement();}},
+  setStaffFatigue:(roleOrName,fatigue)=>{const worker=staffMembers.find(item=>item.role===roleOrName||item.name===roleOrName);if(worker){worker.fatigue=Math.max(0,Math.min(100,fatigue));refreshManagement();}},
   finishStaffRest:(role)=>{const worker=staffMembers.find(item=>item.role===role);if(worker&&worker.restTimer>0){worker.group.position.copy(staffRestSpot);worker.fatigue=Math.max(0,worker.fatigue-worker.restTimer*5.5);completeStaffRest(worker);refreshManagement();}},
   
   setIngredientStock:(id,amount)=>{ingredientStock[id]=Math.max(0,amount);saveGameState();refreshManagement();},
