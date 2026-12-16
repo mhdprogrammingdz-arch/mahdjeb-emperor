@@ -261,3 +261,55 @@ test('the active prep team accelerates when a queue forms', async ({ page }) => 
   await expect(page.locator('#staff-list .staff-card .staff-task-meta').first()).toContainText('تسريع تلقائي');
   expect(pageErrors, 'Queue acceleration should not cause uncaught browser errors').toEqual([]);
 });
+
+test('employee shifts rotate breaks and defer anyone with urgent work', async ({ page }) => {
+  test.setTimeout(60_000);
+  const pageErrors: string[] = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.addInitScript(() => {
+    localStorage.setItem('mahjouba-simulator-save-v1', JSON.stringify({
+      money: 100000, reputation: 100, completed: 0, xp: 0, level: 1,
+      staff: [
+        { name: 'مسؤول المشتريات في الوردية', role: 'موظف المشتريات', morale: 100 },
+        { name: 'عامل النظافة في الوردية', role: 'عامل النظافة', morale: 100 }
+      ]
+    }));
+  });
+  const baseUrl = process.env.PLAYWRIGHT_TEST_BASE_URL || 'https://mhdprogrammingdz-arch.github.io/mahdjeb-emperor/';
+  await page.goto(baseUrl + (baseUrl.includes('?') ? '&' : '?') + 'e2e=1');
+  await expect(page.locator('canvas')).toBeVisible();
+  await page.getByRole('button', { name: /افتح باب المحل وادخل/ }).click();
+  await expect(page.locator('#start-screen')).toHaveClass(/hidden/);
+  await page.evaluate(() => (window as any).__mahdjebE2E.startSimulation());
+  await page.locator('#management-toggle').click();
+
+  await page.evaluate(() => {
+    const game = (window as any).__mahdjebE2E;
+    game.setStaffShiftElapsed('موظف المشتريات', 90);
+    game.setStaffShiftElapsed('عامل النظافة', 90);
+    game.runStaffShiftScheduler();
+  });
+  let state = await page.evaluate(() => (window as any).__mahdjebE2E.getState());
+  expect(state.staff[0].shiftBreakActive).toBe(true);
+  expect(state.staff[0].restTimer).toBeGreaterThan(0);
+  expect(state.staff[1].shiftBreakPending).toBe(true);
+  expect(state.staff[1].restTimer).toBe(0);
+  await expect(page.locator('#staff-list .staff-card').first().locator('.staff-shift-meta')).toContainText('استراحة الوردية');
+
+  await page.evaluate(() => (window as any).__mahdjebE2E.finishStaffRest('موظف المشتريات'));
+  await page.evaluate(() => (window as any).__mahdjebE2E.spawnTestDirt());
+  await page.evaluate(() => (window as any).__mahdjebE2E.runStaffShiftScheduler());
+  state = await page.evaluate(() => (window as any).__mahdjebE2E.getState());
+  expect(state.staff[1].shiftBreakPending).toBe(true);
+  expect(state.staff[1].restTimer).toBe(0);
+
+  await page.evaluate(() => {
+    const game = (window as any).__mahdjebE2E;
+    game.clearTestDirt();
+    game.runStaffShiftScheduler();
+  });
+  state = await page.evaluate(() => (window as any).__mahdjebE2E.getState());
+  expect(state.staff[1].shiftBreakActive).toBe(true);
+  expect(state.staff.filter((worker: any) => worker.restTimer > 0)).toHaveLength(1);
+  expect(pageErrors, 'Shift rotation should preserve urgent cleaning and never overlap breaks').toEqual([]);
+});
