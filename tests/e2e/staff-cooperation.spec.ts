@@ -65,7 +65,8 @@ test('the cleaner walks to visible floor dirt and removes it', async ({ page }) 
   const cleaner = page.locator('#staff-list .staff-card').first();
   await expect(cleaner).toContainText('عامل النظافة');
   await page.evaluate(() => (window as any).__mahdjebE2E.spawnTestDirt());
-  await expect(cleaner.locator('.staff-task-status')).toContainText('ينظف بقعة', { timeout: 15_000 });
+  await expect(cleaner.locator('.staff-task-status')).toContainText('أولوية عاجلة: يتجه لتنظيف بقعة', { timeout: 15_000 });
+  await expect(cleaner.locator('.staff-task-meta')).toContainText('أولوية عالية');
   await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getCleaningDirtCount()), { timeout: 20_000 }).toBe(0);
   expect(pageErrors, 'Cleaning should not cause uncaught browser errors').toEqual([]);
 });
