@@ -29,7 +29,20 @@ jobs:
         run: npm install --no-save @playwright/test
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
-      - name: Test the deployed game
+      - name: Build PR game and start local preview
+        if: github.event_name != 'deployment_status'
+        run: |
+          npm run build
+          (npm run preview -- --host 127.0.0.1 > /tmp/mahdjeb-preview.log 2>&1 &)
+          for attempt in {1..30}; do
+            if curl -fsS http://127.0.0.1:4173/mahdjeb-emperor/ >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/mahdjeb-preview.log
+          exit 1
+      - name: Test the game in Chromium
         run: npx playwright test
         env:
-          PLAYWRIGHT_TEST_BASE_URL: ${{ github.event.deployment_status.target_url || 'https://mhdprogrammingdz-arch.github.io/mahdjeb-emperor/' }}
+          PLAYWRIGHT_TEST_BASE_URL: ${{ github.event_name == 'deployment_status' && github.event.deployment_status.target_url || 'http://127.0.0.1:4173/mahdjeb-emperor/' }}
