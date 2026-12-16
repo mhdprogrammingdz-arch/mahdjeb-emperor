@@ -326,10 +326,12 @@ test('employee skill promotions increase work speed and persist after reload', a
   const pageErrors: string[] = [];
   page.on('pageerror', error => pageErrors.push(error.message));
   await page.addInitScript(() => {
+    try { if (sessionStorage.getItem('mahjouba-test-seed-once') === '1') return; } catch { /* first about:blank document */ }
     localStorage.setItem('mahjouba-simulator-save-v1', JSON.stringify({
       money: 100000, reputation: 100, completed: 0, xp: 0, level: 1,
       staff: [{ name: 'عامل الترقية للاختبار', role: 'عامل النظافة', morale: 100, experience: 50 }]
     }));
+    try { sessionStorage.setItem('mahjouba-test-seed-once', '1'); } catch { /* first about:blank document */ }
   });
   const baseUrl = process.env.PLAYWRIGHT_TEST_BASE_URL || 'https://mhdprogrammingdz-arch.github.io/mahdjeb-emperor/';
   await page.goto(baseUrl + (baseUrl.includes('?') ? '&' : '?') + 'e2e=1');
@@ -391,6 +393,7 @@ test('experienced department heads coordinate their team and keep the role after
   const pageErrors: string[] = [];
   page.on('pageerror', error => pageErrors.push(error.message));
   await page.addInitScript(() => {
+    try { if (sessionStorage.getItem('mahjouba-leadership-seed-once') === '1') return; } catch { /* first about:blank document */ }
     localStorage.setItem('mahjouba-simulator-save-v1', JSON.stringify({
       money: 100000, reputation: 100, completed: 0, xp: 0, level: 1,
       staff: [
@@ -398,6 +401,7 @@ test('experienced department heads coordinate their team and keep the role after
         { name: 'عامل المطبخ', role: 'طباخ مستقل', morale: 100, experience: 0 }
       ]
     }));
+    try { sessionStorage.setItem('mahjouba-leadership-seed-once', '1'); } catch { /* first about:blank document */ }
   });
   const baseUrl = process.env.PLAYWRIGHT_TEST_BASE_URL || 'https://mhdprogrammingdz-arch.github.io/mahdjeb-emperor/';
   await page.goto(baseUrl + (baseUrl.includes('?') ? '&' : '?') + 'e2e=1');
@@ -411,7 +415,6 @@ test('experienced department heads coordinate their team and keep the role after
   const teammateCard = cards.nth(1);
   const before = await page.evaluate(() => (window as any).__mahdjebE2E.getState().staff[1].workRate);
   await expect(leaderCard.locator('.staff-supervisor-button')).toBeEnabled();
-  await teammateCard.locator('.staff-supervisor-button').click();
   await expect(teammateCard.locator('.staff-supervisor-button')).toBeDisabled();
 
   await leaderCard.locator('.staff-supervisor-button').click();
