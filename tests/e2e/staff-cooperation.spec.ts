@@ -69,3 +69,26 @@ test('the cleaner walks to visible floor dirt and removes it', async ({ page }) 
   await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getCleaningDirtCount()), { timeout: 20_000 }).toBe(0);
   expect(pageErrors, 'Cleaning should not cause uncaught browser errors').toEqual([]);
 });
+
+test('the buyer immediately prioritizes affordable low stock', async ({ page }) => {
+  test.setTimeout(60_000);
+  const pageErrors: string[] = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.addInitScript(() => {
+    localStorage.setItem('mahjouba-simulator-save-v1', JSON.stringify({
+      money: 100000, reputation: 100, completed: 0, xp: 0, level: 1,
+      staff: [{ name: 'مسؤول المشتريات للاختبار', role: 'موظف المشتريات', morale: 100 }]
+    }));
+  });
+  const baseUrl = process.env.PLAYWRIGHT_TEST_BASE_URL || 'https://mhdprogrammingdz-arch.github.io/mahdjeb-emperor/';
+  await page.goto(baseUrl + (baseUrl.includes('?') ? '&' : '?') + 'e2e=1');
+  await expect(page.locator('canvas')).toBeVisible();
+  await page.getByRole('button', { name: /افتح باب المحل وادخل/ }).click();
+  await expect(page.locator('#start-screen')).toHaveClass(/hidden/);
+  await page.locator('#management-toggle').click();
+  await page.evaluate(() => (window as any).__mahdjebE2E.setStaffRoutineStage('موظف المشتريات', 'idle'));
+  await page.evaluate(() => (window as any).__mahdjebE2E.setIngredientStock('flour', 2));
+  await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staff.find((worker: any) => worker.role === 'موظف المشتريات')?.taskStage), { timeout: 8_000 }).toBe('toMarket');
+  await expect(page.locator('#staff-list .staff-card .staff-task-status').first()).toContainText('بقالة الحومة');
+  expect(pageErrors, 'Urgent restocking should not cause uncaught browser errors').toEqual([]);
+});
