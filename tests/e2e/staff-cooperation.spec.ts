@@ -200,3 +200,27 @@ test('the manager can send an idle employee to a proper rest break', async ({ pa
   await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staff[0].fatigue), { timeout: 5_000 }).toBeLessThan(70);
   expect(pageErrors, 'Manual staff rest should not cause uncaught browser errors').toEqual([]);
 });
+
+
+test('staff ask for a break before reaching exhaustion', async ({ page }) => {
+  test.setTimeout(30_000);
+  const pageErrors: string[] = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.addInitScript(() => {
+    localStorage.setItem('mahjouba-simulator-save-v1', JSON.stringify({
+      money: 100000, reputation: 100, completed: 0, xp: 0, level: 1,
+      staff: [{ name: 'عامل يطلب الراحة', role: 'عامل النظافة', morale: 100, fatigue: 0 }]
+    }));
+  });
+  const baseUrl = process.env.PLAYWRIGHT_TEST_BASE_URL || 'https://mhdprogrammingdz-arch.github.io/mahdjeb-emperor/';
+  await page.goto(baseUrl + (baseUrl.includes('?') ? '&' : '?') + 'e2e=1');
+  await expect(page.locator('canvas')).toBeVisible();
+  await page.getByRole('button', { name: /افتح باب المحل وادخل/ }).click();
+  await expect(page.locator('#start-screen')).toHaveClass(/hidden/);
+  await page.evaluate(() => (window as any).__mahdjebE2E.startSimulation());
+  await page.locator('#management-toggle').click();
+  await page.evaluate(() => (window as any).__mahdjebE2E.setStaffFatigue('عامل يطلب الراحة', 86));
+  await expect(page.locator('#staff-list .staff-card .staff-task-meta').first()).toContainText('يطلب استراحة قريباً');
+  await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staff[0].fatigueWarningSent), { timeout: 5_000 }).toBe(true);
+  expect(pageErrors, 'Staff fatigue warnings should not cause browser errors').toEqual([]);
+});
