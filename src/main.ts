@@ -1966,7 +1966,7 @@ if(new URLSearchParams(location.search).get('e2e')==='1'){
  (window as Window&{__mahdjebE2E?:{getState:()=>unknown;startTestOrder:()=>void;spawnTestDirt:()=>void;getCleaningDirtCount:()=>number}}).__mahdjebE2E={
   getState:()=>({started,enteringShop,customers:customers.length,currentCustomer:!!currentCustomer,orderAccepted,gameStep,applicant:!!applicant,staff:staffMembers.map(worker=>({role:worker.role,taskStage:worker.taskStage,taskLabel:worker.taskLabel}))}),
   startTestOrder:()=>{enteringShop=false;started=true;player.position.copy(shopEntryTarget);startScreen.classList.add('hidden');if(!customers.length)spawnCustomer();const customer=customers[0];if(customer){customer.group.position.copy(customer.target);customer.state='waiting';openOrderDialogue(customer);}},
-  spawnTestDirt:()=>{enteringShop=false;started=true;player.position.copy(shopEntryTarget);startScreen.classList.add('hidden');cleaningDirt.forEach(patch=>patch.visible=false);cleaningDirt[0].visible=true;staffMembers.filter(worker=>worker.role==='عامل النظافة').forEach(worker=>{worker.taskTimer=1;worker.taskLabel='يتجه إلى بقعة على الأرض';});refreshManagement();},
+  spawnTestDirt:()=>{enteringShop=false;started=true;player.position.copy(shopEntryTarget);startScreen.classList.add('hidden');cleaningDirt.forEach(patch=>patch.visible=false);cleaningDirt[0].visible=true;staffMembers.filter(worker=>worker.role==='عامل النظافة').forEach(worker=>{worker.group.position.copy(cleanerTargets[0]).add(new THREE.Vector3(0,0,.35));worker.taskTimer=1;worker.taskLabel='يتجه إلى بقعة على الأرض';});refreshManagement();},
   getCleaningDirtCount:()=>cleaningDirt.filter(patch=>patch.visible).length
  };
 }
