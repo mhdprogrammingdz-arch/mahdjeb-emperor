@@ -1436,7 +1436,7 @@ function staffTaskSummary(worker:StaffMember){
  const stockLow=(Object.keys(ingredientStock) as IngredientId[]).some(id=>ingredientStock[id]<=3);
  const dirtIndex=cleaningDirt.findIndex(patch=>patch.visible);
  let state='جاهز للمهمة',priority='عادية',eta='دورية مستمرة';
- if(worker.taskStage==='orderPrep'||worker.taskStage==='orderPrepPickup'||worker.taskStage==='orderPrepReturn'){state='يجهز طلب الزبون الحالي';priority='عالية';}
+ if(worker.taskStage==='orderPrep'||worker.taskStage==='orderPrepPickup'||worker.taskStage==='orderPrepReturn'){state='يجهز طلب الزبون الحالي';priority='عالية';const rushBoost=staffRushMultiplier(worker);if(rushBoost>1)state+=' · تسريع تلقائي '+Math.round((rushBoost-1)*100)+'% بسبب طابور الزبائن';}
  else if(worker.role==='موظف التوصيل'){
   state=delivery.active?'يتابع التوصيل':delivery.pending?'طلب توصيل ينتظر السائق':'يراقب صندوق التوصيل';
   if(delivery.pending&&!delivery.active)priority='عالية';
