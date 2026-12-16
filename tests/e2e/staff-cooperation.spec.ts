@@ -40,7 +40,8 @@ test('shop starts and the buyer and assistant chef cooperate on a customer order
   await expect(staffCards.nth(0).locator('.staff-task-meta')).toContainText('أولوية عالية');
   await expect(staffCards.nth(1).locator('.staff-task-meta')).toContainText('أولوية عالية');
   await expect(staffCards.nth(0).locator('.staff-task-meta')).toContainText('يجمع المكونات');
-  await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staff.find((worker: any) => worker.role === 'موظف المشتريات')?.taskStage), { timeout: 35_000 }).toBe('toMarket');
+  await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staffOrderPrepActive), { timeout: 60_000 }).toBe(false);
+  await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staff.find((worker: any) => worker.role === 'موظف المشتريات')?.taskStage), { timeout: 15_000 }).toBe('toMarket');
 
   expect(pageErrors, 'The game should not throw uncaught browser errors').toEqual([]);
 });
