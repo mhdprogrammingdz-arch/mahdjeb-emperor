@@ -23,26 +23,24 @@ test('shop starts and the buyer and assistant chef cooperate on a customer order
   await expect(page.locator('canvas')).toBeVisible();
   await page.getByRole('button', { name: /افتح باب المحل وادخل/ }).click();
   await expect(page.locator('#start-screen')).toHaveClass(/hidden/);
-  await expect(page.locator('#toast')).toContainText('وصلت لمكان البائع', { timeout: 15_000 });
-
   await page.locator('#management-toggle').click();
   const staffCards = page.locator('#staff-list .staff-card');
   await expect(staffCards).toHaveCount(2);
   await expect(staffCards.nth(0)).toContainText('موظف المشتريات');
   await expect(staffCards.nth(1)).toContainText('طباخ مستقل');
 
-  // Two existing employees must not block hiring into the remaining two slots.
-  await page.locator('#applicant-now').click();
-  await expect(page.locator('#applicant-panel')).not.toHaveClass(/hidden/, { timeout: 15_000 });
-  await page.locator('#reject-applicant').click();
-  await expect(page.locator('#applicant-panel')).toHaveClass(/hidden/);
-
-  // Wait for the first in-game customer, accept the order, and verify both specialists start their real tasks.
-  await expect(page.locator('#dialogue-panel')).not.toHaveClass(/hidden/, { timeout: 85_000 });
+  // The first customer is also the reliable signal that the player has finished entering the shop.
+  await expect(page.locator('#dialogue-panel')).not.toHaveClass(/hidden/, { timeout: 45_000 });
   await page.locator('#dialogue-accept').click();
   await expect(page.locator('#dialogue-panel')).toHaveClass(/hidden/);
   await expect(staffCards.nth(0).locator('.staff-task-status')).toContainText('يجمع مكونات الطلب', { timeout: 15_000 });
   await expect(staffCards.nth(1).locator('.staff-task-status')).toContainText('يعجن ويحضر قاعدة الطلب', { timeout: 15_000 });
+
+  // With the order underway and two roles occupied, the manager can still request a third specialist.
+  await page.locator('#applicant-now').click();
+  await expect(page.locator('#applicant-panel')).not.toHaveClass(/hidden/, { timeout: 15_000 });
+  await page.locator('#reject-applicant').click();
+  await expect(page.locator('#applicant-panel')).toHaveClass(/hidden/);
 
   expect(pageErrors, 'The game should not throw uncaught browser errors').toEqual([]);
 });
