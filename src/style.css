@@ -631,3 +631,10 @@ button{margin:8px 0;padding:10px 20px;font-size:13px}
 .staff-skill-meter{height:6px;overflow:hidden;border-radius:20px;background:#ffffff18;border:1px solid #d8a85b33}
 .staff-skill-fill{display:block;height:100%;width:0;border-radius:20px;background:linear-gradient(90deg,#a66b37,#f4cf76);box-shadow:0 0 8px #f4cf7655;transition:width .25s ease}
 .staff-shift-meta{direction:rtl}
+
+
+/* Department head and team coordination */
+.staff-leadership-meta{direction:rtl;color:#a9d6ff;font-size:10px;font-weight:850;line-height:1.5}
+.staff-supervisor-button{flex-basis:100%;background:linear-gradient(135deg,#76551d,#b7893b)!important;color:#fff3cf!important;border:1px solid #f2cf7b66!important}
+.staff-supervisor-button:disabled{opacity:.4;filter:saturate(.45);cursor:not-allowed}
+.staff-actions{flex-wrap:wrap}

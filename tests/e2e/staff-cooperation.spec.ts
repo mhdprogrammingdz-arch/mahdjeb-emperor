@@ -386,3 +386,49 @@ test('experienced buyer receives supplier discounts on real restock costs', asyn
   await expect(page.locator('#staff-list .staff-card .staff-skill-meta')).toContainText('خصم مورد 8%');
   expect(pageErrors, 'Buyer skill discounts should not cause browser errors').toEqual([]);
 });
+
+test('experienced department heads coordinate their team and keep the role after reload', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.addInitScript(() => {
+    localStorage.setItem('mahjouba-simulator-save-v1', JSON.stringify({
+      money: 100000, reputation: 100, completed: 0, xp: 0, level: 1,
+      staff: [
+        { name: 'رئيس قسم النظافة', role: 'عامل النظافة', morale: 100, experience: 150 },
+        { name: 'عامل المطبخ', role: 'طباخ مستقل', morale: 100, experience: 0 }
+      ]
+    }));
+  });
+  const baseUrl = process.env.PLAYWRIGHT_TEST_BASE_URL || 'https://mhdprogrammingdz-arch.github.io/mahdjeb-emperor/';
+  await page.goto(baseUrl + (baseUrl.includes('?') ? '&' : '?') + 'e2e=1');
+  await expect(page.locator('canvas')).toBeVisible();
+  await page.getByRole('button', { name: /افتح باب المحل وادخل/ }).click();
+  await expect(page.locator('#start-screen')).toHaveClass(/hidden/);
+  await page.locator('#management-toggle').click();
+
+  const cards = page.locator('#staff-list .staff-card');
+  const leaderCard = cards.nth(0);
+  const teammateCard = cards.nth(1);
+  const before = await page.evaluate(() => (window as any).__mahdjebE2E.getState().staff[1].workRate);
+  await expect(leaderCard.locator('.staff-supervisor-button')).toBeEnabled();
+  await teammateCard.locator('.staff-supervisor-button').click();
+  await expect(teammateCard.locator('.staff-supervisor-button')).toBeDisabled();
+
+  await leaderCard.locator('.staff-supervisor-button').click();
+  let state = await page.evaluate(() => (window as any).__mahdjebE2E.getState());
+  expect(state.staff[0].isSupervisor).toBe(true);
+  expect(state.staff[1].isSupervisor).toBe(false);
+  expect(state.staff[1].leadershipBonus).toBeCloseTo(0.05, 5);
+  expect(state.staff[1].workRate / before).toBeCloseTo(1.05, 2);
+  await expect(leaderCard.locator('.staff-supervisor-button')).toContainText('إعفاء من رئاسة القسم');
+  await expect(teammateCard.locator('.staff-leadership-meta')).toContainText('تنسيق +5%');
+
+  await page.reload();
+  await expect(page.locator('canvas')).toBeVisible();
+  await page.getByRole('button', { name: /افتح باب المحل وادخل/ }).click();
+  await page.locator('#management-toggle').click();
+  state = await page.evaluate(() => (window as any).__mahdjebE2E.getState());
+  expect(state.staff[0].isSupervisor).toBe(true);
+  expect(state.staff[1].leadershipBonus).toBeCloseTo(0.05, 5);
+  expect(pageErrors, 'Department head coordination should persist without browser errors').toEqual([]);
+});
