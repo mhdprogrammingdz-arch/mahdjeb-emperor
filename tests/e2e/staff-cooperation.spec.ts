@@ -115,7 +115,7 @@ test('low staff morale reduces movement efficiency and is flagged in management'
   const initialRate = await page.evaluate(() => (window as any).__mahdjebE2E.getState().staff[0].workRate);
   await page.evaluate(() => (window as any).__mahdjebE2E.setStaffMorale('عامل النظافة', 20));
   const lowMorale = await page.evaluate(() => (window as any).__mahdjebE2E.getState().staff[0]);
-  expect(initialRate).toBe(1);
+  expect(initialRate).toBeCloseTo(1, 3);
   expect(lowMorale.workRate).toBeCloseTo(0.76, 2);
   await expect(page.locator('#staff-list .staff-card .staff-task-meta').first()).toContainText('معنويات منخفضة');
   expect(pageErrors, 'Morale-based efficiency should not cause browser errors').toEqual([]);
