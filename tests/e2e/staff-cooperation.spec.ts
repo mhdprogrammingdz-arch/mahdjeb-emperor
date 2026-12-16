@@ -66,6 +66,7 @@ test('the cleaner walks to visible floor dirt and removes it', async ({ page }) 
   const cleaner = page.locator('#staff-list .staff-card').first();
   await expect(cleaner).toContainText('عامل النظافة');
   await page.evaluate(() => (window as any).__mahdjebE2E.spawnTestDirt());
+  await expect(cleaner.locator('.staff-rest-button')).toBeDisabled();
   await expect(cleaner.locator('.staff-task-status')).toContainText('أولوية عاجلة: يتجه لتنظيف بقعة', { timeout: 15_000 });
   await expect(cleaner.locator('.staff-task-meta')).toContainText('أولوية عالية');
   await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getCleaningDirtCount()), { timeout: 20_000 }).toBe(0);
@@ -195,4 +196,33 @@ test('the manager can send an idle employee to the rest corner', async ({ page }
   await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staff[0].restTimer), { timeout: 5_000 }).toBeGreaterThan(0);
   await expect(restButton).toBeDisabled();
   expect(pageErrors, 'Manual staff rest should not cause browser errors').toEqual([]);
+});
+
+
+test('the manager can send an idle employee to a proper rest break', async ({ page }) => {
+  test.setTimeout(90_000);
+  const pageErrors: string[] = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.addInitScript(() => {
+    localStorage.setItem('mahjouba-simulator-save-v1', JSON.stringify({
+      money: 100000, reputation: 100, completed: 0, xp: 0, level: 1,
+      staff: [{ name: 'عامل راحة يدوي', role: 'عامل النظافة', morale: 100, fatigue: 0 }]
+    }));
+  });
+  const baseUrl = process.env.PLAYWRIGHT_TEST_BASE_URL || 'https://mhdprogrammingdz-arch.github.io/mahdjeb-emperor/';
+  await page.goto(baseUrl + (baseUrl.includes('?') ? '&' : '?') + 'e2e=1');
+  await expect(page.locator('canvas')).toBeVisible();
+  await page.getByRole('button', { name: /افتح باب المحل وادخل/ }).click();
+  await expect(page.locator('#start-screen')).toHaveClass(/hidden/);
+  await page.evaluate(() => (window as any).__mahdjebE2E.startSimulation());
+  await page.locator('#management-toggle').click();
+  const card = page.locator('#staff-list .staff-card').first();
+  const restButton = card.locator('.staff-rest-button');
+  await expect(restButton).toBeEnabled();
+  await restButton.click();
+  await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staff[0].restTimer), { timeout: 8_000 }).toBeGreaterThan(0);
+  await expect(card.locator('.staff-task-status')).toContainText('استراحة', { timeout: 8_000 });
+  await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staff[0].restTimer), { timeout: 45_000 }).toBe(0);
+  await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staff[0].fatigue), { timeout: 5_000 }).toBeLessThan(70);
+  expect(pageErrors, 'Manual staff rest should not cause uncaught browser errors').toEqual([]);
 });
