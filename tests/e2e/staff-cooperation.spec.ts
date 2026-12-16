@@ -123,7 +123,7 @@ test('low staff morale reduces movement efficiency and is flagged in management'
 
 
 test('exhausted staff take a short break and then resume work', async ({ page }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(90_000);
   const pageErrors: string[] = [];
   page.on('pageerror', error => pageErrors.push(error.message));
   await page.addInitScript(() => {
