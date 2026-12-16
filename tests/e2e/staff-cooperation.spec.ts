@@ -87,6 +87,7 @@ test('the buyer immediately prioritizes affordable low stock', async ({ page }) 
   await expect(page.locator('canvas')).toBeVisible();
   await page.getByRole('button', { name: /افتح باب المحل وادخل/ }).click();
   await expect(page.locator('#start-screen')).toHaveClass(/hidden/);
+  await page.evaluate(() => (window as any).__mahdjebE2E.startSimulation());
   await page.locator('#management-toggle').click();
   await page.evaluate(() => (window as any).__mahdjebE2E.setStaffRoutineStage('موظف المشتريات', 'idle'));
   await page.evaluate(() => (window as any).__mahdjebE2E.setIngredientStock('flour', 2));
