@@ -1951,6 +1951,9 @@ camera.position.set(0,4.8,19.2);
 orbit.target.set(0,1.2,10.5);
 camera.updateProjectionMatrix();
 orbit.update();
+if(new URLSearchParams(location.search).get('e2e')==='1'){
+ (window as Window&{__mahdjebE2E?:()=>unknown}).__mahdjebE2E=()=>({started,enteringShop,customers:customers.length,currentCustomer:!!currentCustomer,orderAccepted,gameStep,staff:staffMembers.map(worker=>({role:worker.role,taskStage:worker.taskStage,taskLabel:worker.taskLabel}))});
+}
 animate();
 
 window.addEventListener('resize',()=>{
