@@ -1432,14 +1432,30 @@ let activeDialogue=algerianDialogues[0];
 
 type StaffMember={id:number;name:string;role:string;group:THREE.Group;bubble:SpeechBubble;morale:number;target:THREE.Vector3;hitTimer:number;taskTimer:number;cleanIndex:number;taskLabel:string;taskStage:string};
 function staffTaskSummary(worker:StaffMember){
- const urgent=worker.taskStage==='orderPrep'||worker.taskStage==='orderPrepPickup'||worker.taskStage==='orderPrepReturn';
- let state='جاهز للمهمة',priority='عادية',eta='مستمر';
- if(urgent){state='ينفذ طلب الزبون';priority='عالية';}
- else if(worker.role==='موظف التوصيل'){state=delivery.active?'يتابع التوصيل':delivery.pending?'طلب توصيل ينتظر':'مراقبة الطلبات';priority=delivery.pending?'عالية':'عادية';}
- else if(worker.role==='موظف المشتريات'){state=worker.taskStage==='toMarket'?'يتسوق':worker.taskStage==='toShop'?'يرجع بالمشتريات':'يراجع المخزون';priority=worker.taskStage==='toMarket'?'عالية':'عادية';}
- else if(worker.role==='عامل النظافة'){state=cleaningDirt.some(patch=>patch.visible)?'ينظف المحل':'دورية نظافة';}
- else if(worker.role==='طباخ مستقل'){state=worker.taskStage==='cooking'?'يطبخ دفعة مستقلة':'جاهز للمساندة';}
- if(worker.taskStage!=='idle'&&worker.taskTimer>0)eta='حوالي '+Math.max(1,Math.ceil(worker.taskTimer))+' ث';
+ const stockLow=(Object.keys(ingredientStock) as IngredientId[]).some(id=>ingredientStock[id]<=3);
+ const dirtIndex=cleaningDirt.findIndex(patch=>patch.visible);
+ let state='جاهز للمهمة',priority='عادية',eta='دورية مستمرة';
+ if(worker.taskStage==='orderPrep'||worker.taskStage==='orderPrepPickup'||worker.taskStage==='orderPrepReturn'){state='يجهز طلب الزبون الحالي';priority='عالية';}
+ else if(worker.role==='موظف التوصيل'){
+  state=delivery.active?'يتابع التوصيل':delivery.pending?'طلب توصيل ينتظر السائق':'يراقب صندوق التوصيل';
+  if(delivery.pending&&!delivery.active)priority='عالية';
+  if(delivery.active)eta='باقي '+Math.max(1,Math.ceil(delivery.timeLeft))+' ث للتوصيل';
+ }
+ else if(worker.role==='موظف المشتريات'){
+  state=worker.taskStage==='toMarket'?'يتسوق لشراء النواقص':worker.taskStage==='toShop'?'يرجع بالمشتريات':stockLow?'يستعد لتعويض المخزون':'يراجع المخزون';
+  if(stockLow||worker.taskStage==='toMarket')priority='عالية';
+ }
+ else if(worker.role==='عامل النظافة'){
+  state=dirtIndex>=0?'ينظف بقعة ظاهرة':'دورية نظافة للمحل';
+  if(dirtIndex>=0)eta='ينهيها بعد الوصول والتنظيف';
+ }
+ else if(worker.role==='طباخ مستقل'){
+  state=worker.taskStage==='cooking'?'يطبخ دفعة مستقلة':'يرتب مطبخه الخاص';
+ }
+ if(worker.taskStage!=='idle'&&worker.taskTimer>0&&worker.role!=='موظف التوصيل'&&worker.role!=='عامل النظافة')eta='حوالي '+Math.max(1,Math.ceil(worker.taskTimer))+' ث';
+ if(worker.taskStage==='orderPrepPickup')eta='يجمع المكونات ثم ينقلها';
+ if(worker.taskStage==='orderPrepReturn')eta='في طريقه إلى المطبخ';
+ if(worker.taskStage==='toMarket')eta='شراء النواقص والعودة';
  return {state,priority,eta};
 }
 type Applicant={name:string;role:string;group:THREE.Group;bubble:SpeechBubble;target:THREE.Vector3};
