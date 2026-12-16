@@ -5,6 +5,7 @@ test('shop starts and the buyer and assistant chef cooperate on a customer order
   const pageErrors: string[] = [];
 
   page.on('pageerror', error => pageErrors.push(error.message));
+  await page.clock.install();
   await page.addInitScript(() => {
     localStorage.setItem('mahjouba-simulator-save-v1', JSON.stringify({
       money: 100000,
@@ -24,6 +25,7 @@ test('shop starts and the buyer and assistant chef cooperate on a customer order
   await expect(page.locator('canvas')).toBeVisible();
   await page.getByRole('button', { name: /افتح باب المحل وادخل/ }).click();
   await expect(page.locator('#start-screen')).toHaveClass(/hidden/);
+  await page.clock.runFor(15_000);
   await page.locator('#management-toggle').click();
   const staffCards = page.locator('#staff-list .staff-card');
   await expect(staffCards).toHaveCount(2);
@@ -36,12 +38,14 @@ test('shop starts and the buyer and assistant chef cooperate on a customer order
   await expect(page.locator('#dialogue-panel')).not.toHaveClass(/hidden/, { timeout: 25_000 });
   await page.locator('#dialogue-accept').click();
   await expect(page.locator('#dialogue-panel')).toHaveClass(/hidden/);
+  await page.clock.runFor(1_000);
   await expect(staffCards.nth(0).locator('.staff-task-status')).toContainText('يجمع مكونات الطلب', { timeout: 15_000 });
   await expect(staffCards.nth(1).locator('.staff-task-status')).toContainText('يعجن ويحضر قاعدة الطلب', { timeout: 15_000 });
 
   // With the order underway and two roles occupied, the manager can still request a third specialist.
   await page.locator('#applicant-now').click();
-  await expect(page.locator('#applicant-panel')).not.toHaveClass(/hidden/, { timeout: 15_000 });
+  await page.clock.runFor(6_000);
+  await expect(page.locator('#applicant-panel')).not.toHaveClass(/hidden/, { timeout: 5_000 });
   await page.locator('#reject-applicant').click();
   await expect(page.locator('#applicant-panel')).toHaveClass(/hidden/);
 
