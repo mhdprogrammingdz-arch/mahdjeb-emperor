@@ -300,9 +300,12 @@ test('employee shifts rotate breaks and defer anyone with urgent work', async ({
   await expect(page.locator('#staff-list .staff-card').first().locator('.staff-shift-meta')).toContainText('استراحة الوردية');
 
   await page.evaluate(() => (window as any).__mahdjebE2E.finishStaffRest('موظف المشتريات'));
-  await page.evaluate(() => (window as any).__mahdjebE2E.spawnTestDirt());
-  await page.evaluate(() => (window as any).__mahdjebE2E.runStaffShiftScheduler());
-  state = await page.evaluate(() => (window as any).__mahdjebE2E.getState());
+  state = await page.evaluate(() => {
+    const game = (window as any).__mahdjebE2E;
+    game.spawnTestDirt();
+    game.runStaffShiftScheduler();
+    return game.getState();
+  });
   expect(state.staff[1].shiftBreakPending).toBe(true);
   expect(state.staff[1].restTimer).toBe(0);
 
