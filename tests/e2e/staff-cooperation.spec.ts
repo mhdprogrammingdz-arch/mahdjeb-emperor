@@ -40,3 +40,28 @@ test('shop starts and the buyer and assistant chef cooperate on a customer order
 
   expect(pageErrors, 'The game should not throw uncaught browser errors').toEqual([]);
 });
+
+
+test('the cleaner walks to visible floor dirt and removes it', async ({ page }) => {
+  test.setTimeout(90_000);
+  const pageErrors: string[] = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.addInitScript(() => {
+    localStorage.setItem('mahjouba-simulator-save-v1', JSON.stringify({
+      money: 100000, reputation: 100, completed: 0, xp: 0, level: 1,
+      staff: [{ name: 'عامل النظافة للاختبار', role: 'عامل النظافة', morale: 100 }]
+    }));
+  });
+  const baseUrl = process.env.PLAYWRIGHT_TEST_BASE_URL || 'https://mhdprogrammingdz-arch.github.io/mahdjeb-emperor/';
+  await page.goto(baseUrl + (baseUrl.includes('?') ? '&' : '?') + 'e2e=1');
+  await expect(page.locator('canvas')).toBeVisible();
+  await page.getByRole('button', { name: /افتح باب المحل وادخل/ }).click();
+  await expect(page.locator('#start-screen')).toHaveClass(/hidden/);
+  await page.locator('#management-toggle').click();
+  const cleaner = page.locator('#staff-list .staff-card').first();
+  await expect(cleaner).toContainText('عامل النظافة');
+  await page.evaluate(() => (window as any).__mahdjebE2E.spawnTestDirt());
+  await expect(cleaner.locator('.staff-task-status')).toContainText('ينظف بقعة', { timeout: 15_000 });
+  await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getCleaningDirtCount()), { timeout: 20_000 }).toBe(0);
+  expect(pageErrors, 'Cleaning should not cause uncaught browser errors').toEqual([]);
+});
