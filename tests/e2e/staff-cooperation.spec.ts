@@ -70,6 +70,8 @@ test('the cleaner walks to visible floor dirt and removes it', async ({ page }) 
   await expect(cleaner.locator('.staff-task-status')).toContainText('أولوية عاجلة: يتجه لتنظيف بقعة', { timeout: 15_000 });
   await expect(cleaner.locator('.staff-task-meta')).toContainText('أولوية عالية');
   await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getCleaningDirtCount()), { timeout: 20_000 }).toBe(0);
+  await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staff[0].experience), { timeout: 3_000 }).toBe(6);
+  await expect(cleaner.locator('.staff-skill-meta')).toContainText('6/60 خبرة');
   expect(pageErrors, 'Cleaning should not cause uncaught browser errors').toEqual([]);
 });
 
@@ -318,4 +320,42 @@ test('employee shifts rotate breaks and defer anyone with urgent work', async ({
   expect(state.staff[1].shiftBreakActive).toBe(true);
   expect(state.staff.filter((worker: any) => worker.restTimer > 0)).toHaveLength(1);
   expect(pageErrors, 'Shift rotation should preserve urgent cleaning and never overlap breaks').toEqual([]);
+});
+
+test('employee skill promotions increase work speed and persist after reload', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.addInitScript(() => {
+    localStorage.setItem('mahjouba-simulator-save-v1', JSON.stringify({
+      money: 100000, reputation: 100, completed: 0, xp: 0, level: 1,
+      staff: [{ name: 'عامل الترقية للاختبار', role: 'عامل النظافة', morale: 100, experience: 50 }]
+    }));
+  });
+  const baseUrl = process.env.PLAYWRIGHT_TEST_BASE_URL || 'https://mhdprogrammingdz-arch.github.io/mahdjeb-emperor/';
+  await page.goto(baseUrl + (baseUrl.includes('?') ? '&' : '?') + 'e2e=1');
+  await expect(page.locator('canvas')).toBeVisible();
+  await page.getByRole('button', { name: /افتح باب المحل وادخل/ }).click();
+  await expect(page.locator('#start-screen')).toHaveClass(/hidden/);
+  await page.locator('#management-toggle').click();
+  const card = page.locator('#staff-list .staff-card').first();
+  await expect(card.locator('.staff-skill-meta')).toContainText('المستوى 1 · 50/60 خبرة');
+  const initial = await page.evaluate(() => (window as any).__mahdjebE2E.getState().staff[0]);
+  expect(initial.workRate).toBeCloseTo(1, 3);
+
+  await page.evaluate(() => (window as any).__mahdjebE2E.awardStaffExperience('عامل النظافة', 10));
+  const promoted = await page.evaluate(() => (window as any).__mahdjebE2E.getState().staff[0]);
+  expect(promoted.experience).toBe(60);
+  expect(promoted.level).toBe(2);
+  expect(promoted.workRate).toBeCloseTo(1.035, 3);
+  await expect(card.locator('.staff-skill-meta')).toContainText('المستوى 2 · 0/90 خبرة');
+
+  await page.reload();
+  await expect(page.locator('canvas')).toBeVisible();
+  await page.getByRole('button', { name: /افتح باب المحل وادخل/ }).click();
+  await page.locator('#management-toggle').click();
+  const restored = await page.evaluate(() => (window as any).__mahdjebE2E.getState().staff[0]);
+  expect(restored.experience).toBe(60);
+  expect(restored.level).toBe(2);
+  expect(restored.workRate).toBeCloseTo(1.035, 3);
+  expect(pageErrors, 'Employee skill progression should persist without browser errors').toEqual([]);
 });

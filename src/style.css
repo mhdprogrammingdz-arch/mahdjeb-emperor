@@ -624,3 +624,10 @@ button{margin:8px 0;padding:10px 20px;font-size:13px}
 .staff-actions .staff-rest-button{border:1px solid #7dbd8b66;background:#1d4932;color:#d7ffe3}
 .staff-actions .staff-rest-button:disabled{opacity:.48;filter:saturate(.55);cursor:not-allowed}
 .staff-actions .staff-rest-button:not(:disabled):hover{background:#28613f}
+
+
+/* Employee skill progression */
+.staff-skill-meta{direction:rtl;color:#f1d69a;font-size:10px;font-weight:800;line-height:1.5}
+.staff-skill-meter{height:6px;overflow:hidden;border-radius:20px;background:#ffffff18;border:1px solid #d8a85b33}
+.staff-skill-fill{display:block;height:100%;width:0;border-radius:20px;background:linear-gradient(90deg,#a66b37,#f4cf76);box-shadow:0 0 8px #f4cf7655;transition:width .25s ease}
+.staff-shift-meta{direction:rtl}
