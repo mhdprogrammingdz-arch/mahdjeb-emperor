@@ -19,7 +19,8 @@ test('shop starts and the buyer and assistant chef cooperate on a customer order
     }));
   });
 
-  await page.goto(process.env.PLAYWRIGHT_TEST_BASE_URL || 'https://mhdprogrammingdz-arch.github.io/mahdjeb-emperor/');
+  const baseUrl = process.env.PLAYWRIGHT_TEST_BASE_URL || 'https://mhdprogrammingdz-arch.github.io/mahdjeb-emperor/';
+  await page.goto(baseUrl + (baseUrl.includes('?') ? '&' : '?') + 'e2e=1');
   await expect(page.locator('canvas')).toBeVisible();
   await page.getByRole('button', { name: /افتح باب المحل وادخل/ }).click();
   await expect(page.locator('#start-screen')).toHaveClass(/hidden/);
@@ -29,8 +30,10 @@ test('shop starts and the buyer and assistant chef cooperate on a customer order
   await expect(staffCards.nth(0)).toContainText('موظف المشتريات');
   await expect(staffCards.nth(1)).toContainText('طباخ مستقل');
 
+  await expect.poll(() => page.evaluate(() => Boolean((window as any).__mahdjebE2E?.().started)), { timeout: 20_000 }).toBe(true);
+  await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E?.().customers ?? 0), { timeout: 10_000 }).toBeGreaterThan(0);
   // The first customer is also the reliable signal that the player has finished entering the shop.
-  await expect(page.locator('#dialogue-panel')).not.toHaveClass(/hidden/, { timeout: 45_000 });
+  await expect(page.locator('#dialogue-panel')).not.toHaveClass(/hidden/, { timeout: 25_000 });
   await page.locator('#dialogue-accept').click();
   await expect(page.locator('#dialogue-panel')).toHaveClass(/hidden/);
   await expect(staffCards.nth(0).locator('.staff-task-status')).toContainText('يجمع مكونات الطلب', { timeout: 15_000 });
