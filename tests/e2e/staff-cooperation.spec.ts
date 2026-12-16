@@ -23,6 +23,7 @@ test('shop starts and the buyer and assistant chef cooperate on a customer order
   await expect(page.locator('canvas')).toBeVisible();
   await page.getByRole('button', { name: /افتح باب المحل وادخل/ }).click();
   await expect(page.locator('#start-screen')).toHaveClass(/hidden/);
+  await expect(page.locator('#toast')).toContainText('وصلت لمكان البائع', { timeout: 15_000 });
 
   await page.locator('#management-toggle').click();
   const staffCards = page.locator('#staff-list .staff-card');
