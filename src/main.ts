@@ -1952,7 +1952,10 @@ orbit.target.set(0,1.2,10.5);
 camera.updateProjectionMatrix();
 orbit.update();
 if(new URLSearchParams(location.search).get('e2e')==='1'){
- (window as Window&{__mahdjebE2E?:()=>unknown}).__mahdjebE2E=()=>({started,enteringShop,customers:customers.length,currentCustomer:!!currentCustomer,orderAccepted,gameStep,staff:staffMembers.map(worker=>({role:worker.role,taskStage:worker.taskStage,taskLabel:worker.taskLabel}))});
+ (window as Window&{__mahdjebE2E?:{getState:()=>unknown;startTestOrder:()=>void}}).__mahdjebE2E={
+  getState:()=>({started,enteringShop,customers:customers.length,currentCustomer:!!currentCustomer,orderAccepted,gameStep,staff:staffMembers.map(worker=>({role:worker.role,taskStage:worker.taskStage,taskLabel:worker.taskLabel}))}),
+  startTestOrder:()=>{enteringShop=false;started=true;player.position.copy(shopEntryTarget);startScreen.classList.add('hidden');if(!customers.length)spawnCustomer();const customer=customers[0];if(customer){customer.group.position.copy(customer.target);customer.state='arriving';}}
+ };
 }
 animate();
 
