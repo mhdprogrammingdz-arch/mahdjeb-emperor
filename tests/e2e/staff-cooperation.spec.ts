@@ -35,7 +35,7 @@ test('shop starts and the buyer and assistant chef cooperate on a customer order
   await page.locator('#dialogue-accept').click();
   await expect(page.locator('#dialogue-panel')).toHaveClass(/hidden/);
   await expect(staffCards.nth(0).locator('.staff-task-status')).toContainText('يجمع مكونات الطلب', { timeout: 15_000 });
-  await expect(staffCards.nth(1).locator('.staff-task-status')).toContainText('يعجن ويحضر قاعدة الطلب', { timeout: 15_000 });
+  await expect(staffCards.nth(1).locator('.staff-task-status')).toContainText('يعجن ويحضر قاعدة طلب الزبون', { timeout: 15_000 });
 
 
   expect(pageErrors, 'The game should not throw uncaught browser errors').toEqual([]);
