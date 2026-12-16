@@ -45,4 +45,4 @@ jobs:
       - name: Test the game in Chromium
         run: npx playwright test
         env:
-          PLAYWRIGHT_TEST_BASE_URL: ${{ github.event_name == 'deployment_status' && github.event.deployment_status.target_url || 'http://127.0.0.1:4173/mahdjeb-emperor/' }}
+          PLAYWRIGHT_TEST_BASE_URL: ${{ github.event_name == 'deployment_status' && 'https://mhdprogrammingdz-arch.github.io/mahdjeb-emperor/' || 'http://127.0.0.1:4173/mahdjeb-emperor/' }}
