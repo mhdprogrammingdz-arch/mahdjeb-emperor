@@ -294,6 +294,9 @@ test('employee shifts rotate breaks and defer anyone with urgent work', async ({
   expect(state.staff[0].restTimer).toBeGreaterThan(0);
   expect(state.staff[1].shiftBreakPending).toBe(true);
   expect(state.staff[1].restTimer).toBe(0);
+  const cleanerCard = page.locator('#staff-list .staff-card').nth(1);
+  await expect(cleanerCard.locator('.staff-rest-button')).toBeDisabled();
+  await expect(cleanerCard.locator('.staff-rest-button')).toContainText('الاستراحة مشغولة');
   await expect(page.locator('#staff-list .staff-card').first().locator('.staff-shift-meta')).toContainText('استراحة الوردية');
 
   await page.evaluate(() => (window as any).__mahdjebE2E.finishStaffRest('موظف المشتريات'));
