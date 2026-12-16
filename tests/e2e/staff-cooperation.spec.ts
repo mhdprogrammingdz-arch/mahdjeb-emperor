@@ -359,3 +359,30 @@ test('employee skill promotions increase work speed and persist after reload', a
   expect(restored.workRate).toBeCloseTo(1.035, 3);
   expect(pageErrors, 'Employee skill progression should persist without browser errors').toEqual([]);
 });
+
+
+test('experienced buyer receives supplier discounts on real restock costs', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.addInitScript(() => {
+    localStorage.setItem('mahjouba-simulator-save-v1', JSON.stringify({
+      money: 100000, reputation: 100, completed: 0, xp: 0, level: 1,
+      staff: [{ name: 'مسؤول مشتريات خبير', role: 'موظف المشتريات', morale: 100, experience: 420 }]
+    }));
+  });
+  const baseUrl = process.env.PLAYWRIGHT_TEST_BASE_URL || 'https://mhdprogrammingdz-arch.github.io/mahdjeb-emperor/';
+  await page.goto(baseUrl + (baseUrl.includes('?') ? '&' : '?') + 'e2e=1');
+  await expect(page.locator('canvas')).toBeVisible();
+  await page.getByRole('button', { name: /افتح باب المحل وادخل/ }).click();
+  await expect(page.locator('#start-screen')).toHaveClass(/hidden/);
+  await page.locator('#management-toggle').click();
+
+  const state = await page.evaluate(() => (window as any).__mahdjebE2E.getState().staff[0]);
+  expect(state.level).toBe(5);
+  expect(state.purchaseDiscount).toBeCloseTo(0.08, 5);
+  const quote = await page.evaluate(() => (window as any).__mahdjebE2E.getStaffPurchaseQuote('موظف المشتريات', ['flour']));
+  expect(quote.discount).toBeCloseTo(0.08, 5);
+  expect(quote.cost).toBe(166);
+  await expect(page.locator('#staff-list .staff-card .staff-skill-meta')).toContainText('خصم مورد 8%');
+  expect(pageErrors, 'Buyer skill discounts should not cause browser errors').toEqual([]);
+});
