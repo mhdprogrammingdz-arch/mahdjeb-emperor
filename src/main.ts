@@ -1990,10 +1990,10 @@ orbit.target.set(0,1.2,10.5);
 camera.updateProjectionMatrix();
 orbit.update();
 if(new URLSearchParams(location.search).get('e2e')==='1'){
- (window as Window&{__mahdjebE2E?:{getState:()=>unknown;startTestOrder:()=>void;spawnTestDirt:()=>void;getCleaningDirtCount:()=>number;setStaffRoutineStage:(role:string,stage:string)=>void;setIngredientStock:(id:string,amount:number)=>void}}).__mahdjebE2E={
+ (window as Window&{__mahdjebE2E?:{getState:()=>unknown;startTestOrder:()=>void;spawnTestDirt:()=>void;getCleaningDirtCount:()=>number;setStaffRoutineStage:(role:string,stage:string)=>void;setIngredientStock:(id:IngredientId,amount:number)=>void}}).__mahdjebE2E={
   getState:()=>({started,enteringShop,customers:customers.length,currentCustomer:!!currentCustomer,orderAccepted,gameStep,applicant:!!applicant,staff:staffMembers.map(worker=>({role:worker.role,taskStage:worker.taskStage,taskLabel:worker.taskLabel,resumeTaskStage:worker.resumeTaskStage}))}),
   setStaffRoutineStage:(role,stage)=>{const worker=staffMembers.find(item=>item.role===role);if(worker){worker.taskStage=stage;worker.taskTimer=90;worker.taskLabel='مهمة اختبار قابلة للاستئناف';}},
-  setIngredientStock:(id,amount)=>{if(Object.prototype.hasOwnProperty.call(ingredientStock,id)){ingredientStock[id]=Math.max(0,amount);saveGameState();refreshManagement();}},
+  setIngredientStock:(id,amount)=>{ingredientStock[id]=Math.max(0,amount);saveGameState();refreshManagement();},
   startTestOrder:()=>{enteringShop=false;started=true;player.position.copy(shopEntryTarget);startScreen.classList.add('hidden');if(!customers.length)spawnCustomer();const customer=customers[0];if(customer){customer.group.position.copy(customer.target);customer.state='waiting';openOrderDialogue(customer);}},
   spawnTestDirt:()=>{enteringShop=false;started=true;player.position.copy(shopEntryTarget);startScreen.classList.add('hidden');cleaningDirt.forEach(patch=>patch.visible=false);cleaningDirt[0].visible=true;staffMembers.filter(worker=>worker.role==='عامل النظافة').forEach(worker=>{worker.group.position.copy(cleanerTargets[0]).add(new THREE.Vector3(0,0,.35));worker.taskTimer=1;worker.taskLabel='يتجه إلى بقعة على الأرض';});refreshManagement();},
   getCleaningDirtCount:()=>cleaningDirt.filter(patch=>patch.visible).length
