@@ -2500,7 +2500,7 @@ function refreshDailyMissionPanel(){
  dailyMissionWidget.classList.toggle('hidden',!started);
  dailyMissionToggle.querySelector('#daily-mission-count')!.textContent=count+'/3';
  plazaResidents.forEach(resident=>{const done=dailyMissions.completed.includes(resident.id),active=dailyMissions.activeId===resident.id;resident.marker.visible=!done;resident.ring.visible=!done;resident.marker.scale.setScalar(active?1.02:.72);});
- plazaTrash.forEach((item,index)=>{const alreadyCounted=(dailyMissions.activeId==='cleanup'||dailyMissions.completed.includes('cleanup'))&&index<dailyMissions.litterCollected;item.group.visible=item.active&&!alreadyCounted;});
+ plazaTrash.forEach((item,index)=>{if(dailyMissions.activeId==='cleanup')item.active=index>=dailyMissions.litterCollected;else if(dailyMissions.completed.includes('cleanup'))item.active=false;else item.active=true;item.group.visible=item.active;});
  parcelPickup.visible=dailyMissions.activeId==='parcel'&&!dailyMissions.parcelPicked;
  carriedParcel.visible=dailyMissions.activeId==='parcel'&&dailyMissions.parcelPicked;
  dailyMissionList.innerHTML='';
