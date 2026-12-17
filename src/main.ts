@@ -2554,7 +2554,7 @@ function updatePlazaResidents(dt:number){
   resident.marker.position.y=3.08+Math.sin(phase)*.11;
   (resident.marker.material as THREE.SpriteMaterial).opacity=dailyMissions.completed.includes(resident.id)?.18:.82+.14*Math.sin(phase*1.7);
   resident.group.position.y=Math.sin(phase*.6)*.012;
-  resident.ring.material.opacity=dailyMissions.activeId===resident.id?.9:.5+.18*Math.sin(phase);
+  (resident.ring.material as THREE.MeshBasicMaterial).opacity=dailyMissions.activeId===resident.id?.9:.5+.18*Math.sin(phase);
  });
 }
 function handleDailyMissionInteraction(){
