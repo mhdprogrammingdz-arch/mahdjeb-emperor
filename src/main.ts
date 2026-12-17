@@ -2134,7 +2134,7 @@ type TastingVisitor={group:THREE.Group;bubble:SpeechBubble;phase:'approach'|'tas
 type TastingCampaign={active:boolean;timeLeft:number;nextVisitorIn:number;spawned:number;served:number;score:number;visitors:TastingVisitor[]};
 let tastingCampaign:TastingCampaign|null=null;
 let tastingVisitorSequence=0;
-let lastTastingScore=0;
+let lastTastingScore=0,lastTastingServed=0;
 function tastingNeeds(){return {flour:3,oil:3,onion:3,tomato:3,pepper:3} as Partial<Record<IngredientId,number>>;}
 function startTastingCampaign(){
  if(tastingCampaign?.active){showToast('الزوار راهُم يتذوقوا؛ استنى اكتمال الحملة.');return;}
@@ -2153,6 +2153,9 @@ function startTastingCampaign(){
 function finishTastingCampaign(){
  const campaign=tastingCampaign;if(!campaign)return;
  const served=campaign.served,average=served?campaign.score/served:0,lastScore=campaign.score;
+ lastTastingServed=served;
+ campaign.visitors.forEach(visitor=>{scene.remove(visitor.group);visitor.bubble.sprite.visible=false;});
+ campaign.visitors.length=0;
  tastingCampaign=null;tastingGlow.intensity=0;tastingTrays.forEach(tray=>tray.visible=false);
  lastTastingScore=lastScore;
  if(served){
@@ -2207,7 +2210,7 @@ function updateTastingCampaign(dt:number){
    }else{scene.remove(visitor.group);visitor.bubble.sprite.visible=false;campaign.visitors.splice(campaign.visitors.indexOf(visitor),1);}
   }
  }
- if(campaign.served>=3||campaign.timeLeft<=0)finishTastingCampaign();
+ if((campaign.served>=3&&campaign.visitors.length===0)||campaign.timeLeft<=0)finishTastingCampaign();
 }
 const streetWalkers:THREE.Group[]=[];
 function createStreetWalker(x:number,z:number,shirtColor:string,phase:number){
@@ -2367,7 +2370,7 @@ if(new URLSearchParams(location.search).get('e2e')==='1'){
   setWorldClock:(hour,minute=0)=>{const clamped=Math.max(6,Math.min(22,Math.floor(hour)))+(Math.max(0,Math.min(59,Math.floor(minute)))/60);worldDayElapsed=Math.max(0,Math.min(359.9,(clamped-6)/17*360));updateWorldEnvironment(0);},
   setWorldWeather:(weather)=>{worldWeather=weather;worldWeatherTimer=999;updateWorldEnvironment(0);},
   moveToTastingStand:()=>{enteringShop=false;started=true;player.position.copy(tastingStandPosition);startScreen.classList.add('hidden');},
-  getWorldState:()=>({day:worldDay,time:getWorldTimeText(),phase:getWorldPhase(),weather:worldWeather,demandFactor:getWorldDemandFactor(),deliveryFactor:getDeliveryDemandFactor(),trafficCars:neighborhoodTraffic.length,tastingActive:!!tastingCampaign?.active,tastingServed:tastingCampaign?.served??0,tastingSpawned:tastingCampaign?.spawned??0,tastingVisitors:tastingCampaign?.visitors.length??0,lastTastingScore}),
+  getWorldState:()=>({day:worldDay,time:getWorldTimeText(),phase:getWorldPhase(),weather:worldWeather,demandFactor:getWorldDemandFactor(),deliveryFactor:getDeliveryDemandFactor(),trafficCars:neighborhoodTraffic.length,tastingActive:!!tastingCampaign?.active,tastingServed:tastingCampaign?.served??lastTastingServed,tastingSpawned:tastingCampaign?.spawned??0,tastingVisitors:tastingCampaign?.visitors.length??0,lastTastingScore}),
   getStaffPurchaseQuote:(role,ids)=>{const worker=staffMembers.find(item=>item.role===role||item.name===role);return worker?{discount:staffPurchaseDiscount(worker),cost:staffPurchaseCost(worker,ids)}:null;},
   finishStaffRest:(role)=>{const worker=staffMembers.find(item=>item.role===role);if(worker&&worker.restTimer>0){worker.group.position.copy(staffRestSpot);worker.fatigue=Math.max(0,worker.fatigue-worker.restTimer*5.5);completeStaffRest(worker);refreshManagement();}},
   
