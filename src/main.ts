@@ -244,6 +244,11 @@ box(scene,0,-.24,14,24,.15,7,mat('#77716a'));
 // Algerian neighborhood street outside the shop: road, pavements, homes and local storefronts.
 const streetAsphalt=mat('#34383a'),streetConcrete=mat('#a69d8d'),streetCurb=mat('#d4c9b5'),streetWhite=mat('#e7dfce');
 box(scene,0,-.31,43,15,.12,58,streetAsphalt,false);
+// Continue the asphalt road into the plaza entrance so there is no floating or untextured gap.
+box(scene,0,-.31,80,15,.12,16,streetAsphalt,false);
+box(scene,-9.1,-.22,80,3.2,.18,16,streetConcrete,false);
+box(scene,9.1,-.22,80,3.2,.18,16,streetConcrete,false);
+for(let z=73;z<=85;z+=4.2)box(scene,0,-.235,z,.14,.025,1.9,streetWhite,false);
 box(scene,-9.1,-.22,43,3.2,.18,58,streetConcrete,false);
 box(scene,9.1,-.22,43,3.2,.18,58,streetConcrete,false);
 box(scene,0,-.20,18.2,24,.16,1.2,streetCurb,false);
@@ -2495,7 +2500,7 @@ function refreshDailyMissionPanel(){
  dailyMissionWidget.classList.toggle('hidden',!started);
  dailyMissionToggle.querySelector('#daily-mission-count')!.textContent=count+'/3';
  plazaResidents.forEach(resident=>{const done=dailyMissions.completed.includes(resident.id),active=dailyMissions.activeId===resident.id;resident.marker.visible=!done;resident.ring.visible=!done;resident.marker.scale.setScalar(active?1.02:.72);});
- plazaTrash.forEach(item=>{item.group.visible=item.active;});
+ plazaTrash.forEach((item,index)=>{const alreadyCounted=(dailyMissions.activeId==='cleanup'||dailyMissions.completed.includes('cleanup'))&&index<dailyMissions.litterCollected;item.group.visible=item.active&&!alreadyCounted;});
  parcelPickup.visible=dailyMissions.activeId==='parcel'&&!dailyMissions.parcelPicked;
  carriedParcel.visible=dailyMissions.activeId==='parcel'&&dailyMissions.parcelPicked;
  dailyMissionList.innerHTML='';
