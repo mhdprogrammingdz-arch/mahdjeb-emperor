@@ -823,6 +823,7 @@ addStation('serve','الكاشير · بجانب الطاجين',1.25,-3.75,'ق�
 
 // Game state
 const SAVE_KEY='mahjouba-simulator-save-v1';
+const DAILY_MISSIONS_KEY=SAVE_KEY+'-daily-missions';
 const levelThresholds=[0,50,130,240,380,550,760,1000,1280,1600];
 const levelNames=['بداية الحومة','محل معروف','محبوب الزبائن','ملك المحاجب','مطعم الحومة','اسم مشهور','علامة محلية','إمبراطور المحاجب','أسطورة المدينة','الاسم الأول'];
 type CustomerProfile={visits:number;lastRating:number;totalSpent:number;points?:number;freeMeals?:number;prestigeVisits?:number};
@@ -859,7 +860,11 @@ function getWorldDemandFactor(){const phase=getWorldPhase();const factor=phase==
 function getDeliveryDemandFactor(){return (worldWeather==='rain'?1.18:1)*(getWorldPhase()==='evening'?1.08:1);}
 function getWorldTimeText(){const {hour,minute}=getWorldClock();return String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0');}
 const missionIds:DailyMissionId[]=['market','cleanup','parcel'];
-const savedMissions=savedGame.dailyMissions;
+function readDailyMissionSave():Partial<DailyMissionState>{
+ try{const raw=localStorage.getItem(DAILY_MISSIONS_KEY);if(raw){const value=JSON.parse(raw);if(value&&typeof value==='object')return value as Partial<DailyMissionState>;}}catch{}
+ return savedGame.dailyMissions??{};
+}
+const savedMissions=readDailyMissionSave();
 let dailyMissions:DailyMissionState={
  day:validNumber(savedMissions?.day,worldDay,1,9999),
  completed:Array.isArray(savedMissions?.completed)?[...new Set(savedMissions.completed.filter((id):id is DailyMissionId=>missionIds.includes(id as DailyMissionId)))]:[],
@@ -1484,7 +1489,7 @@ const clock=new THREE.Clock();
 const desiredCamera=new THREE.Vector3();
 
 function saveGameState(){
- try{const data:SavedGame={money,reputation,completed,xp,level:playerLevel,ingredientStock,equipmentLevel,helperLevel,dailyMissions:{...dailyMissions,completed:[...dailyMissions.completed]},worldDay,worldDayElapsed,worldWeather,shopUpgrades:[...purchasedShopUpgrades],staff:staffMembers.map(worker=>({name:worker.name,role:worker.role,morale:worker.morale,fatigue:worker.fatigue,experience:worker.experience,isSupervisor:worker.isSupervisor,shiftElapsed:worker.shiftElapsed,shiftBreaks:worker.shiftBreaks})),customerProfiles,finance,branch,empireBranches,competition,brand,delivery};localStorage.setItem(SAVE_KEY,JSON.stringify(data));}catch{showToast('تعذر حفظ التقدم على هذا الجهاز.');}
+ try{const data:SavedGame={money,reputation,completed,xp,level:playerLevel,ingredientStock,equipmentLevel,helperLevel,dailyMissions:{...dailyMissions,completed:[...dailyMissions.completed]},worldDay,worldDayElapsed,worldWeather,shopUpgrades:[...purchasedShopUpgrades],staff:staffMembers.map(worker=>({name:worker.name,role:worker.role,morale:worker.morale,fatigue:worker.fatigue,experience:worker.experience,isSupervisor:worker.isSupervisor,shiftElapsed:worker.shiftElapsed,shiftBreaks:worker.shiftBreaks})),customerProfiles,finance,branch,empireBranches,competition,brand,delivery};localStorage.setItem(SAVE_KEY,JSON.stringify(data));localStorage.setItem(DAILY_MISSIONS_KEY,JSON.stringify(dailyMissions));}catch{showToast('تعذر حفظ التقدم على هذا الجهاز.');}
 }
 function renderProgressCard(){
  let card=document.querySelector<HTMLElement>('#progress-card');
@@ -1616,7 +1621,7 @@ function staffTaskSummary(worker:StaffMember){
 }
 type Applicant={name:string;role:string;group:THREE.Group;bubble:SpeechBubble;target:THREE.Vector3};
 const staffMembers:StaffMember[]=[];
-let staffMeeting:{active:boolean;timeLeft:number;gatherElapsed:number;participantIds:number[];phase:'gathering'|'briefing'}|null=null;
+let staffMeeting:{active:boolean;timeLeft:number;gatherElapsed:number;startedAtMs:number;participantIds:number[];phase:'gathering'|'briefing'}|null=null;
 let staffOrderPrep:{active:boolean;ingredientsReady:boolean;doughReady:boolean;startedAt:number}|null=null;
 function beginStaffOrderPrep(){if(staffMeeting?.active)finishStaffMeeting(false);if(staffOrderPrep?.active)return;const buyer=staffMembers.find(worker=>worker.role==='موظف المشتريات'),cook=staffMembers.find(worker=>worker.role==='طباخ مستقل');if(!buyer&&!cook){prepareCookingScene();return;}staffOrderPrep={active:true,ingredientsReady:!buyer,doughReady:!cook,startedAt:clock.elapsedTime};
  [buyer,cook].forEach(worker=>{if(worker&&worker.restTimer>0){worker.restTimer=0;worker.fatigue=Math.min(worker.fatigue,75);}});[buyer,cook].forEach(worker=>{if(worker&&!['orderPrep','orderPrepPickup','orderPrepReturn'].includes(worker.taskStage)){worker.resumeTaskStage=worker.taskStage;worker.resumeTaskTimer=worker.taskTimer;}});if(buyer){buyer.taskStage='orderPrepPickup';buyer.taskTimer=0;buyer.taskLabel='يجمع مكونات الطلب الحالي';drawSpeechBubble(buyer.bubble,'نوقف المهمة الثانوية لحظة ونجهز طلب الزبون أولاً.');}if(cook){cook.taskStage='orderPrep';cook.taskTimer=7+Math.min(5,currentCustomer?.order.reduce((sum,line)=>sum+line.quantity,0)??1);cook.taskLabel='يحضّر عجينة الطلب في مطبخه المستقل';drawSpeechBubble(cook.bubble,'نخلي الدفعة الاحتياطية ونجهز طلب الزبون أولاً.');}refreshManagement();showToast('أولوية الفريق الآن لطلب الزبون؛ المهام الثانوية تستأنف بعده.');}
@@ -1765,7 +1770,7 @@ function staffMeetingTarget(worker:StaffMember){
 function startStaffMeeting(id:number){
  const reason=staffMeetingBlockReason(id);if(reason){showToast(reason);return;}
  const participants=staffMembers.slice();
- staffMeeting={active:true,timeLeft:6.5,gatherElapsed:0,participantIds:participants.map(worker=>worker.id),phase:'gathering'};
+ staffMeeting={active:true,timeLeft:6.5,gatherElapsed:0,startedAtMs:performance.now(),participantIds:participants.map(worker=>worker.id),phase:'gathering'};
  participants.forEach(worker=>{
   worker.resumeTaskStage=worker.taskStage;worker.resumeTaskTimer=worker.taskTimer;
   worker.taskStage='teamMeeting';worker.taskLabel='يتجه إلى نقطة اجتماع الفريق';
@@ -1804,10 +1809,11 @@ function updateStaffMeeting(dt:number){
  if(participants.length!==meeting.participantIds.length||participants.some(worker=>worker.restTimer>0)){
   finishStaffMeeting(false);return;
  }
+ const elapsed=Math.max(0,(performance.now()-meeting.startedAtMs)/1000);
  if(meeting.phase==='gathering'){
   const arrived=participants.every(worker=>worker.taskStage==='teamMeeting'&&worker.group.position.distanceTo(staffMeetingTarget(worker))<.72);
-  meeting.gatherElapsed+=dt;
-  if(!arrived&&meeting.gatherElapsed<4.5)return;
+  meeting.gatherElapsed=Math.min(4.5,elapsed);
+  if(!arrived&&elapsed<4.5)return;
   if(!arrived)participants.forEach(worker=>worker.group.position.copy(staffMeetingTarget(worker)));
   meeting.phase='briefing';
   const leader=participants.find(worker=>worker.isSupervisor);
@@ -1815,7 +1821,7 @@ function updateStaffMeeting(dt:number){
   showToast('اجتمع الفريق؛ بدأ التنسيق بين الموظفين.');
   refreshManagement();
  }
- meeting.timeLeft=Math.max(0,meeting.timeLeft-dt);
+ meeting.timeLeft=Math.max(0,11-elapsed);
  if(meeting.timeLeft<=0)finishStaffMeeting(true);
 }
 function staffWorkRate(worker:StaffMember){const moraleRate=.7+Math.max(0,Math.min(100,worker.morale))*.003;const fatigueRate=1-Math.max(0,Math.min(100,worker.fatigue))*.0015;const skillRate=1+(Math.max(1,Math.min(5,worker.level))-1)*.035;const leadershipRate=1+staffLeadershipBonus(worker);return moraleRate*fatigueRate*skillRate*leadershipRate*staffRushMultiplier(worker);}
@@ -2208,7 +2214,7 @@ const tastingRing=new THREE.Mesh(new THREE.TorusGeometry(1.35,.045,10,48),new TH
 tastingRing.rotation.x=Math.PI/2;tastingRing.position.set(tastingStandPosition.x,.06,tastingStandPosition.z);scene.add(tastingRing);
 const tastingGlow=new THREE.PointLight(0xffbf5a,0,5);tastingGlow.position.set(tastingStandPosition.x,2.25,tastingStandPosition.z);scene.add(tastingGlow);
 type TastingVisitor={group:THREE.Group;bubble:SpeechBubble;phase:'approach'|'taste'|'leave';timer:number;target:THREE.Vector3;rating:number};
-type TastingCampaign={active:boolean;timeLeft:number;nextVisitorIn:number;spawned:number;served:number;score:number;visitors:TastingVisitor[]};
+type TastingCampaign={active:boolean;timeLeft:number;nextVisitorIn:number;lastFrameAt:number;spawned:number;served:number;score:number;visitors:TastingVisitor[]};
 let tastingCampaign:TastingCampaign|null=null;
 let tastingVisitorSequence=0;
 let lastTastingScore=0,lastTastingServed=0;
@@ -2222,7 +2228,7 @@ function startTastingCampaign(){
  (Object.keys(needs) as IngredientId[]).forEach(id=>ingredientStock[id]-=needs[id]??0);
  money-=120;recordFinance('expense','supplies','تجهيز حملة تذوق في الحومة',120);
  tastingTrays.forEach(tray=>tray.visible=true);
- tastingCampaign={active:true,timeLeft:32,nextVisitorIn:.5,spawned:0,served:0,score:0,visitors:[]};
+ tastingCampaign={active:true,timeLeft:45,nextVisitorIn:.5,lastFrameAt:performance.now(),spawned:0,served:0,score:0,visitors:[]};
  tastingGlow.intensity=2.3;saveGameState();updateHud();refreshManagement();
  drawSpeechBubble(sellerBubble,'يا جيران! تفضلوا ذوقوا محاجبنا سخونة، العينات علينا اليوم!');
  showToast('انطلقت حملة تذوق الحومة! سيزورك 3 جيران لتجربة العينات وتقييمها.');
@@ -2255,24 +2261,27 @@ function spawnTastingVisitor(campaign:TastingCampaign){
 }
 function updateTastingCampaign(dt:number){
  const campaign=tastingCampaign;if(!campaign?.active)return;
- campaign.timeLeft=Math.max(0,campaign.timeLeft-dt);
- campaign.nextVisitorIn-=dt;
+ // Side activities use elapsed wall time so low frame rates cannot silently skip visitors.
+ const frameNow=performance.now(),campaignDt=Math.min(.35,Math.max(0,(frameNow-campaign.lastFrameAt)/1000));
+ campaign.lastFrameAt=frameNow;
+ campaign.timeLeft=Math.max(0,campaign.timeLeft-campaignDt);
+ campaign.nextVisitorIn-=campaignDt;
  if(campaign.spawned<3&&campaign.nextVisitorIn<=0){spawnTastingVisitor(campaign);campaign.nextVisitorIn=5.3;}
  for(const visitor of [...campaign.visitors]){
   if(visitor.phase==='approach'){
-   const delta=visitor.target.clone().sub(visitor.group.position);delta.y=0;visitor.timer+=dt;
+   const delta=visitor.target.clone().sub(visitor.group.position);delta.y=0;visitor.timer+=campaignDt;
    if(delta.length()>.18&&visitor.timer<3.2){
-    visitor.group.position.addScaledVector(delta.normalize(),dt*1.85);visitor.group.rotation.y=Math.atan2(delta.x,delta.z);
+    visitor.group.position.addScaledVector(delta.normalize(),campaignDt*1.85);visitor.group.rotation.y=Math.atan2(delta.x,delta.z);
     const phase=clock.elapsedTime*8+visitor.group.position.x;
     const legs=visitor.group.userData.walkLegs as THREE.Group[],arms=visitor.group.userData.walkArms as THREE.Group[];
     legs?.forEach((leg,i)=>leg.rotation.x=Math.sin(phase+i*Math.PI)*.48);
     arms?.forEach((arm,i)=>arm.rotation.x=-Math.sin(phase+i*Math.PI)*.3);
    }else{
-    visitor.group.position.copy(visitor.target);visitor.phase='taste';visitor.timer=2.8;
+    visitor.group.position.copy(visitor.target);visitor.phase='taste';visitor.timer=1.8;
     drawSpeechBubble(visitor.bubble,'ممم! ريحة المحجوبة بنينة، نعطيها فرصة!');
    }
   }else if(visitor.phase==='taste'){
-   visitor.timer-=dt;
+   visitor.timer-=campaignDt;
    if(visitor.timer<=0){
     let rating=3+(reputation>=65?1:0)+(brandLevel()>=2?1:0)+(worldWeather==='rain'?-1:0)+(Math.random()>.52?1:0);
     visitor.rating=Math.max(2,Math.min(5,rating));campaign.score+=visitor.rating;campaign.served++;
@@ -2283,7 +2292,7 @@ function updateTastingCampaign(dt:number){
   }else{
    const delta=visitor.target.clone().sub(visitor.group.position);delta.y=0;
    if(delta.length()>.18){
-    visitor.group.position.addScaledVector(delta.normalize(),dt*2.0);visitor.group.rotation.y=Math.atan2(delta.x,delta.z);
+    visitor.group.position.addScaledVector(delta.normalize(),campaignDt*2.0);visitor.group.rotation.y=Math.atan2(delta.x,delta.z);
    }else{scene.remove(visitor.group);visitor.bubble.sprite.visible=false;campaign.visitors.splice(campaign.visitors.indexOf(visitor),1);}
   }
  }
@@ -2607,7 +2616,7 @@ camera.updateProjectionMatrix();
 orbit.update();
 if(new URLSearchParams(location.search).get('e2e')==='1'){
  (window as Window&{__mahdjebE2E?:{getState:()=>unknown;startSimulation:()=>void;startTestOrder:()=>void;spawnTestDirt:()=>void;getCleaningDirtCount:()=>number;spawnTestQueueCustomer:()=>void;setStaffShiftElapsed:(role:string,seconds:number)=>void;runStaffShiftScheduler:()=>void;clearTestDirt:()=>void;setStaffRoutineStage:(role:string,stage:string)=>void;setStaffMorale:(role:string,morale:number)=>void;setStaffFatigue:(role:string,fatigue:number)=>void;awardStaffExperience:(role:string,amount:number)=>void;appointStaffSupervisor:(role:string)=>void;startStaffMeeting:(role:string)=>void;movePlayerTo:(x:number,z:number)=>void;interact:()=>void;getDailyMissions:()=>unknown;advanceWorldDay:()=>void;setWorldClock:(hour:number,minute?:number)=>void;setWorldWeather:(weather:WorldWeather)=>void;moveToTastingStand:()=>void;getWorldState:()=>unknown;getStaffPurchaseQuote:(role:string,ids:IngredientId[])=>{discount:number;cost:number}|null;finishStaffRest:(role:string)=>void;setIngredientStock:(id:IngredientId,amount:number)=>void}}).__mahdjebE2E={
-  getState:()=>({started,enteringShop,customers:customers.length,currentCustomer:!!currentCustomer,orderAccepted,gameStep,applicant:!!applicant,staffOrderPrepActive:!!staffOrderPrep?.active,staffOrderPrep:staffOrderPrep?{ingredientsReady:staffOrderPrep.ingredientsReady,doughReady:staffOrderPrep.doughReady,elapsed:clock.elapsedTime-staffOrderPrep.startedAt}:null,staffMeetingActive:!!staffMeeting?.active,staffMeetingPhase:staffMeeting?.phase??null,staffMeetingTimeLeft:staffMeeting?.timeLeft??0,staffMeetingGatherElapsed:staffMeeting?.gatherElapsed??0,world:{day:worldDay,time:getWorldTimeText(),phase:getWorldPhase(),phaseLabel:getWorldPhaseLabel(),weather:worldWeather,demandFactor:getWorldDemandFactor(),deliveryFactor:getDeliveryDemandFactor()},tasting:tastingCampaign?{active:true,served:tastingCampaign.served,spawned:tastingCampaign.spawned,remaining:tastingCampaign.timeLeft,visitors:tastingCampaign.visitors.length}: {active:false,lastScore:lastTastingScore},staff:staffMembers.map(worker=>({role:worker.role,taskStage:worker.taskStage,taskTimer:worker.taskTimer,taskLabel:worker.taskLabel,morale:worker.morale,fatigue:worker.fatigue,experience:worker.experience,level:worker.level,isSupervisor:worker.isSupervisor,fatigueWarningSent:!!worker.fatigueWarningSent,shiftElapsed:worker.shiftElapsed,shiftBreaks:worker.shiftBreaks,shiftBreakPending:worker.shiftBreakPending,shiftBreakActive:worker.shiftBreakActive,restReason:worker.restReason,restTimer:worker.restTimer,restTravelTimer:worker.restTravelTimer??0,restDistance:worker.group.position.distanceTo(staffRestSpot),workRate:staffWorkRate(worker),rushMultiplier:staffRushMultiplier(worker),leadershipBonus:staffLeadershipBonus(worker),purchaseDiscount:staffPurchaseDiscount(worker),resumeTaskStage:worker.resumeTaskStage,position:{x:worker.group.position.x,z:worker.group.position.z},target:{x:worker.target.x,z:worker.target.z}}))}),
+  getState:()=>({money,reputation,completed,xp,started,enteringShop,customers:customers.length,currentCustomer:!!currentCustomer,orderAccepted,gameStep,applicant:!!applicant,staffOrderPrepActive:!!staffOrderPrep?.active,staffOrderPrep:staffOrderPrep?{ingredientsReady:staffOrderPrep.ingredientsReady,doughReady:staffOrderPrep.doughReady,elapsed:clock.elapsedTime-staffOrderPrep.startedAt}:null,staffMeetingActive:!!staffMeeting?.active,staffMeetingPhase:staffMeeting?.phase??null,staffMeetingTimeLeft:staffMeeting?.timeLeft??0,staffMeetingGatherElapsed:staffMeeting?.gatherElapsed??0,world:{day:worldDay,time:getWorldTimeText(),phase:getWorldPhase(),phaseLabel:getWorldPhaseLabel(),weather:worldWeather,demandFactor:getWorldDemandFactor(),deliveryFactor:getDeliveryDemandFactor()},tasting:tastingCampaign?{active:true,served:tastingCampaign.served,spawned:tastingCampaign.spawned,remaining:tastingCampaign.timeLeft,visitors:tastingCampaign.visitors.length}: {active:false,lastScore:lastTastingScore},staff:staffMembers.map(worker=>({role:worker.role,taskStage:worker.taskStage,taskTimer:worker.taskTimer,taskLabel:worker.taskLabel,morale:worker.morale,fatigue:worker.fatigue,experience:worker.experience,level:worker.level,isSupervisor:worker.isSupervisor,fatigueWarningSent:!!worker.fatigueWarningSent,shiftElapsed:worker.shiftElapsed,shiftBreaks:worker.shiftBreaks,shiftBreakPending:worker.shiftBreakPending,shiftBreakActive:worker.shiftBreakActive,restReason:worker.restReason,restTimer:worker.restTimer,restTravelTimer:worker.restTravelTimer??0,restDistance:worker.group.position.distanceTo(staffRestSpot),workRate:staffWorkRate(worker),rushMultiplier:staffRushMultiplier(worker),leadershipBonus:staffLeadershipBonus(worker),purchaseDiscount:staffPurchaseDiscount(worker),resumeTaskStage:worker.resumeTaskStage,position:{x:worker.group.position.x,z:worker.group.position.z},target:{x:worker.target.x,z:worker.target.z}}))}),
   startSimulation:()=>{enteringShop=false;started=true;player.position.copy(shopEntryTarget);startScreen.classList.add('hidden');},
   setStaffShiftElapsed:(role,seconds)=>{const worker=staffMembers.find(item=>item.role===role);if(worker){worker.shiftElapsed=Math.max(0,Math.min(staffShiftDuration,seconds));worker.shiftBreakPending=worker.shiftElapsed>=staffShiftDuration;refreshManagement();}},
   runStaffShiftScheduler:()=>{updateStaffShiftSchedules(0);refreshManagement();},
