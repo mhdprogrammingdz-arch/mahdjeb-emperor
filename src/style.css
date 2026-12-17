@@ -643,3 +643,17 @@ button{margin:8px 0;padding:10px 20px;font-size:13px}
 .staff-meeting-button:disabled{opacity:.42;filter:saturate(.5);cursor:not-allowed}
 .staff-meeting-button:not(:disabled):hover{background:linear-gradient(135deg,#2d6a48,#459665)!important}
 .staff-actions{flex-wrap:wrap}
+
+/* Open-world plaza and daily neighborhood mission journal. */
+#daily-mission-widget{position:absolute;z-index:5;left:16px;top:190px;width:min(270px,calc(100vw - 32px));max-height:43vh;display:flex;flex-direction:column;gap:7px;pointer-events:auto}
+#daily-mission-toggle{width:100%;margin:0;padding:9px 13px;display:flex;align-items:center;justify-content:space-between;border:1px solid #e4c27d88;border-radius:13px;background:rgba(25,43,34,.92);color:#fff0cf;font:800 13px 'Cairo';box-shadow:0 8px 24px #0005}
+#daily-mission-toggle span{padding:2px 8px;border-radius:20px;background:#d7ad60;color:#2d2114;font-size:11px}
+#daily-mission-list{overflow:auto;display:grid;gap:6px;padding:9px;border:1px solid #d9bc8066;border-radius:13px;background:rgba(22,29,26,.92);backdrop-filter:blur(12px);box-shadow:0 8px 26px #0005}
+.daily-mission-day{font-size:11px;font-weight:900;color:#edcf92;padding:0 2px 4px}
+.daily-mission-card{display:grid;gap:2px;padding:7px 9px;border:1px solid #fff2;border-radius:9px;background:#ffffff08}
+.daily-mission-card strong{font-size:11px;color:#fff0d6}
+.daily-mission-card small{font-size:10px;color:#d4c7b0;line-height:1.6}
+.daily-mission-card span{font-size:9px;color:#d5b77c}
+.daily-mission-card.is-active{border-color:#d8b45c88;background:#b8873420}
+.daily-mission-card.is-done{border-color:#78b68a66;background:#3b86501c}
+@media(max-width:650px){#daily-mission-widget{left:8px;top:190px;width:min(208px,calc(100vw - 16px));max-height:38vh}#daily-mission-toggle{padding:7px 9px;font-size:11px}#daily-mission-list{gap:5px;padding:7px}.daily-mission-card{padding:6px}.daily-mission-card strong{font-size:10px}.daily-mission-card small{font-size:9px}}

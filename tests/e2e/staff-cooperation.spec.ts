@@ -608,3 +608,125 @@ test('the briefing phase finishes even when staff do not hold exact formation po
   await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staffMeetingActive), { timeout: 5_000 }).toBe(true);
   await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staffMeetingActive), { timeout: 25_000 }).toBe(false);
 });
+
+
+test('the plaza cleanup mission requires collecting three visible pieces and reporting back', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.addInitScript(() => {
+    localStorage.setItem('mahjouba-simulator-save-v1', JSON.stringify({
+      money: 100000, reputation: 70, completed: 0, xp: 0, level: 1,
+      ingredientStock: { flour: 20, oil: 20, onion: 20, tomato: 20, pepper: 20, chicken: 20, meat: 20, cheese: 20, sardine: 20, merguez: 20, harissa: 20 }
+    }));
+  });
+  const baseUrl = process.env.PLAYWRIGHT_TEST_BASE_URL || 'https://mhdprogrammingdz-arch.github.io/mahdjeb-emperor/';
+  await page.goto(baseUrl + (baseUrl.includes('?') ? '&' : '?') + 'e2e=1');
+  await expect(page.locator('canvas')).toBeVisible();
+  await page.getByRole('button', { name: /افتح باب المحل وادخل/ }).click();
+  await page.evaluate(() => {
+    const game = (window as any).__mahdjebE2E;
+    game.startSimulation();
+    game.movePlayerTo(7.1, 89.5);
+    game.interact();
+  });
+  expect((await page.evaluate(() => (window as any).__mahdjebE2E.getDailyMissions())).activeId).toBe('cleanup');
+  for (const [x, z] of [[-3.5, 91.2], [4.1, 94.7], [-3.8, 102.5]]) {
+    await page.evaluate(([px, pz]) => {
+      const game = (window as any).__mahdjebE2E;
+      game.movePlayerTo(px, pz);
+      game.interact();
+    }, [x, z]);
+  }
+  let mission = await page.evaluate(() => (window as any).__mahdjebE2E.getDailyMissions());
+  expect(mission.litterCollected).toBe(3);
+  expect(mission.ready).toBe(true);
+  const beforeMoney = await page.evaluate(() => (window as any).__mahdjebE2E.getState().money);
+  await page.evaluate(() => {
+    const game = (window as any).__mahdjebE2E;
+    game.movePlayerTo(7.1, 89.5);
+    game.interact();
+  });
+  mission = await page.evaluate(() => (window as any).__mahdjebE2E.getDailyMissions());
+  const afterMoney = await page.evaluate(() => (window as any).__mahdjebE2E.getState().money);
+  expect(mission.completed).toContain('cleanup');
+  expect(mission.activeId).toBeNull();
+  expect(afterMoney - beforeMoney).toBe(380);
+  await expect(page.locator('#daily-mission-widget')).toBeVisible();
+  expect(pageErrors).toEqual([]);
+});
+
+test('the market errand counts only confirmed flour and oil purchases then requires reporting back', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('mahjouba-simulator-save-v1', JSON.stringify({
+      money: 100000, reputation: 70, completed: 0, xp: 0, level: 1,
+      ingredientStock: { flour: 20, oil: 20, onion: 20, tomato: 20, pepper: 20, chicken: 20, meat: 20, cheese: 20, sardine: 20, merguez: 20, harissa: 20 }
+    }));
+  });
+  const baseUrl = process.env.PLAYWRIGHT_TEST_BASE_URL || 'https://mhdprogrammingdz-arch.github.io/mahdjeb-emperor/';
+  await page.goto(baseUrl + (baseUrl.includes('?') ? '&' : '?') + 'e2e=1');
+  await expect(page.locator('canvas')).toBeVisible();
+  await page.getByRole('button', { name: /افتح باب المحل وادخل/ }).click();
+  await page.evaluate(() => {
+    const game = (window as any).__mahdjebE2E;
+    game.startSimulation();
+    game.movePlayerTo(-7.1, 89.5);
+    game.interact();
+    game.movePlayerTo(-8.1, 39);
+    game.interact();
+  });
+  await expect(page.locator('#market-panel')).not.toHaveClass(/hidden/);
+  await page.locator('#market-catalog button[data-ingredient="flour"][data-market-change="1"]').click();
+  await page.locator('#market-catalog button[data-ingredient="oil"][data-market-change="1"]').click();
+  await page.locator('#market-buy').click();
+  let mission = await page.evaluate(() => (window as any).__mahdjebE2E.getDailyMissions());
+  expect(mission.flourBought).toBe(10);
+  expect(mission.oilBought).toBe(10);
+  await page.locator('#market-close').click();
+  await page.evaluate(() => {
+    const game = (window as any).__mahdjebE2E;
+    game.movePlayerTo(-7.1, 89.5);
+    game.interact();
+  });
+  mission = await page.evaluate(() => (window as any).__mahdjebE2E.getDailyMissions());
+  expect(mission.completed).toContain('market');
+  expect(mission.activeId).toBeNull();
+});
+
+test('the delivery parcel stays saved between pickup and hand-off and new days reset daily missions', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('mahjouba-simulator-save-v1', JSON.stringify({
+      money: 100000, reputation: 70, completed: 0, xp: 0, level: 1,
+      ingredientStock: { flour: 20, oil: 20, onion: 20, tomato: 20, pepper: 20, chicken: 20, meat: 20, cheese: 20, sardine: 20, merguez: 20, harissa: 20 }
+    }));
+  });
+  const baseUrl = process.env.PLAYWRIGHT_TEST_BASE_URL || 'https://mhdprogrammingdz-arch.github.io/mahdjeb-emperor/';
+  await page.goto(baseUrl + (baseUrl.includes('?') ? '&' : '?') + 'e2e=1');
+  await expect(page.locator('canvas')).toBeVisible();
+  await page.getByRole('button', { name: /افتح باب المحل وادخل/ }).click();
+  await page.evaluate(() => {
+    const game = (window as any).__mahdjebE2E;
+    game.startSimulation();
+    game.movePlayerTo(-7.1, 102.5);
+    game.interact();
+    game.movePlayerTo(0, 14.8);
+    game.interact();
+  });
+  expect((await page.evaluate(() => (window as any).__mahdjebE2E.getDailyMissions())).parcelPicked).toBe(true);
+  await page.reload();
+  await expect(page.locator('canvas')).toBeVisible();
+  await page.evaluate(() => {
+    const game = (window as any).__mahdjebE2E;
+    game.startSimulation();
+    game.movePlayerTo(-7.1, 102.5);
+    game.interact();
+  });
+  let mission = await page.evaluate(() => (window as any).__mahdjebE2E.getDailyMissions());
+  expect(mission.completed).toContain('parcel');
+  expect(mission.activeId).toBeNull();
+  const day = mission.day;
+  await page.evaluate(() => (window as any).__mahdjebE2E.advanceWorldDay());
+  mission = await page.evaluate(() => (window as any).__mahdjebE2E.getDailyMissions());
+  expect(mission.day).toBe(day + 1);
+  expect(mission.completed).toEqual([]);
+  expect(mission.activeId).toBeNull();
+});

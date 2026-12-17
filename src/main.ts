@@ -333,6 +333,61 @@ const grocerySignTexture=new THREE.CanvasTexture(grocerySignCanvas);grocerySignT
 const grocerySign=new THREE.Mesh(new THREE.PlaneGeometry(2.35,.66),new THREE.MeshBasicMaterial({map:grocerySignTexture}));
 grocerySign.position.set(0,2.2,.51);produceStand.add(grocerySign);
 const marketLocation=new THREE.Vector3(-8.1,0,39);
+// The road opens into a walkable public square beyond the original neighborhood street.
+const plazaStone=mat('#b7ab98'),plazaLightStone=mat('#d4c7ae'),plazaDarkStone=mat('#887d6c'),plazaWater=mat('#68aeb3',.18,.18),plazaLeaf=mat('#4c794a');
+box(scene,0,-.24,82.2,8.2,.18,12,streetConcrete,false);
+box(scene,0,-.265,96,25.5,.2,31,plazaStone,false);
+box(scene,0,-.15,82.5,8.5,.12,2.2,streetCurb,false);
+for(let x=-11.5;x<=11.5;x+=2.3)for(let z=85;z<=107;z+=2.3){
+ const tile=box(scene,x,-.145,z,2.12,.025,2.12,((Math.round((x+z)*10))%3===0)?plazaLightStone:plazaDarkStone,false);tile.receiveShadow=true;
+}
+for(const x of [-12.4,12.4])box(scene,x,-.06,96,.22,.34,31,streetCurb,false);
+streetBuilding(-11,100,5.2,7.2,'#d8b88e','مخبزة الحومة','#9b593d');
+streetBuilding(11,100,5.2,7.2,'#d6c3a7','مقهى الساحة','#315b4b');
+// A welcoming arch marks the transition from the road into the square.
+for(const x of [-6.8,6.8]){
+ box(scene,x,1.9,82.8,.48,3.8,.55,materials.woodLight);
+ box(scene,x,3.85,82.8,.78,.18,.85,materials.gold);
+}
+box(scene,0,3.8,82.8,14,.5,.65,materials.wood);
+const plazaWelcomeCanvas=document.createElement('canvas');plazaWelcomeCanvas.width=1024;plazaWelcomeCanvas.height=220;
+const plazaWelcomeCtx=plazaWelcomeCanvas.getContext('2d')!;plazaWelcomeCtx.fillStyle='#234b38';plazaWelcomeCtx.fillRect(0,0,1024,220);plazaWelcomeCtx.strokeStyle='#e7c987';plazaWelcomeCtx.lineWidth=12;plazaWelcomeCtx.strokeRect(10,10,1004,200);plazaWelcomeCtx.fillStyle='#fff0cd';plazaWelcomeCtx.textAlign='center';plazaWelcomeCtx.font='bold 92px Cairo,sans-serif';plazaWelcomeCtx.fillText('ساحة الحومة · مرحبا بيكم',512,142);
+const plazaWelcomeTexture=new THREE.CanvasTexture(plazaWelcomeCanvas);plazaWelcomeTexture.colorSpace=THREE.SRGBColorSpace;
+const plazaWelcomeSign=new THREE.Mesh(new THREE.PlaneGeometry(8.2,1.76),new THREE.MeshBasicMaterial({map:plazaWelcomeTexture}));plazaWelcomeSign.position.set(0,3.85,83.14);scene.add(plazaWelcomeSign);
+// Center fountain with a visible water surface and a warm evening accent.
+cylinder(scene,0,.05,96,1.72,1.82,.26,plazaDarkStone,48);
+cylinder(scene,0,.22,96,1.45,1.52,.12,plazaLightStone,48);
+cylinder(scene,0,.32,96,1.25,1.25,.08,plazaWater,48);
+cylinder(scene,0,.63,96,.24,.3,.62,plazaDarkStone,24);
+cylinder(scene,0,.97,96,.68,.78,.15,plazaLightStone,32);
+cylinder(scene,0,1.08,96,.59,.59,.05,plazaWater,32);
+const fountainGlow=new THREE.PointLight(0x72c8cb,.5,7);fountainGlow.position.set(0,1.5,96);scene.add(fountainGlow);
+// Seating, cafe tables, planters and flowering beds make the square useful as a social hub.
+function addPlazaBench(x:number,z:number,rotation=0){
+ const group=new THREE.Group();group.position.set(x,0,z);group.rotation.y=rotation;scene.add(group);
+ box(group,0,.52,0,1.9,.16,.52,materials.woodLight);
+ box(group,0,.93,-.22,1.9,.72,.14,materials.wood);
+ for(const side of [-.7,.7])box(group,side,.25,0,.12,.5,.12,materials.metal);
+}
+addPlazaBench(-4.6,87.7,0);addPlazaBench(4.6,87.7,0);addPlazaBench(-4.6,104.2,Math.PI);addPlazaBench(4.6,104.2,Math.PI);
+function addPlazaTable(x:number,z:number){
+ cylinder(scene,x,.82,z,.48,.48,.12,materials.woodLight,24);
+ cylinder(scene,x,.4,z,.11,.16,.72,materials.metal,16);
+ for(let side=0;side<3;side++){const a=side*Math.PI*2/3;box(scene,x+Math.cos(a)*.78,.38,z+Math.sin(a)*.78,.46,.72,.44,materials.wood);}
+}
+addPlazaTable(8,91.8);addPlazaTable(8,97.2);
+for(const x of [-10.8,10.8])for(const z of [88.5,104.8]){
+ cylinder(scene,x,.23,z,.68,.72,.45,mat('#986d4e'),20);
+ cylinder(scene,x,.49,z,.54,.54,.16,plazaLeaf,20);
+ for(let i=0;i<6;i++){const leaf=sphere(scene,x+Math.cos(i*Math.PI/3)*.34,.92+(i%2)*.15,z+Math.sin(i*Math.PI/3)*.34,.28,mat(i%2?'#487248':'#6c965b'));leaf.scale.set(.8,1.3,.8);}
+}
+for(const x of [-9,9])for(const z of [88,99,106]){
+ cylinder(scene,x,2.1,z,.055,.065,4.1,materials.metal,12);
+ box(scene,x,4.12,z,.62,.07,.08,materials.metal);
+ const bulb=sphere(scene,x,3.98,z,.14,mat('#f1c779'));
+ const light=new THREE.PointLight(0xffd18b,0,6);light.position.copy(bulb.position);scene.add(light);streetLampLights.push(light);
+}
+
 type TrafficCar={group:THREE.Group;direction:number;speed:number;wheels:THREE.Group[];headlights:THREE.PointLight[]};
 const neighborhoodTraffic:TrafficCar[]=[];
 function createNeighborhoodCar(x:number,z:number,direction:number,paint:string,speed:number){
@@ -782,7 +837,9 @@ const coastalMunicipalities=new Set(['الغزوات','السواني','باب �
 const mountainMunicipalities=new Set(['جبالة','بني سنوس','دار يغمراسن','فلاوسن','لعزايل','تيرني بني هديل','عين فتاح','سبدو','سيدي مجاهد','بني بوسعيد','بني بحدل','بوحلو','عين الغرابة','بني خلاد']);
 const urbanMunicipalities=new Set(['تلمسان','الرمشي','الغزوات','أولاد ميمون','مغنية','الحناية','شتوان','المنصورة','ندرومة','مرسى بن مهيدي']);
 const municipalityInfo=(name:string):MunicipalityInfo=>({name,zone:coastalMunicipalities.has(name)?'coastal':mountainMunicipalities.has(name)?'mountain':urbanMunicipalities.has(name)?'urban':'plain',feature:coastalMunicipalities.has(name)?'واجهة ساحلية وهواء البحر':mountainMunicipalities.has(name)?'مرتفعات خضراء وطرقات جبلية':urbanMunicipalities.has(name)?'شوارع تجارية ومبانٍ حضرية':'سهول وبساتين وبيوت ريفية'});type DeliveryDriver={id:number;name:string;level:number;deliveries:number;earnings:number;bike:boolean};type DeliveryState={bikeOwned:boolean;drivers:DeliveryDriver[];selectedDriverId:number;activeDriverId:number;pending:DeliveryJob|null;active:DeliveryJob|null;timeLeft:number;tripDuration?:number;nextIn:number;completed:number;revenue:number;selectedMunicipality?:string};
-type SavedGame={money:number;reputation:number;completed:number;xp:number;level:number;ingredientStock:Record<IngredientId,number>;equipmentLevel:number;helperLevel:number;worldDay?:number;worldDayElapsed?:number;worldWeather?:'clear'|'cloudy'|'rain';shopUpgrades?:string[];staff?:{name:string;role:string;morale:number;fatigue?:number;experience?:number;isSupervisor?:boolean;shiftElapsed?:number;shiftBreaks?:number}[];customerProfiles?:Record<string,CustomerProfile>;finance?:Partial<FinanceLedger>;branch?:Partial<BranchState>;empireBranches?:Partial<EmpireBranch>[];competition?:Partial<CompetitionState>;brand?:Partial<BrandState>;delivery?:Partial<DeliveryState>};
+type DailyMissionId='market'|'cleanup'|'parcel';
+type DailyMissionState={day:number;completed:DailyMissionId[];activeId:DailyMissionId|null;flourBought:number;oilBought:number;litterCollected:number;parcelPicked:boolean};
+type SavedGame={money:number;reputation:number;completed:number;xp:number;level:number;ingredientStock:Record<IngredientId,number>;equipmentLevel:number;helperLevel:number;dailyMissions?:Partial<DailyMissionState>;worldDay?:number;worldDayElapsed?:number;worldWeather?:'clear'|'cloudy'|'rain';shopUpgrades?:string[];staff?:{name:string;role:string;morale:number;fatigue?:number;experience?:number;isSupervisor?:boolean;shiftElapsed?:number;shiftBreaks?:number}[];customerProfiles?:Record<string,CustomerProfile>;finance?:Partial<FinanceLedger>;branch?:Partial<BranchState>;empireBranches?:Partial<EmpireBranch>[];competition?:Partial<CompetitionState>;brand?:Partial<BrandState>;delivery?:Partial<DeliveryState>};
 function readSavedGame():Partial<SavedGame>{try{const raw=localStorage.getItem(SAVE_KEY);if(!raw)return {};const value=JSON.parse(raw) as Partial<SavedGame>;return value&&typeof value==='object'?value:{};}catch{return {};}}
 const savedGame=readSavedGame();
 let worldDay=Math.max(1,Math.min(9999,validNumber(savedGame.worldDay,1,1,9999)));
@@ -796,6 +853,18 @@ function getWorldPhaseLabel(){const phase=getWorldPhase();return phase==='mornin
 function getWorldDemandFactor(){const phase=getWorldPhase();const factor=phase==='morning'?1.02:phase==='lunch'?.78:phase==='afternoon'?1.08:phase==='evening'?.83:1.2;return factor*(worldWeather==='rain'?.94:worldWeather==='cloudy'?1.02:1);}
 function getDeliveryDemandFactor(){return (worldWeather==='rain'?1.18:1)*(getWorldPhase()==='evening'?1.08:1);}
 function getWorldTimeText(){const {hour,minute}=getWorldClock();return String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0');}
+const missionIds:DailyMissionId[]=['market','cleanup','parcel'];
+const savedMissions=savedGame.dailyMissions;
+let dailyMissions:DailyMissionState={
+ day:validNumber(savedMissions?.day,worldDay,1,9999),
+ completed:Array.isArray(savedMissions?.completed)?[...new Set(savedMissions.completed.filter((id):id is DailyMissionId=>missionIds.includes(id as DailyMissionId)))]:[],
+ activeId:missionIds.includes(savedMissions?.activeId as DailyMissionId)?savedMissions!.activeId as DailyMissionId:null,
+ flourBought:validNumber(savedMissions?.flourBought,0,0,1000),
+ oilBought:validNumber(savedMissions?.oilBought,0,0,1000),
+ litterCollected:validNumber(savedMissions?.litterCollected,0,0,3),
+ parcelPicked:savedMissions?.parcelPicked===true
+};
+if(dailyMissions.day!==worldDay)dailyMissions={day:worldDay,completed:[],activeId:null,flourBought:0,oilBought:0,litterCollected:0,parcelPicked:false};
 function validNumber(value:unknown,fallback:number,min=0,max=1000000){return typeof value==='number'&&Number.isFinite(value)?Math.max(min,Math.min(max,Math.floor(value))):fallback;}
 let money=validNumber(savedGame.money,2000), reputation=validNumber(savedGame.reputation,100,0,100), completed=validNumber(savedGame.completed,0);
 const finance:FinanceLedger={
@@ -1327,6 +1396,7 @@ marketPanel.querySelector<HTMLButtonElement>('#market-buy')!.addEventListener('c
  if(total<=0){showToast('اختار المكونات التي تحتاجها أولاً.');return;}
  if(total>money){showToast('رصيدك لا يكفي لهذه المشتريات.');return;}
  money-=total;recordFinance('expense','supplies','تموين من بقالة الحومة',total);
+ recordDailyMarketPurchase({...marketCart});
  (Object.keys(marketCart) as IngredientId[]).forEach(id=>{ingredientStock[id]+=marketCart[id]*10;marketCart[id]=0;});
  updateHud();refreshManagement();renderMarketCatalog();
  showToast('تم الشراء بنجاح! المكونات وصلت إلى مخزون محل المحاجب.');
@@ -1409,7 +1479,7 @@ const clock=new THREE.Clock();
 const desiredCamera=new THREE.Vector3();
 
 function saveGameState(){
- try{const data:SavedGame={money,reputation,completed,xp,level:playerLevel,ingredientStock,equipmentLevel,helperLevel,worldDay,worldDayElapsed,worldWeather,shopUpgrades:[...purchasedShopUpgrades],staff:staffMembers.map(worker=>({name:worker.name,role:worker.role,morale:worker.morale,fatigue:worker.fatigue,experience:worker.experience,isSupervisor:worker.isSupervisor,shiftElapsed:worker.shiftElapsed,shiftBreaks:worker.shiftBreaks})),customerProfiles,finance,branch,empireBranches,competition,brand,delivery};localStorage.setItem(SAVE_KEY,JSON.stringify(data));}catch{showToast('تعذر حفظ التقدم على هذا الجهاز.');}
+ try{const data:SavedGame={money,reputation,completed,xp,level:playerLevel,ingredientStock,equipmentLevel,helperLevel,dailyMissions:{...dailyMissions,completed:[...dailyMissions.completed]},worldDay,worldDayElapsed,worldWeather,shopUpgrades:[...purchasedShopUpgrades],staff:staffMembers.map(worker=>({name:worker.name,role:worker.role,morale:worker.morale,fatigue:worker.fatigue,experience:worker.experience,isSupervisor:worker.isSupervisor,shiftElapsed:worker.shiftElapsed,shiftBreaks:worker.shiftBreaks})),customerProfiles,finance,branch,empireBranches,competition,brand,delivery};localStorage.setItem(SAVE_KEY,JSON.stringify(data));}catch{showToast('تعذر حفظ التقدم على هذا الجهاز.');}
 }
 function renderProgressCard(){
  let card=document.querySelector<HTMLElement>('#progress-card');
@@ -1905,6 +1975,7 @@ function stationAction(_station:StationData){
 }
 function interact(){
  if(!dialoguePanel.classList.contains('hidden')||!paymentPanel.classList.contains('hidden')||!marketPanel.classList.contains('hidden')||!branchPanel.classList.contains('hidden'))return;
+ if(handleDailyMissionInteraction())return;
  if(player.position.distanceTo(tastingStandPosition)<3.2){startTastingCampaign();return;}
  if(player.position.distanceTo(marketLocation)<3.8){
   Object.keys(marketCart).forEach(id=>marketCart[id as IngredientId]=0);
@@ -1992,8 +2063,8 @@ function updatePlayer(dt:number){
    const direction=new THREE.Vector3(sideInput,0,forwardInput).normalize();
    const speed=keys.has('shift')?5.6:3.8;
    player.position.addScaledVector(direction,dt*speed);
-   player.position.x=THREE.MathUtils.clamp(player.position.x,-10.4,10.4);
-   player.position.z=THREE.MathUtils.clamp(player.position.z,-8.4,75.5);
+   player.position.x=THREE.MathUtils.clamp(player.position.x,-12.4,12.4);
+   player.position.z=THREE.MathUtils.clamp(player.position.z,-8.4,109.5);
    player.rotation.y=Math.atan2(direction.x,-direction.z);
    const walk=clock.elapsedTime*10;
    legs.forEach((leg,i)=>leg.rotation.x=Math.sin(walk+i*Math.PI)*.62);
@@ -2010,8 +2081,8 @@ function updateCamera(dt:number){
  // Keep the orbit target on the chef and constrain the camera to the shop interior.
  orbit.target.set(player.position.x, player.position.y + 1.2, player.position.z);
  orbit.update();
- camera.position.x=THREE.MathUtils.clamp(camera.position.x,-12.2,12.2);
- camera.position.z=THREE.MathUtils.clamp(camera.position.z,-10.5,77.5);
+ camera.position.x=THREE.MathUtils.clamp(camera.position.x,-14.2,14.2);
+ camera.position.z=THREE.MathUtils.clamp(camera.position.z,-10.5,117.5);
  camera.position.y=THREE.MathUtils.clamp(camera.position.y,1.65,8.2);
 }
 let requestInboxRefreshTimer=0;
@@ -2085,6 +2156,7 @@ function updateCustomers(dt:number){
  }
 }
 function updateStations(){
+ const missionHint=getDailyMissionPrompt();if(missionHint){promptEl.textContent=missionHint;promptEl.classList.remove('hidden');return;}
  if(player.position.distanceTo(tastingStandPosition)<3.2){promptEl.textContent=tastingCampaign?'🎪 حملة التذوق نشطة · '+tastingCampaign.served+'/3 زوار':'اضغط E لبدء حملة تذوق الحومة · 120 دج + 3 عينات';promptEl.classList.remove('hidden');return;}
  const nearbyBranch=branchWorlds.find(world=>player.position.distanceTo(world.location)<4.0);
  if(nearbyBranch){
@@ -2281,7 +2353,7 @@ app.append(tastingHud);
 function updateWorldEnvironment(dt:number){
  if(started){
   worldDayElapsed+=dt;
-  if(worldDayElapsed>=360){worldDayElapsed-=360;worldDay++;showToast('بدأ يوم جديد في الحومة! حضّر المحل لاستقبال زبائن جدد.');saveGameState();}
+  if(worldDayElapsed>=360){worldDayElapsed-=360;worldDay++;resetDailyMissionsForNewDay();showToast('بدأ يوم جديد في الحومة! مهام جديدة تنتظر سكان الحومة.');saveGameState();}
   worldWeatherTimer-=dt;
   if(worldWeatherTimer<=0){
    const choices:WorldWeather[]=['clear','cloudy','rain'];let next=choices[Math.floor(Math.random()*choices.length)];
@@ -2320,7 +2392,7 @@ function updateWorldEnvironment(dt:number){
  rainGeometry.attributes.position.needsUpdate=true;
  worldHudTimer-=dt;
  if(worldHudTimer<=0){
-  worldHudTimer=.45;
+  worldHudTimer=.45;refreshDailyMissionPanel();
   const clockText=getWorldTimeText(),phase=getWorldPhaseLabel(),weather=worldWeather==='rain'?'🌧️ أمطار':worldWeather==='cloudy'?'☁️ غائم':'☀️ صحو';
   worldHud.querySelector('#world-day')!.textContent='اليوم '+worldDay;
   worldHud.querySelector('#world-clock')!.textContent=clockText;
@@ -2333,6 +2405,165 @@ function updateWorldEnvironment(dt:number){
 }
 
 
+type PlazaResident={id:DailyMissionId;name:string;role:string;group:THREE.Group;bubble:SpeechBubble;position:THREE.Vector3;marker:THREE.Sprite;ring:THREE.Mesh};
+const plazaResidents:PlazaResident[]=[];
+function createPlazaResident(id:DailyMissionId,name:string,role:string,x:number,z:number,lookIndex:number){
+ const look=customerLooks[lookIndex%customerLooks.length],group=makeCustomer(look);
+ group.scale.setScalar(look.height*1.04);group.position.set(x,0,z);group.rotation.y=Math.PI;scene.add(group);
+ const bubble=createSpeechBubble(group);
+ const badgeCanvas=document.createElement('canvas');badgeCanvas.width=256;badgeCanvas.height=256;
+ const ctx=badgeCanvas.getContext('2d')!;ctx.fillStyle='#244c37';ctx.beginPath();ctx.arc(128,128,116,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#f0d18e';ctx.lineWidth=12;ctx.stroke();ctx.fillStyle='#fff0c8';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 142px Cairo,sans-serif';ctx.fillText('!',128,130);
+ const badgeTexture=new THREE.CanvasTexture(badgeCanvas);badgeTexture.colorSpace=THREE.SRGBColorSpace;
+ const marker=new THREE.Sprite(new THREE.SpriteMaterial({map:badgeTexture,transparent:true,depthWrite:false}));marker.position.set(0,3.08,0);marker.scale.set(.72,.72,1);group.add(marker);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(.52,.035,8,32),new THREE.MeshBasicMaterial({color:0xe7c16f,transparent:true,opacity:.75}));ring.rotation.x=Math.PI/2;ring.position.set(x,.08,z);scene.add(ring);
+ plazaResidents.push({id,name,role,group,bubble,position:new THREE.Vector3(x,0,z),marker,ring});
+}
+createPlazaResident('market','عمي رابح','تاجر الحومة',-7.1,89.5,0);
+createPlazaResident('cleanup','ليلى','منسقة الحومة',7.1,89.5,4);
+createPlazaResident('parcel','سفيان','ساعي الحومة',-7.1,102.5,2);
+createStreetWalker(-3.6,88.7,'#d1a14a',.8);
+createStreetWalker(3.8,104.9,'#537b63',2.4);
+createStreetWalker(5.5,99.2,'#52708f',3.9);
+const plazaTrash:Array<{group:THREE.Group;position:THREE.Vector3;active:boolean}>=[];
+function createPlazaTrash(x:number,z:number,index:number){
+ const group=new THREE.Group();group.position.set(x,0,z);scene.add(group);
+ if(index===0){const paper=box(group,0,.035,0,.42,.045,.26,mat('#e5d7b7'));paper.rotation.y=.35;const fold=box(group,.12,.07,-.02,.18,.025,.14,mat('#b9a88e'));fold.rotation.y=-.4;}
+ else if(index===1){const cup=cylinder(group,0,.12,0,.085,.1,.23,mat('#eee2c8'),12);cylinder(group,0,.245,0,.09,.09,.025,mat('#6b4936'),12);const straw=box(group,.015,.37,0,.025,.22,.025,mat('#d8b36a'));straw.rotation.z=-.18;}
+ else{const wrapper=box(group,0,.035,0,.34,.05,.2,mat('#bf6c3e'));wrapper.rotation.y=-.5;const bottle=cylinder(group,.13,.12,.04,.07,.085,.2,mat('#83aeb0',.2,.1),12);bottle.rotation.z=.42;}
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(.34,.025,7,24),new THREE.MeshBasicMaterial({color:0xe9ba69,transparent:true,opacity:.45}));ring.rotation.x=Math.PI/2;ring.position.y=.025;group.add(ring);
+ plazaTrash.push({group,position:new THREE.Vector3(x,0,z),active:true});
+}
+createPlazaTrash(-3.5,91.2,0);createPlazaTrash(4.1,94.7,1);createPlazaTrash(-3.8,102.5,2);
+const parcelPickupPosition=new THREE.Vector3(0,0,14.8);
+const parcelPickup=new THREE.Group();parcelPickup.position.copy(parcelPickupPosition);scene.add(parcelPickup);
+box(parcelPickup,0,.23,0,.92,.44,.82,materials.wood);
+box(parcelPickup,0,.47,0,.96,.07,.86,materials.woodLight);
+box(parcelPickup,0,.51,0,.12,.09,.9,materials.gold,false);
+const parcelLabelCanvas=document.createElement('canvas');parcelLabelCanvas.width=384;parcelLabelCanvas.height=160;
+const parcelLabelCtx=parcelLabelCanvas.getContext('2d')!;parcelLabelCtx.fillStyle='#244b37';parcelLabelCtx.fillRect(0,0,384,160);parcelLabelCtx.fillStyle='#fff1d2';parcelLabelCtx.textAlign='center';parcelLabelCtx.font='bold 55px Cairo,sans-serif';parcelLabelCtx.fillText('طرد الحومة',192,100);
+const parcelLabelTexture=new THREE.CanvasTexture(parcelLabelCanvas);parcelLabelTexture.colorSpace=THREE.SRGBColorSpace;
+const parcelLabel=new THREE.Mesh(new THREE.PlaneGeometry(.55,.23),new THREE.MeshBasicMaterial({map:parcelLabelTexture}));parcelLabel.position.set(0,.27,.416);parcelPickup.add(parcelLabel);
+const parcelPickupRing=new THREE.Mesh(new THREE.TorusGeometry(.83,.045,8,40),new THREE.MeshBasicMaterial({color:0xe7bd6b,transparent:true,opacity:.82}));parcelPickupRing.rotation.x=Math.PI/2;parcelPickupRing.position.set(0,.07,0);parcelPickup.add(parcelPickupRing);
+const carriedParcel=new THREE.Group();player.add(carriedParcel);carriedParcel.position.set(.43,1.04,.24);carriedParcel.rotation.y=-.16;carriedParcel.visible=false;
+box(carriedParcel,0,0,0,.48,.36,.42,materials.woodLight);box(carriedParcel,0,.19,0,.5,.05,.44,materials.cream);
+const carriedParcelLabel=new THREE.Mesh(new THREE.PlaneGeometry(.3,.12),new THREE.MeshBasicMaterial({map:parcelLabelTexture}));carriedParcelLabel.position.set(0,.03,.213);carriedParcel.add(carriedParcelLabel);
+const dailyMissionWidget=document.createElement('section');dailyMissionWidget.id='daily-mission-widget';dailyMissionWidget.className='hidden';
+dailyMissionWidget.innerHTML='<button id="daily-mission-toggle" type="button">📜 مهام الحومة <span id="daily-mission-count">0/3</span></button><div id="daily-mission-list"></div>';
+app.append(dailyMissionWidget);
+const dailyMissionToggle=dailyMissionWidget.querySelector<HTMLButtonElement>('#daily-mission-toggle')!;
+const dailyMissionList=dailyMissionWidget.querySelector<HTMLElement>('#daily-mission-list')!;
+let dailyMissionPanelOpen=true;
+dailyMissionToggle.addEventListener('click',()=>{dailyMissionPanelOpen=!dailyMissionPanelOpen;dailyMissionList.classList.toggle('hidden',!dailyMissionPanelOpen);});
+const dailyMissionInfo:Record<DailyMissionId,{title:string;description:string;reward:number;xp:number;rep:number;resident:string}>={
+ market:{title:'مشتريات عمي رابح',description:'اشترِ حزمة سميد وحزمة زيت من بقالة الحومة، ثم ارجع لعمي رابح.',reward:480,xp:10,rep:1,resident:'عمي رابح'},
+ cleanup:{title:'نظافة الساحة',description:'اجمع ثلاث مخلفات من أرضية الساحة، ثم أخبر ليلى.',reward:380,xp:8,rep:1,resident:'ليلى'},
+ parcel:{title:'طرد سفيان',description:'التقط الطرد أمام محل المحاجب وأوصله إلى سفيان في الساحة.',reward:600,xp:12,rep:2,resident:'سفيان'}
+};
+function resetDailyMissionsForNewDay(){
+ dailyMissions={day:worldDay,completed:[],activeId:null,flourBought:0,oilBought:0,litterCollected:0,parcelPicked:false};
+ carriedParcel.visible=false;
+ parcelPickup.visible=true;
+ saveGameState();refreshDailyMissionPanel();
+}
+function recordDailyMarketPurchase(packs:Record<IngredientId,number>){
+ if(dailyMissions.activeId!=='market')return;
+ dailyMissions.flourBought=Math.min(10,dailyMissions.flourBought+(packs.flour??0)*10);
+ dailyMissions.oilBought=Math.min(10,dailyMissions.oilBought+(packs.oil??0)*10);
+ saveGameState();refreshDailyMissionPanel();
+}
+function dailyMissionReady(id:DailyMissionId){
+ if(id==='market')return dailyMissions.flourBought>=10&&dailyMissions.oilBought>=10;
+ if(id==='cleanup')return dailyMissions.litterCollected>=3;
+ return dailyMissions.parcelPicked;
+}
+function dailyMissionProgressText(id:DailyMissionId){
+ if(id==='market')return 'السميد '+dailyMissions.flourBought+'/10 · الزيت '+dailyMissions.oilBought+'/10';
+ if(id==='cleanup')return 'المخلفات '+dailyMissions.litterCollected+'/3';
+ return dailyMissions.parcelPicked?'الطرد معك · ارجع إلى سفيان':'التقط الطرد أمام المحل';
+}
+function dailyMissionPromptText(id:DailyMissionId){
+ if(dailyMissions.completed.includes(id))return '✅ أتممت مهمة اليوم: '+dailyMissionInfo[id].title;
+ if(dailyMissions.activeId===id)return dailyMissionReady(id)?'✅ المهمة جاهزة · اضغط E لتسليمها إلى '+dailyMissionInfo[id].resident:dailyMissionInfo[id].title+' · '+dailyMissionProgressText(id);
+ if(dailyMissions.activeId)return 'أكمل أولاً مهمة '+dailyMissionInfo[dailyMissions.activeId].title;
+ return 'اضغط E لاستلام مهمة: '+dailyMissionInfo[id].title;
+}
+function refreshDailyMissionPanel(){
+ if(!dailyMissionWidget.isConnected)return;
+ const count=dailyMissions.completed.length;
+ dailyMissionWidget.classList.toggle('hidden',!started);
+ dailyMissionToggle.querySelector('#daily-mission-count')!.textContent=count+'/3';
+ dailyMissionList.innerHTML='';
+ const heading=document.createElement('div');heading.className='daily-mission-day';heading.textContent='اليوم '+worldDay+' · '+count+' من 3 مهام';dailyMissionList.append(heading);
+ (['market','cleanup','parcel'] as DailyMissionId[]).forEach(id=>{
+  const data=dailyMissionInfo[id],done=dailyMissions.completed.includes(id),active=dailyMissions.activeId===id;
+  const card=document.createElement('article');card.className='daily-mission-card'+(done?' is-done':active?' is-active':'');
+  const title=document.createElement('strong');title.textContent=(done?'✓ ':active?'● ':'○ ')+data.title;
+  const status=document.createElement('small');status.textContent=done?'مكتملة':active?dailyMissionProgressText(id):dailyMissions.activeId?'تُفتح بعد إنهاء المهمة الحالية':'تحدث مع '+data.resident;
+  const reward=document.createElement('span');reward.textContent='المكافأة '+data.reward.toLocaleString('fr-FR')+' دج · '+data.xp+' خبرة';
+  card.append(title,status,reward);dailyMissionList.append(card);
+ });
+ dailyMissionList.classList.toggle('hidden',!dailyMissionPanelOpen);
+}
+function startDailyMission(id:DailyMissionId,resident:PlazaResident){
+ if(dailyMissions.completed.includes(id)){drawSpeechBubble(resident.bubble,'يعطيك الصحة! كملت مهمتي اليوم، ربي يسهّل عليك.');return;}
+ if(dailyMissions.activeId&&dailyMissions.activeId!==id){drawSpeechBubble(resident.bubble,'كمّل المهمة اللي بديتها، ومن بعد نمدلك مهمة أخرى.');return;}
+ if(dailyMissions.activeId===id){
+  if(dailyMissionReady(id)){completeDailyMission(id,resident);return;}
+  drawSpeechBubble(resident.bubble,dailyMissionInfo[id].description+'\n'+dailyMissionProgressText(id));showToast(dailyMissionProgressText(id));return;
+ }
+ dailyMissions.activeId=id;dailyMissions.flourBought=0;dailyMissions.oilBought=0;dailyMissions.litterCollected=0;dailyMissions.parcelPicked=false;
+ if(id==='parcel')parcelPickup.visible=true;
+ drawSpeechBubble(resident.bubble,id==='market'?'خويا نحتاج سميد وزيت من بقالة الحومة. كي تشريهم ارجع عندي.':id==='cleanup'?'الساحة لازمها تنظيف! اجمع ثلاث مخلفات ورجع قولي.':'عندي طرد قدام محلك، جيبو ليا لهنا وما تنساش.');
+ showToast('قبلت مهمة '+dailyMissionInfo[id].title+'. تابع تقدمك في دفتر مهام الحومة.');
+ saveGameState();refreshDailyMissionPanel();
+}
+function completeDailyMission(id:DailyMissionId,resident:PlazaResident){
+ if(dailyMissions.activeId!==id||!dailyMissionReady(id))return;
+ const data=dailyMissionInfo[id],oldLevel=playerLevel;
+ money+=data.reward;xp+=data.xp;playerLevel=levelForXp(xp);reputation=Math.min(100,reputation+data.rep);
+ recordFinance('income','rewards','مكافأة مهمة الحومة: '+data.title,data.reward);
+ dailyMissions.completed.push(id);dailyMissions.activeId=null;dailyMissions.parcelPicked=false;
+ carriedParcel.visible=false;parcelPickup.visible=true;
+ drawSpeechBubble(resident.bubble,'يعطيك الصحة! خدمت خدمة مليحة للحومة، هذي مكافأتك.');
+ if(playerLevel>oldLevel){const levelReward=(playerLevel-oldLevel)*250;money+=levelReward;recordFinance('income','rewards','مكافأة ترقية المستوى',levelReward);}
+ showToast('اكتملت المهمة! +'+data.reward+' دج · +'+data.xp+' خبرة · سمعة +'+data.rep+'.');
+ saveGameState();updateHud();refreshDailyMissionPanel();
+}
+function collectPlazaTrash(item:{group:THREE.Group;position:THREE.Vector3;active:boolean}){
+ if(item.active===false)return;
+ item.active=false;item.group.visible=false;dailyMissions.litterCollected=Math.min(3,dailyMissions.litterCollected+1);
+ showToast('جمعت مخلفات من الساحة · '+dailyMissions.litterCollected+'/3');
+ saveGameState();refreshDailyMissionPanel();
+}
+function pickUpDailyParcel(){
+ if(dailyMissions.activeId!=='parcel'||dailyMissions.parcelPicked)return;
+ dailyMissions.parcelPicked=true;parcelPickup.visible=false;carriedParcel.visible=true;
+ drawSpeechBubble(sellerBubble,'الطرد واجد! نديه لسفيان في ساحة الحومة.');
+ showToast('التقطت الطرد! توجّه إلى سفيان في الساحة.');
+ saveGameState();refreshDailyMissionPanel();
+}
+function handleDailyMissionInteraction(){
+ if(!started)return false;
+ if(dailyMissions.activeId==='cleanup'){
+  const litter=plazaTrash.filter(item=>item.active).sort((a,b)=>player.position.distanceTo(a.position)-player.position.distanceTo(b.position))[0];
+  if(litter&&player.position.distanceTo(litter.position)<1.55){collectPlazaTrash(litter);return true;}
+ }
+ if(dailyMissions.activeId==='parcel'&&!dailyMissions.parcelPicked&&player.position.distanceTo(parcelPickupPosition)<2.4){pickUpDailyParcel();return true;}
+ const resident=plazaResidents.slice().sort((a,b)=>player.position.distanceTo(a.position)-player.position.distanceTo(b.position)).find(item=>player.position.distanceTo(item.position)<3.0);
+ if(resident){startDailyMission(resident.id,resident);return true;}
+ return false;
+}
+function getDailyMissionPrompt(){
+ if(!started)return '';
+ if(dailyMissions.activeId==='cleanup'){
+  const litter=plazaTrash.filter(item=>item.active).sort((a,b)=>player.position.distanceTo(a.position)-player.position.distanceTo(b.position))[0];
+  if(litter&&player.position.distanceTo(litter.position)<2.4)return 'اضغط E لجمع المخلفات · '+dailyMissions.litterCollected+'/3';
+ }
+ if(dailyMissions.activeId==='parcel'&&!dailyMissions.parcelPicked&&parcelPickup.visible&&player.position.distanceTo(parcelPickupPosition)<3.0)return 'اضغط E لالتقاط طرد سفيان';
+ const resident=plazaResidents.slice().sort((a,b)=>player.position.distanceTo(a.position)-player.position.distanceTo(b.position)).find(item=>player.position.distanceTo(item.position)<3.7);
+ if(resident)return dailyMissionPromptText(resident.id);
+ return '';
+}
 function animate(){
  requestAnimationFrame(animate);
  const dt=Math.min(clock.getDelta(),.04);
@@ -2355,7 +2586,7 @@ orbit.target.set(0,1.2,10.5);
 camera.updateProjectionMatrix();
 orbit.update();
 if(new URLSearchParams(location.search).get('e2e')==='1'){
- (window as Window&{__mahdjebE2E?:{getState:()=>unknown;startSimulation:()=>void;startTestOrder:()=>void;spawnTestDirt:()=>void;getCleaningDirtCount:()=>number;spawnTestQueueCustomer:()=>void;setStaffShiftElapsed:(role:string,seconds:number)=>void;runStaffShiftScheduler:()=>void;clearTestDirt:()=>void;setStaffRoutineStage:(role:string,stage:string)=>void;setStaffMorale:(role:string,morale:number)=>void;setStaffFatigue:(role:string,fatigue:number)=>void;awardStaffExperience:(role:string,amount:number)=>void;appointStaffSupervisor:(role:string)=>void;startStaffMeeting:(role:string)=>void;setWorldClock:(hour:number,minute?:number)=>void;setWorldWeather:(weather:WorldWeather)=>void;moveToTastingStand:()=>void;getWorldState:()=>unknown;getStaffPurchaseQuote:(role:string,ids:IngredientId[])=>{discount:number;cost:number}|null;finishStaffRest:(role:string)=>void;setIngredientStock:(id:IngredientId,amount:number)=>void}}).__mahdjebE2E={
+ (window as Window&{__mahdjebE2E?:{getState:()=>unknown;startSimulation:()=>void;startTestOrder:()=>void;spawnTestDirt:()=>void;getCleaningDirtCount:()=>number;spawnTestQueueCustomer:()=>void;setStaffShiftElapsed:(role:string,seconds:number)=>void;runStaffShiftScheduler:()=>void;clearTestDirt:()=>void;setStaffRoutineStage:(role:string,stage:string)=>void;setStaffMorale:(role:string,morale:number)=>void;setStaffFatigue:(role:string,fatigue:number)=>void;awardStaffExperience:(role:string,amount:number)=>void;appointStaffSupervisor:(role:string)=>void;startStaffMeeting:(role:string)=>void;movePlayerTo:(x:number,z:number)=>void;interact:()=>void;getDailyMissions:()=>unknown;advanceWorldDay:()=>void;setWorldClock:(hour:number,minute?:number)=>void;setWorldWeather:(weather:WorldWeather)=>void;moveToTastingStand:()=>void;getWorldState:()=>unknown;getStaffPurchaseQuote:(role:string,ids:IngredientId[])=>{discount:number;cost:number}|null;finishStaffRest:(role:string)=>void;setIngredientStock:(id:IngredientId,amount:number)=>void}}).__mahdjebE2E={
   getState:()=>({started,enteringShop,customers:customers.length,currentCustomer:!!currentCustomer,orderAccepted,gameStep,applicant:!!applicant,staffOrderPrepActive:!!staffOrderPrep?.active,staffOrderPrep:staffOrderPrep?{ingredientsReady:staffOrderPrep.ingredientsReady,doughReady:staffOrderPrep.doughReady,elapsed:clock.elapsedTime-staffOrderPrep.startedAt}:null,staffMeetingActive:!!staffMeeting?.active,staffMeetingPhase:staffMeeting?.phase??null,staffMeetingTimeLeft:staffMeeting?.timeLeft??0,staffMeetingGatherElapsed:staffMeeting?.gatherElapsed??0,world:{day:worldDay,time:getWorldTimeText(),phase:getWorldPhase(),phaseLabel:getWorldPhaseLabel(),weather:worldWeather,demandFactor:getWorldDemandFactor(),deliveryFactor:getDeliveryDemandFactor()},tasting:tastingCampaign?{active:true,served:tastingCampaign.served,spawned:tastingCampaign.spawned,remaining:tastingCampaign.timeLeft,visitors:tastingCampaign.visitors.length}: {active:false,lastScore:lastTastingScore},staff:staffMembers.map(worker=>({role:worker.role,taskStage:worker.taskStage,taskTimer:worker.taskTimer,taskLabel:worker.taskLabel,morale:worker.morale,fatigue:worker.fatigue,experience:worker.experience,level:worker.level,isSupervisor:worker.isSupervisor,fatigueWarningSent:!!worker.fatigueWarningSent,shiftElapsed:worker.shiftElapsed,shiftBreaks:worker.shiftBreaks,shiftBreakPending:worker.shiftBreakPending,shiftBreakActive:worker.shiftBreakActive,restReason:worker.restReason,restTimer:worker.restTimer,restTravelTimer:worker.restTravelTimer??0,restDistance:worker.group.position.distanceTo(staffRestSpot),workRate:staffWorkRate(worker),rushMultiplier:staffRushMultiplier(worker),leadershipBonus:staffLeadershipBonus(worker),purchaseDiscount:staffPurchaseDiscount(worker),resumeTaskStage:worker.resumeTaskStage,position:{x:worker.group.position.x,z:worker.group.position.z},target:{x:worker.target.x,z:worker.target.z}}))}),
   startSimulation:()=>{enteringShop=false;started=true;player.position.copy(shopEntryTarget);startScreen.classList.add('hidden');},
   setStaffShiftElapsed:(role,seconds)=>{const worker=staffMembers.find(item=>item.role===role);if(worker){worker.shiftElapsed=Math.max(0,Math.min(staffShiftDuration,seconds));worker.shiftBreakPending=worker.shiftElapsed>=staffShiftDuration;refreshManagement();}},
@@ -2371,6 +2602,10 @@ if(new URLSearchParams(location.search).get('e2e')==='1'){
   setWorldWeather:(weather)=>{worldWeather=weather;worldWeatherTimer=999;updateWorldEnvironment(0);},
   moveToTastingStand:()=>{enteringShop=false;started=true;player.position.copy(tastingStandPosition);startScreen.classList.add('hidden');},
   getWorldState:()=>({day:worldDay,time:getWorldTimeText(),phase:getWorldPhase(),weather:worldWeather,demandFactor:getWorldDemandFactor(),deliveryFactor:getDeliveryDemandFactor(),trafficCars:neighborhoodTraffic.length,tastingActive:!!tastingCampaign?.active,tastingServed:tastingCampaign?.served??lastTastingServed,tastingSpawned:tastingCampaign?.spawned??0,tastingVisitors:tastingCampaign?.visitors.length??0,lastTastingScore}),
+  getDailyMissions:()=>({...dailyMissions,completed:[...dailyMissions.completed],ready:dailyMissions.activeId?dailyMissionReady(dailyMissions.activeId):false}),
+  movePlayerTo:(x,z)=>{player.position.set(THREE.MathUtils.clamp(x,-12.4,12.4),0,THREE.MathUtils.clamp(z,-8.4,109.5));},
+  interact:()=>interact(),
+  advanceWorldDay:()=>{worldDayElapsed=359.99;updateWorldEnvironment(.02);},
   getStaffPurchaseQuote:(role,ids)=>{const worker=staffMembers.find(item=>item.role===role||item.name===role);return worker?{discount:staffPurchaseDiscount(worker),cost:staffPurchaseCost(worker,ids)}:null;},
   finishStaffRest:(role)=>{const worker=staffMembers.find(item=>item.role===role);if(worker&&worker.restTimer>0){worker.group.position.copy(staffRestSpot);worker.fatigue=Math.max(0,worker.fatigue-worker.restTimer*5.5);completeStaffRest(worker);refreshManagement();}},
   
