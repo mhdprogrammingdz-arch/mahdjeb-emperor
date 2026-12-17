@@ -2552,7 +2552,7 @@ function updatePlazaResidents(dt:number){
  plazaResidents.forEach((resident,index)=>{
   const phase=clock.elapsedTime*1.5+index*1.7;
   resident.marker.position.y=3.08+Math.sin(phase)*.11;
-  resident.marker.material.opacity=dailyMissions.completed.includes(resident.id)?.18:.82+.14*Math.sin(phase*1.7);
+  (resident.marker.material as THREE.SpriteMaterial).opacity=dailyMissions.completed.includes(resident.id)?.18:.82+.14*Math.sin(phase*1.7);
   resident.group.position.y=Math.sin(phase*.6)*.012;
   resident.ring.material.opacity=dailyMissions.activeId===resident.id?.9:.5+.18*Math.sin(phase);
  });
