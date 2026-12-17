@@ -264,24 +264,119 @@ function streetSign(x:number,y:number,z:number,label:string,color:string){
  const signMesh=new THREE.Mesh(new THREE.PlaneGeometry(4.1,1.15),new THREE.MeshBasicMaterial({map:texture}));
  signMesh.position.set(x,y,z);scene.add(signMesh);
 }
-function streetBuilding(x:number,z:number,width:number,height:number,wallColor:string,signText:string,signColor:string){
+type PlazaBusinessId='bakery'|'cafe';
+type PlazaBusiness={id:PlazaBusinessId;name:string;x:number;z:number;width:number;doorPosition:THREE.Vector3;counterPosition:THREE.Vector3;doorOpen:boolean;leftDoor:THREE.Group;rightDoor:THREE.Group};
+const plazaBusinesses:PlazaBusiness[]=[];
+function streetBuilding(x:number,z:number,width:number,height:number,wallColor:string,signText:string,signColor:string,businessId?:PlazaBusinessId){
  const wall=mat(wallColor),trim=mat('#eee0c7'),windowMat=new THREE.MeshStandardMaterial({color:0x8ba8ad,roughness:.25,metalness:.12});
- box(scene,x,height/2,z,width,height,12,wall,false);
- // Facade facing the shop and street.
- box(scene,x,height*.36,z+6.08,width+.18,.22,.24,trim,false);
- for(let wx=x-width/2+1.4;wx<x+width/2-1;wx+=2.7){
-  box(scene,wx,height*.62,z+6.12,1.45,1.55,.12,windowMat,false);
-  box(scene,wx,height*.62-.88,z+6.2,1.6,.12,.22,trim,false);
-  box(scene,wx,height*.62+0.82,z+6.2,1.6,.12,.22,trim,false);
+ if(!businessId){
+  box(scene,x,height/2,z,width,height,12,wall,false);
+  box(scene,x,height*.36,z+6.08,width+.18,.22,.24,trim,false);
+  for(let wx=x-width/2+1.4;wx<x+width/2-1;wx+=2.7){
+   box(scene,wx,height*.62,z+6.12,1.45,1.55,.12,windowMat,false);
+   box(scene,wx,height*.62-.88,z+6.2,1.6,.12,.22,trim,false);
+   box(scene,wx,height*.62+.82,z+6.2,1.6,.12,.22,trim,false);
+  }
+  box(scene,x,.75,z+6.16,1.7,1.5,.16,materials.wood,false);
+  streetSign(x,Math.min(height-1.2,3.4),z+6.23,signText,signColor);
+  box(scene,x,height+.12,z,width+.5,.22,12.5,trim,false);
+  for(let wx=x-width/2+2;wx<x+width/2-1;wx+=3.4){
+   box(scene,wx,2.35,z+6.35,1.9,.08,.65,materials.metal,false);
+   box(scene,wx,2.65,z+6.65,1.9,.55,.07,materials.metal,false);
+  }
+  return;
  }
- box(scene,x,.75,z+6.16,1.7,1.5,.16,materials.wood,false);
+ // Open-front shop shells: the player can walk inside instead of seeing a solid block.
+ const shell=new THREE.Group();shell.position.set(x,0,z);scene.add(shell);
+ const floorMaterial=mat(businessId==='bakery'?'#c9aa7d':'#8d887b');
+ box(shell,0,.045,0,width-.3,.12,11.55,floorMaterial,false);
+ box(shell,0,height/2,-5.88,width,height,.24,wall,false);
+ box(shell,-width/2+.12,height/2,0,.24,height,12,wall,false);
+ box(shell,width/2-.12,height/2,0,.24,height,12,wall,false);
+ const doorWidth=1.7,wingWidth=(width-doorWidth)/2;
+ box(shell,-(doorWidth/2+wingWidth/2),height/2,5.88,wingWidth,height,.24,wall,false);
+ box(shell,(doorWidth/2+wingWidth/2),height/2,5.88,wingWidth,height,.24,wall,false);
+ box(shell,0,height-.38,5.88,doorWidth,.76,.24,wall,false);
+ // A deep lintel and pillars frame the doorway without hiding the room.
+ box(shell,-width/2+.14,2.1,6.02,.25,4.2,.36,trim,false);
+ box(shell,width/2-.14,2.1,6.02,.25,4.2,.36,trim,false);
+ box(shell,0,height+.12,0,width+.5,.22,12.5,trim,false);
+ box(shell,0,2.92,6.06,width-.15,.12,.55,trim,false);
+ // Shopfront glazing and a warm hanging interior lamp.
+ for(const side of [-1,1]){
+  const pane=box(shell,side*1.67,4.45,6.01,1.18,1.35,.06,windowMat,false);
+  pane.material=windowMat;
+ }
  streetSign(x,Math.min(height-1.2,3.4),z+6.23,signText,signColor);
- // Roof edge and simple balconies.
- box(scene,x,height+.12,z,width+.5,.22,12.5,trim,false);
- for(let wx=x-width/2+2;wx<x+width/2-1;wx+=3.4){
-  box(scene,wx,2.35,z+6.35,1.9,.08,.65,materials.metal,false);
-  box(scene,wx,2.65,z+6.65,1.9,.55,.07,materials.metal,false);
+ const leftDoor=new THREE.Group();leftDoor.position.set(-doorWidth/2,0,6.02);shell.add(leftDoor);
+ box(leftDoor,doorWidth/4,1.15,0,doorWidth/2,2.3,.13,materials.wood);
+ box(leftDoor,doorWidth/4,1.15,-.08,.11,2.15,.025,materials.gold,false);
+ sphere(leftDoor,doorWidth*.39,1.1,.12,.07,materials.gold);
+ const rightDoor=new THREE.Group();rightDoor.position.set(doorWidth/2,0,6.02);shell.add(rightDoor);
+ box(rightDoor,-doorWidth/4,1.15,0,doorWidth/2,2.3,.13,materials.wood);
+ box(rightDoor,-doorWidth/4,1.15,-.08,.11,2.15,.025,materials.gold,false);
+ sphere(rightDoor,-doorWidth*.39,1.1,.12,.07,materials.gold);
+ const counterZ=3.1;
+ box(shell,0,.57,counterZ,3.65,1.08,.92,materials.wood);
+ box(shell,0,1.14,counterZ,3.78,.12,1.02,materials.woodLight);
+ // A human-sized shopkeeper gives each venue a visible, occupied service point.
+ const clerk=new THREE.Group();clerk.position.set(0,0,1.85);shell.add(clerk);
+ box(clerk,0,1.02,0,.48,.82,.34,mat(businessId==='bakery'?'#7a4c32':'#315744'));
+ sphere(clerk,0,1.68,0,.22,mat('#b9784f'));
+ box(clerk,0,1.96,0,.42,.12,.4,mat(businessId==='bakery'?'#f2e6d2':'#293d34'));
+ box(clerk,-.29,1.1,0,.13,.62,.13,mat('#b9784f'));
+ box(clerk,.29,1.1,0,.13,.62,.13,mat('#b9784f'));
+ if(businessId==='bakery'){
+  // Rack of fresh mahjouba-friendly bread and a working-looking stone oven.
+  box(shell,-1.58,1.36,-3.55,.92,2.45,.55,materials.wood);
+  for(const y of [.62,1.35,2.08])box(shell,-1.58,y,-3.22,.98,.09,.72,materials.woodLight);
+  for(let row=0;row<3;row++)for(let col=0;col<3;col++){
+   const loaf=sphere(shell,-1.9+col*.3,.83+row*.72,-3.08,.19,mat((row+col)%2?'#d7a45c':'#bd8444'));
+   loaf.scale.set(1.2,.7,.82);
+  }
+  box(shell,1.48,1.12,-3.65,1.65,2.1,1.5,materials.metal);
+  box(shell,1.48,1.08,-2.87,1.12,.92,.045,mat('#552c1d'));
+  box(shell,1.48,1.08,-2.82,.9,.68,.035,mat('#d26a33'));
+  for(const sx of [-.65,.65]){
+   const sack=sphere(shell,sx,.55,-.7,.42,mat('#e5d6b4'));sack.scale.set(.9,1.3,.9);
+   cylinder(shell,sx,.99,-.7,.27,.27,.05,materials.cream,20);
+  }
+ }else{
+  // Coffee machine, cups, wall shelving and two small seating sets.
+  box(shell,1.25,1.68,-3.7,1.5,1.2,.85,materials.metal);
+  box(shell,1.25,1.4,-3.22,.82,.46,.05,mat('#26312f'));
+  for(const cx of [.9,1.55])cylinder(shell,cx,2.05,-3.55,.12,.12,.18,materials.cream,16);
+  for(const [tx,tz] of [[-1.25,-1.75],[1.15,-1.65]]){
+   cylinder(shell,tx,.82,tz,.58,.58,.12,materials.woodLight,24);
+   cylinder(shell,tx,.43,tz,.12,.16,.72,materials.metal,16);
+   for(const side of [-1,1])box(shell,tx+side*.88,.4,tz,.46,.72,.45,materials.wood);
+  }
+  for(let i=0;i<3;i++)box(shell,-1.45+i*.52,2.45,-4.7,.42,.1,.18,materials.woodLight);
+  const coffeeGlow=new THREE.PointLight(0xffbd72,.55,5);coffeeGlow.position.set(1.1,2.1,-3.2);shell.add(coffeeGlow);
  }
+ const roomGlow=new THREE.PointLight(businessId==='bakery'?0xffd29a:0xffc58a,.8,10);roomGlow.position.set(0,4.6,-.6);shell.add(roomGlow);
+ plazaBusinesses.push({id:businessId,name:businessId==='bakery'?'مخبزة الحومة':'مقهى الساحة',x,z,width,doorPosition:new THREE.Vector3(x,0,z+6.62),counterPosition:new THREE.Vector3(x,0,z+4.02),doorOpen:false,leftDoor,rightDoor});
+}
+function updatePlazaBusinesses(dt:number){
+ for(const business of plazaBusinesses){
+  const open=business.doorOpen?1:0;
+  business.leftDoor.rotation.y=THREE.MathUtils.damp(business.leftDoor.rotation.y,-1.28*open,8,dt);
+  business.rightDoor.rotation.y=THREE.MathUtils.damp(business.rightDoor.rotation.y,1.28*open,8,dt);
+ }
+}
+function canMoveThroughPlazaBusiness(from:THREE.Vector3,to:THREE.Vector3){
+ for(const business of plazaBusinesses){
+  const inRoom=(position:THREE.Vector3)=>Math.abs(position.x-business.x)<business.width/2-.28&&position.z>business.z-5.45&&position.z<business.z+5.45;
+  const nearDoor=(position:THREE.Vector3)=>Math.abs(position.x-business.x)<.98&&position.z>business.z+5.25&&position.z<business.z+6.8;
+  const overlaps=Math.abs(to.x-business.x)<business.width/2+.22&&to.z>business.z-6.1&&to.z<business.z+6.8;
+  if(!overlaps)continue;
+  if(!business.doorOpen)return false;
+  const fromInside=inRoom(from),toInside=inRoom(to);
+  if(!fromInside&&!toInside&&!(nearDoor(from)||nearDoor(to)))return false;
+  if(!fromInside&&toInside&&!nearDoor(from))return false;
+  if(fromInside&&!toInside&&!nearDoor(to))return false;
+ }
+ return true;
 }
 streetBuilding(-16,34,12,8.5,'#d8b88e','بقالة الحومة','#42634a');
 streetBuilding(16,39,12,9,'#d6c3a7','قهوة الحومة','#68412d');
@@ -347,8 +442,8 @@ for(let x=-11.5;x<=11.5;x+=2.3)for(let z=85;z<=107;z+=2.3){
  const tile=box(scene,x,-.145,z,2.12,.025,2.12,((Math.round((x+z)*10))%3===0)?plazaLightStone:plazaDarkStone,false);tile.receiveShadow=true;
 }
 for(const x of [-12.4,12.4])box(scene,x,-.06,96,.22,.34,31,streetCurb,false);
-streetBuilding(-11,100,5.2,7.2,'#d8b88e','مخبزة الحومة','#9b593d');
-streetBuilding(11,100,5.2,7.2,'#d6c3a7','مقهى الساحة','#315b4b');
+streetBuilding(-11,100,5.2,7.2,'#d8b88e','مخبزة الحومة','#9b593d','bakery');
+streetBuilding(11,100,5.2,7.2,'#d6c3a7','مقهى الساحة','#315b4b','cafe');
 // A welcoming arch marks the transition from the road into the square.
 for(const x of [-6.8,6.8]){
  box(scene,x,1.9,82.8,.48,3.8,.55,materials.woodLight);
@@ -938,7 +1033,7 @@ const empireBranches:EmpireBranch[]=empireBranchDefaults.map(defaults=>{
 });
 const customerProfiles:Record<string,CustomerProfile>={};
 if(savedGame.customerProfiles&&typeof savedGame.customerProfiles==='object')Object.entries(savedGame.customerProfiles).forEach(([name,profile])=>{if(profile&&typeof profile==='object')customerProfiles[name]={visits:validNumber(profile.visits,0,0,9999),lastRating:validNumber(profile.lastRating,3,1,5),totalSpent:validNumber(profile.totalSpent,0,0,100000000),points:validNumber(profile.points,0,0,999999),freeMeals:validNumber(profile.freeMeals,0,0,99),prestigeVisits:validNumber(profile.prestigeVisits,0,0,9999)};});
-let xp=validNumber(savedGame.xp,0), playerLevel=1, gameStep:GameStep=0, started=false;
+let xp=validNumber(savedGame.xp,0), playerLevel=1, gameStep:GameStep=0, started=false, playerCoffeeBoost=0;
 function levelForXp(value:number){let level=1;for(let i=1;i<levelThresholds.length;i++)if(value>=levelThresholds[i])level=i+1;return level;}
 playerLevel=levelForXp(xp);
 let ingredientStock:Record<IngredientId,number>={flour:24,oil:24,onion:24,tomato:12,pepper:12,chicken:8,meat:8,cheese:8,sardine:8,merguez:8,harissa:12,...(savedGame.ingredientStock||{})};
@@ -1272,6 +1367,39 @@ marketPanel.addEventListener('click',event=>{
  renderMarketCatalog();
 });
 marketClose.addEventListener('click',()=>{marketPanel.classList.add('hidden');orbit.enabled=true;});
+
+const plazaBusinessPanel=document.createElement('section');
+plazaBusinessPanel.id='plaza-business-panel';plazaBusinessPanel.className='hidden';
+plazaBusinessPanel.innerHTML='<div class="plaza-business-shell"><header><div><span id="plaza-business-kicker">خدمات الحومة</span><h2 id="plaza-business-title">متجر الحومة</h2></div><button id="plaza-business-close" type="button" aria-label="إغلاق">×</button></header><p id="plaza-business-description"></p><div id="plaza-business-status"></div><button id="plaza-business-buy" type="button">شراء</button><small id="plaza-business-footnote">تتحدث الأسعار والخدمات حسب رصيد المحل.</small></div>';
+app.append(plazaBusinessPanel);
+let activePlazaBusiness:PlazaBusiness|null=null;
+function openPlazaBusinessPanel(business:PlazaBusiness){
+ activePlazaBusiness=business;
+ plazaBusinessPanel.querySelector<HTMLElement>('#plaza-business-kicker')!.textContent=business.id==='bakery'?'مخبزة الحومة · تموين طازج':'مقهى الساحة · استراحة الفريق';
+ plazaBusinessPanel.querySelector<HTMLElement>('#plaza-business-title')!.textContent=business.name;
+ plazaBusinessPanel.querySelector<HTMLElement>('#plaza-business-description')!.textContent=business.id==='bakery'?'الخباز يجهّز حزم سميد طازج للمحلات القريبة. كل حزمة تضيف 10 وحدات إلى مخزونك.':'استراحة قصيرة مع قهوة سخونة: تنشّطك وتعاون الفريق يسترجع المعنويات.';
+ plazaBusinessPanel.querySelector<HTMLElement>('#plaza-business-status')!.textContent='رصيدك الحالي: '+money.toLocaleString('fr-FR')+' دج';
+ plazaBusinessPanel.querySelector<HTMLButtonElement>('#plaza-business-buy')!.textContent=business.id==='bakery'?'شراء 10 وحدات سميد · 150 دج':'قهوة للفريق · 60 دج';
+ plazaBusinessPanel.classList.remove('hidden');orbit.enabled=false;
+}
+plazaBusinessPanel.querySelector<HTMLButtonElement>('#plaza-business-close')!.addEventListener('click',()=>{plazaBusinessPanel.classList.add('hidden');activePlazaBusiness=null;orbit.enabled=true;});
+plazaBusinessPanel.querySelector<HTMLButtonElement>('#plaza-business-buy')!.addEventListener('click',()=>{
+ const business=activePlazaBusiness;if(!business)return;
+ if(business.id==='bakery'){
+  const cost=150;if(money<cost){showToast('رصيد المحل غير كافٍ لشراء حزمة السميد.');return;}
+  money-=cost;ingredientStock.flour+=10;recordFinance('expense','supplies','حزمة سميد طازج من مخبزة الحومة',cost);
+  showToast('وصلت حزمة السميد الطازج إلى مخزون المحل · +10 وحدات.');
+ }else{
+  const cost=60;if(money<cost){showToast('رصيد المحل غير كافٍ لشراء القهوة.');return;}
+  money-=cost;playerCoffeeBoost=65;recordFinance('expense','supplies','قهوة واستراحة فريق العمل',cost);
+  staffMembers.forEach(worker=>{worker.morale=Math.min(100,worker.morale+12);worker.fatigue=Math.max(0,worker.fatigue-8);});
+  showToast(staffMembers.length?'القهوة جاهزة! معنويات الفريق +12% والإرهاق -8%، وسرعتك ارتفعت مؤقتاً.':'القهوة جاهزة! زادت سرعة حركتك مؤقتاً.');
+  refreshManagement();
+ }
+ saveGameState();updateHud();
+ plazaBusinessPanel.querySelector<HTMLElement>('#plaza-business-status')!.textContent='رصيدك الحالي: '+money.toLocaleString('fr-FR')+' دج'+(business.id==='cafe'?' · تأثير القهوة: '+Math.ceil(playerCoffeeBoost)+' ثانية':' · مخزون السميد: '+ingredientStock.flour);
+});
+
 
 const branchPanel=document.createElement('section');
 branchPanel.id='branch-panel';branchPanel.className='hidden';
@@ -1985,8 +2113,13 @@ function stationAction(_station:StationData){
  showToast('الطاهي يتكفل بالتحضير والطهي تلقائياً.');
 }
 function interact(){
- if(!dialoguePanel.classList.contains('hidden')||!paymentPanel.classList.contains('hidden')||!marketPanel.classList.contains('hidden')||!branchPanel.classList.contains('hidden'))return;
+ if(!dialoguePanel.classList.contains('hidden')||!paymentPanel.classList.contains('hidden')||!marketPanel.classList.contains('hidden')||!branchPanel.classList.contains('hidden')||!plazaBusinessPanel.classList.contains('hidden'))return;
  if(handleDailyMissionInteraction())return;
+ const atBusinessDoor=plazaBusinesses.find(business=>player.position.distanceTo(business.doorPosition)<2.55);
+ if(atBusinessDoor&&!atBusinessDoor.doorOpen){atBusinessDoor.doorOpen=true;showToast('فتحت باب '+atBusinessDoor.name+'، ادخل وتوجّه إلى طاولة الخدمة.');return;}
+ const atBusinessCounter=plazaBusinesses.find(business=>business.doorOpen&&player.position.distanceTo(business.counterPosition)<2.8);
+ if(atBusinessCounter){openPlazaBusinessPanel(atBusinessCounter);return;}
+ if(atBusinessDoor?.doorOpen){showToast('الباب مفتوح؛ ادخل إلى الداخل للتعامل مع صاحب المحل.');return;}
  if(player.position.distanceTo(tastingStandPosition)<3.2){startTastingCampaign();return;}
  if(player.position.distanceTo(marketLocation)<3.8){
   Object.keys(marketCart).forEach(id=>marketCart[id as IngredientId]=0);
@@ -2065,17 +2198,19 @@ function updatePlayer(dt:number){
   return;
  }
  if(!started)return;
+ if(playerCoffeeBoost>0)playerCoffeeBoost=Math.max(0,playerCoffeeBoost-dt);
  let walking=false;
- if(!cookingView&&!handoffShot&&marketPanel.classList.contains('hidden')&&branchPanel.classList.contains('hidden')){
+ if(!cookingView&&!handoffShot&&marketPanel.classList.contains('hidden')&&branchPanel.classList.contains('hidden')&&plazaBusinessPanel.classList.contains('hidden')){
   const forwardInput=Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown'));
   const sideInput=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'));
   if(forwardInput||sideInput){
    walking=true;
    const direction=new THREE.Vector3(sideInput,0,forwardInput).normalize();
-   const speed=keys.has('shift')?5.6:3.8;
-   player.position.addScaledVector(direction,dt*speed);
-   player.position.x=THREE.MathUtils.clamp(player.position.x,-12.4,12.4);
-   player.position.z=THREE.MathUtils.clamp(player.position.z,-8.4,109.5);
+   const speed=(keys.has('shift')?5.6:3.8)*(playerCoffeeBoost>0?1.18:1);
+   const nextPosition=player.position.clone().addScaledVector(direction,dt*speed);
+   nextPosition.x=THREE.MathUtils.clamp(nextPosition.x,-12.4,12.4);
+   nextPosition.z=THREE.MathUtils.clamp(nextPosition.z,-8.4,109.5);
+   if(canMoveThroughPlazaBusiness(player.position,nextPosition))player.position.copy(nextPosition);
    player.rotation.y=Math.atan2(direction.x,-direction.z);
    const walk=clock.elapsedTime*10;
    legs.forEach((leg,i)=>leg.rotation.x=Math.sin(walk+i*Math.PI)*.62);
@@ -2168,6 +2303,12 @@ function updateCustomers(dt:number){
 }
 function updateStations(){
  const missionHint=getDailyMissionPrompt();if(missionHint){promptEl.textContent=missionHint;promptEl.classList.remove('hidden');return;}
+ const nearbyBusiness=plazaBusinesses.find(business=>player.position.distanceTo(business.doorPosition)<2.9||(business.doorOpen&&player.position.distanceTo(business.counterPosition)<3.2));
+ if(nearbyBusiness){
+  const atCounter=player.position.distanceTo(nearbyBusiness.counterPosition)<3.2;
+  promptEl.textContent=atCounter?'اضغط E للتعامل مع '+nearbyBusiness.name:nearbyBusiness.doorOpen?'الباب مفتوح · ادخل إلى '+nearbyBusiness.name:'اضغط E لفتح باب '+nearbyBusiness.name;
+  promptEl.classList.remove('hidden');return;
+ }
  if(player.position.distanceTo(tastingStandPosition)<3.2){promptEl.textContent=tastingCampaign?'🎪 حملة التذوق نشطة · '+tastingCampaign.served+'/3 زوار':'اضغط E لبدء حملة تذوق الحومة · 120 دج + 3 عينات';promptEl.classList.remove('hidden');return;}
  const nearbyBranch=branchWorlds.find(world=>player.position.distanceTo(world.location)<4.0);
  if(nearbyBranch){
@@ -2597,7 +2738,7 @@ function animate(){
  requestAnimationFrame(animate);
  const dt=Math.min(clock.getDelta(),.1);
  if(started){marketTimer-=dt;if(marketTimer<=0){marketTimer=90;updateMarketPrices();}}updateWorldEnvironment(dt);updateNeighborhoodEvent(dt);
- updatePlayer(dt);updateCamera(dt);updateStreetLife(dt);updatePlazaResidents(dt);updateTastingCampaign(dt);updateCustomers(dt);updateHiring(dt);updateStaffTasks(dt);updatePayroll(dt);updateDelivery(dt);updateCourierVisual(dt);updateBranchEconomy(dt);updateCompetition(dt);updateBrand(dt);updateStations();updateServingHandoff(dt);updateCookingSteam(dt);updateCookingOil(dt);updateSpeechBubbles();
+ updatePlayer(dt);updateCamera(dt);updateStreetLife(dt);updatePlazaBusinesses(dt);updatePlazaResidents(dt);updateTastingCampaign(dt);updateCustomers(dt);updateHiring(dt);updateStaffTasks(dt);updatePayroll(dt);updateDelivery(dt);updateCourierVisual(dt);updateBranchEconomy(dt);updateCompetition(dt);updateBrand(dt);updateStations();updateServingHandoff(dt);updateCookingSteam(dt);updateCookingOil(dt);updateSpeechBubbles();
  if(cookingTime>0){
   cookingElapsed+=dt;cookingTime-=dt;updateDoughAppearance(cookingElapsed/Math.max(.1,cookingElapsed+cookingTime));
   if(!cookingFlipDone&&cookingElapsed>=Math.max(1.2,(6.2-equipmentLevel*.3-staffMembers.length*.25)*.48)){cookingFlipDone=true;doughFlipActive=true;doughFlipProgress=0;chefSpatula.visible=true;updateDoughAppearance(cookingElapsed/Math.max(.1,cookingElapsed+cookingTime));arms[0].rotation.x=-1.55;arms[0].rotation.z=-.42;arms[1].rotation.x=-1.45;arms[1].rotation.z=.3;updateCookingHud('يرفع الطاهي المحجوبة بالملعقة ويقلبها في الهواء...');}
@@ -2616,7 +2757,7 @@ camera.updateProjectionMatrix();
 orbit.update();
 if(new URLSearchParams(location.search).get('e2e')==='1'){
  (window as Window&{__mahdjebE2E?:{getState:()=>unknown;startSimulation:()=>void;startTestOrder:()=>void;spawnTestDirt:()=>void;getCleaningDirtCount:()=>number;spawnTestQueueCustomer:()=>void;setStaffShiftElapsed:(role:string,seconds:number)=>void;runStaffShiftScheduler:()=>void;clearTestDirt:()=>void;setStaffRoutineStage:(role:string,stage:string)=>void;setStaffMorale:(role:string,morale:number)=>void;setStaffFatigue:(role:string,fatigue:number)=>void;awardStaffExperience:(role:string,amount:number)=>void;appointStaffSupervisor:(role:string)=>void;startStaffMeeting:(role:string)=>void;movePlayerTo:(x:number,z:number)=>void;interact:()=>void;getDailyMissions:()=>unknown;advanceWorldDay:()=>void;setWorldClock:(hour:number,minute?:number)=>void;setWorldWeather:(weather:WorldWeather)=>void;moveToTastingStand:()=>void;getWorldState:()=>unknown;getStaffPurchaseQuote:(role:string,ids:IngredientId[])=>{discount:number;cost:number}|null;finishStaffRest:(role:string)=>void;setIngredientStock:(id:IngredientId,amount:number)=>void}}).__mahdjebE2E={
-  getState:()=>({money,reputation,completed,xp,started,enteringShop,customers:customers.length,currentCustomer:!!currentCustomer,orderAccepted,gameStep,applicant:!!applicant,staffOrderPrepActive:!!staffOrderPrep?.active,staffOrderPrep:staffOrderPrep?{ingredientsReady:staffOrderPrep.ingredientsReady,doughReady:staffOrderPrep.doughReady,elapsed:clock.elapsedTime-staffOrderPrep.startedAt}:null,staffMeetingActive:!!staffMeeting?.active,staffMeetingPhase:staffMeeting?.phase??null,staffMeetingTimeLeft:staffMeeting?.timeLeft??0,staffMeetingGatherElapsed:staffMeeting?.gatherElapsed??0,world:{day:worldDay,time:getWorldTimeText(),phase:getWorldPhase(),phaseLabel:getWorldPhaseLabel(),weather:worldWeather,demandFactor:getWorldDemandFactor(),deliveryFactor:getDeliveryDemandFactor()},tasting:tastingCampaign?{active:true,served:tastingCampaign.served,spawned:tastingCampaign.spawned,remaining:tastingCampaign.timeLeft,visitors:tastingCampaign.visitors.length}: {active:false,lastScore:lastTastingScore},staff:staffMembers.map(worker=>({role:worker.role,taskStage:worker.taskStage,taskTimer:worker.taskTimer,taskLabel:worker.taskLabel,morale:worker.morale,fatigue:worker.fatigue,experience:worker.experience,level:worker.level,isSupervisor:worker.isSupervisor,fatigueWarningSent:!!worker.fatigueWarningSent,shiftElapsed:worker.shiftElapsed,shiftBreaks:worker.shiftBreaks,shiftBreakPending:worker.shiftBreakPending,shiftBreakActive:worker.shiftBreakActive,restReason:worker.restReason,restTimer:worker.restTimer,restTravelTimer:worker.restTravelTimer??0,restDistance:worker.group.position.distanceTo(staffRestSpot),workRate:staffWorkRate(worker),rushMultiplier:staffRushMultiplier(worker),leadershipBonus:staffLeadershipBonus(worker),purchaseDiscount:staffPurchaseDiscount(worker),resumeTaskStage:worker.resumeTaskStage,position:{x:worker.group.position.x,z:worker.group.position.z},target:{x:worker.target.x,z:worker.target.z}}))}),
+  getState:()=>({money,reputation,completed,xp,playerCoffeeBoost,businesses:plazaBusinesses.map(business=>({id:business.id,doorOpen:business.doorOpen})),ingredients:{...ingredientStock},started,enteringShop,customers:customers.length,currentCustomer:!!currentCustomer,orderAccepted,gameStep,applicant:!!applicant,staffOrderPrepActive:!!staffOrderPrep?.active,staffOrderPrep:staffOrderPrep?{ingredientsReady:staffOrderPrep.ingredientsReady,doughReady:staffOrderPrep.doughReady,elapsed:clock.elapsedTime-staffOrderPrep.startedAt}:null,staffMeetingActive:!!staffMeeting?.active,staffMeetingPhase:staffMeeting?.phase??null,staffMeetingTimeLeft:staffMeeting?.timeLeft??0,staffMeetingGatherElapsed:staffMeeting?.gatherElapsed??0,world:{day:worldDay,time:getWorldTimeText(),phase:getWorldPhase(),phaseLabel:getWorldPhaseLabel(),weather:worldWeather,demandFactor:getWorldDemandFactor(),deliveryFactor:getDeliveryDemandFactor()},tasting:tastingCampaign?{active:true,served:tastingCampaign.served,spawned:tastingCampaign.spawned,remaining:tastingCampaign.timeLeft,visitors:tastingCampaign.visitors.length}: {active:false,lastScore:lastTastingScore},staff:staffMembers.map(worker=>({role:worker.role,taskStage:worker.taskStage,taskTimer:worker.taskTimer,taskLabel:worker.taskLabel,morale:worker.morale,fatigue:worker.fatigue,experience:worker.experience,level:worker.level,isSupervisor:worker.isSupervisor,fatigueWarningSent:!!worker.fatigueWarningSent,shiftElapsed:worker.shiftElapsed,shiftBreaks:worker.shiftBreaks,shiftBreakPending:worker.shiftBreakPending,shiftBreakActive:worker.shiftBreakActive,restReason:worker.restReason,restTimer:worker.restTimer,restTravelTimer:worker.restTravelTimer??0,restDistance:worker.group.position.distanceTo(staffRestSpot),workRate:staffWorkRate(worker),rushMultiplier:staffRushMultiplier(worker),leadershipBonus:staffLeadershipBonus(worker),purchaseDiscount:staffPurchaseDiscount(worker),resumeTaskStage:worker.resumeTaskStage,position:{x:worker.group.position.x,z:worker.group.position.z},target:{x:worker.target.x,z:worker.target.z}}))}),
   startSimulation:()=>{enteringShop=false;started=true;player.position.copy(shopEntryTarget);startScreen.classList.add('hidden');},
   setStaffShiftElapsed:(role,seconds)=>{const worker=staffMembers.find(item=>item.role===role);if(worker){worker.shiftElapsed=Math.max(0,Math.min(staffShiftDuration,seconds));worker.shiftBreakPending=worker.shiftElapsed>=staffShiftDuration;refreshManagement();}},
   runStaffShiftScheduler:()=>{updateStaffShiftSchedules(0);refreshManagement();},

@@ -730,3 +730,48 @@ test('the delivery parcel stays saved between pickup and hand-off and new days r
   expect(mission.completed).toEqual([]);
   expect(mission.activeId).toBeNull();
 });
+
+
+test('the plaza bakery and cafe can be entered and provide useful shop services', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('mahjouba-simulator-save-v1', JSON.stringify({
+      money: 1000, reputation: 85, completed: 0, xp: 0, level: 1,
+      ingredientStock: { flour: 20, oil: 20, onion: 20, tomato: 20, pepper: 20, chicken: 20, meat: 20, cheese: 20, sardine: 20, merguez: 20, harissa: 20 }
+    }));
+  });
+  const baseUrl = process.env.PLAYWRIGHT_TEST_BASE_URL || 'https://mhdprogrammingdz-arch.github.io/mahdjeb-emperor/';
+  await page.goto(baseUrl + (baseUrl.includes('?') ? '&' : '?') + 'e2e=1');
+  await expect(page.locator('canvas')).toBeVisible();
+  await page.getByRole('button', { name: /افتح باب المحل وادخل/ }).click();
+  await page.evaluate(() => {
+    const game = (window as any).__mahdjebE2E;
+    game.startSimulation();
+    game.movePlayerTo(-11, 106.6);
+    game.interact();
+  });
+  let state = await page.evaluate(() => (window as any).__mahdjebE2E.getState());
+  expect(state.businesses.find((business: any) => business.id === 'bakery')?.doorOpen).toBe(true);
+  await page.evaluate(() => {
+    const game = (window as any).__mahdjebE2E;
+    game.movePlayerTo(-11, 104.0);
+    game.interact();
+  });
+  await expect(page.locator('#plaza-business-panel')).toBeVisible();
+  await page.locator('#plaza-business-buy').click();
+  state = await page.evaluate(() => (window as any).__mahdjebE2E.getState());
+  expect(state.money).toBe(850);
+  expect(state.ingredients.flour).toBe(30);
+  await page.locator('#plaza-business-close').click();
+  await page.evaluate(() => {
+    const game = (window as any).__mahdjebE2E;
+    game.movePlayerTo(11, 106.6);
+    game.interact();
+    game.movePlayerTo(11, 104.0);
+    game.interact();
+  });
+  await expect(page.locator('#plaza-business-panel')).toBeVisible();
+  await page.locator('#plaza-business-buy').click();
+  state = await page.evaluate(() => (window as any).__mahdjebE2E.getState());
+  expect(state.money).toBe(790);
+  expect(state.playerCoffeeBoost).toBeGreaterThan(0);
+});
