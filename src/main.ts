@@ -2445,6 +2445,7 @@ const parcelLabelTexture=new THREE.CanvasTexture(parcelLabelCanvas);parcelLabelT
 const parcelLabel=new THREE.Mesh(new THREE.PlaneGeometry(.55,.23),new THREE.MeshBasicMaterial({map:parcelLabelTexture}));parcelLabel.position.set(0,.27,.416);parcelPickup.add(parcelLabel);
 const parcelPickupRing=new THREE.Mesh(new THREE.TorusGeometry(.83,.045,8,40),new THREE.MeshBasicMaterial({color:0xe7bd6b,transparent:true,opacity:.82}));parcelPickupRing.rotation.x=Math.PI/2;parcelPickupRing.position.set(0,.07,0);parcelPickup.add(parcelPickupRing);
 const carriedParcel=new THREE.Group();player.add(carriedParcel);carriedParcel.position.set(.43,1.04,.24);carriedParcel.rotation.y=-.16;carriedParcel.visible=false;
+parcelPickup.visible=false;
 box(carriedParcel,0,0,0,.48,.36,.42,materials.woodLight);box(carriedParcel,0,.19,0,.5,.05,.44,materials.cream);
 const carriedParcelLabel=new THREE.Mesh(new THREE.PlaneGeometry(.3,.12),new THREE.MeshBasicMaterial({map:parcelLabelTexture}));carriedParcelLabel.position.set(0,.03,.213);carriedParcel.add(carriedParcelLabel);
 const dailyMissionWidget=document.createElement('section');dailyMissionWidget.id='daily-mission-widget';dailyMissionWidget.className='hidden';
@@ -2462,7 +2463,8 @@ const dailyMissionInfo:Record<DailyMissionId,{title:string;description:string;re
 function resetDailyMissionsForNewDay(){
  dailyMissions={day:worldDay,completed:[],activeId:null,flourBought:0,oilBought:0,litterCollected:0,parcelPicked:false};
  carriedParcel.visible=false;
- parcelPickup.visible=true;
+ parcelPickup.visible=false;
+ plazaTrash.forEach(item=>{item.active=true;item.group.visible=true;});
  saveGameState();refreshDailyMissionPanel();
 }
 function recordDailyMarketPurchase(packs:Record<IngredientId,number>){
@@ -2492,6 +2494,10 @@ function refreshDailyMissionPanel(){
  const count=dailyMissions.completed.length;
  dailyMissionWidget.classList.toggle('hidden',!started);
  dailyMissionToggle.querySelector('#daily-mission-count')!.textContent=count+'/3';
+ plazaResidents.forEach(resident=>{const done=dailyMissions.completed.includes(resident.id),active=dailyMissions.activeId===resident.id;resident.marker.visible=!done;resident.ring.visible=!done;resident.marker.scale.setScalar(active?1.02:.72);});
+ plazaTrash.forEach(item=>{item.group.visible=item.active;});
+ parcelPickup.visible=dailyMissions.activeId==='parcel'&&!dailyMissions.parcelPicked;
+ carriedParcel.visible=dailyMissions.activeId==='parcel'&&dailyMissions.parcelPicked;
  dailyMissionList.innerHTML='';
  const heading=document.createElement('div');heading.className='daily-mission-day';heading.textContent='اليوم '+worldDay+' · '+count+' من 3 مهام';dailyMissionList.append(heading);
  (['market','cleanup','parcel'] as DailyMissionId[]).forEach(id=>{
@@ -2523,7 +2529,7 @@ function completeDailyMission(id:DailyMissionId,resident:PlazaResident){
  money+=data.reward;xp+=data.xp;playerLevel=levelForXp(xp);reputation=Math.min(100,reputation+data.rep);
  recordFinance('income','rewards','مكافأة مهمة الحومة: '+data.title,data.reward);
  dailyMissions.completed.push(id);dailyMissions.activeId=null;dailyMissions.parcelPicked=false;
- carriedParcel.visible=false;parcelPickup.visible=true;
+ carriedParcel.visible=false;parcelPickup.visible=false;
  drawSpeechBubble(resident.bubble,'يعطيك الصحة! خدمت خدمة مليحة للحومة، هذي مكافأتك.');
  if(playerLevel>oldLevel){const levelReward=(playerLevel-oldLevel)*250;money+=levelReward;recordFinance('income','rewards','مكافأة ترقية المستوى',levelReward);}
  showToast('اكتملت المهمة! +'+data.reward+' دج · +'+data.xp+' خبرة · سمعة +'+data.rep+'.');
@@ -2541,6 +2547,15 @@ function pickUpDailyParcel(){
  drawSpeechBubble(sellerBubble,'الطرد واجد! نديه لسفيان في ساحة الحومة.');
  showToast('التقطت الطرد! توجّه إلى سفيان في الساحة.');
  saveGameState();refreshDailyMissionPanel();
+}
+function updatePlazaResidents(dt:number){
+ plazaResidents.forEach((resident,index)=>{
+  const phase=clock.elapsedTime*1.5+index*1.7;
+  resident.marker.position.y=3.08+Math.sin(phase)*.11;
+  resident.marker.material.opacity=dailyMissions.completed.includes(resident.id)?.18:.82+.14*Math.sin(phase*1.7);
+  resident.group.position.y=Math.sin(phase*.6)*.012;
+  resident.ring.material.opacity=dailyMissions.activeId===resident.id?.9:.5+.18*Math.sin(phase);
+ });
 }
 function handleDailyMissionInteraction(){
  if(!started)return false;
@@ -2568,7 +2583,7 @@ function animate(){
  requestAnimationFrame(animate);
  const dt=Math.min(clock.getDelta(),.04);
  if(started){marketTimer-=dt;if(marketTimer<=0){marketTimer=90;updateMarketPrices();}}updateWorldEnvironment(dt);updateNeighborhoodEvent(dt);
- updatePlayer(dt);updateCamera(dt);updateStreetLife(dt);updateTastingCampaign(dt);updateCustomers(dt);updateHiring(dt);updateStaffTasks(dt);updatePayroll(dt);updateDelivery(dt);updateCourierVisual(dt);updateBranchEconomy(dt);updateCompetition(dt);updateBrand(dt);updateStations();updateServingHandoff(dt);updateCookingSteam(dt);updateCookingOil(dt);updateSpeechBubbles();
+ updatePlayer(dt);updateCamera(dt);updateStreetLife(dt);updatePlazaResidents(dt);updateTastingCampaign(dt);updateCustomers(dt);updateHiring(dt);updateStaffTasks(dt);updatePayroll(dt);updateDelivery(dt);updateCourierVisual(dt);updateBranchEconomy(dt);updateCompetition(dt);updateBrand(dt);updateStations();updateServingHandoff(dt);updateCookingSteam(dt);updateCookingOil(dt);updateSpeechBubbles();
  if(cookingTime>0){
   cookingElapsed+=dt;cookingTime-=dt;updateDoughAppearance(cookingElapsed/Math.max(.1,cookingElapsed+cookingTime));
   if(!cookingFlipDone&&cookingElapsed>=Math.max(1.2,(6.2-equipmentLevel*.3-staffMembers.length*.25)*.48)){cookingFlipDone=true;doughFlipActive=true;doughFlipProgress=0;chefSpatula.visible=true;updateDoughAppearance(cookingElapsed/Math.max(.1,cookingElapsed+cookingTime));arms[0].rotation.x=-1.55;arms[0].rotation.z=-.42;arms[1].rotation.x=-1.45;arms[1].rotation.z=.3;updateCookingHud('يرفع الطاهي المحجوبة بالملعقة ويقلبها في الهواء...');}
