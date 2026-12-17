@@ -1802,7 +1802,7 @@ function updateStaffMeeting(dt:number){
  if(meeting.phase==='gathering'){
   const arrived=participants.every(worker=>worker.taskStage==='teamMeeting'&&worker.group.position.distanceTo(staffMeetingTarget(worker))<.72);
   meeting.gatherElapsed+=dt;
-  if(!arrived&&meeting.gatherElapsed<9)return;
+  if(!arrived&&meeting.gatherElapsed<4.5)return;
   if(!arrived)participants.forEach(worker=>worker.group.position.copy(staffMeetingTarget(worker)));
   meeting.phase='briefing';
   const leader=participants.find(worker=>worker.isSupervisor);
@@ -2217,14 +2217,14 @@ function startTastingCampaign(){
  (Object.keys(needs) as IngredientId[]).forEach(id=>ingredientStock[id]-=needs[id]??0);
  money-=120;recordFinance('expense','supplies','تجهيز حملة تذوق في الحومة',120);
  tastingTrays.forEach(tray=>tray.visible=true);
- tastingCampaign={active:true,timeLeft:42,nextVisitorIn:.8,spawned:0,served:0,score:0,visitors:[]};
+ tastingCampaign={active:true,timeLeft:32,nextVisitorIn:.5,spawned:0,served:0,score:0,visitors:[]};
  tastingGlow.intensity=2.3;saveGameState();updateHud();refreshManagement();
  drawSpeechBubble(sellerBubble,'يا جيران! تفضلوا ذوقوا محاجبنا سخونة، العينات علينا اليوم!');
  showToast('انطلقت حملة تذوق الحومة! سيزورك 3 جيران لتجربة العينات وتقييمها.');
 }
 function finishTastingCampaign(){
  const campaign=tastingCampaign;if(!campaign)return;
- const served=campaign.served,average=served?campaign.score/served:0,lastScore=campaign.score;
+ const served=campaign.served,average=served?campaign.score/served:0,lastScore=campaign.score,referrals=campaign.visitors.filter(visitor=>visitor.rating>=4).length;
  lastTastingServed=served;
  campaign.visitors.forEach(visitor=>{scene.remove(visitor.group);visitor.bubble.sprite.visible=false;});
  campaign.visitors.length=0;
@@ -2235,7 +2235,7 @@ function finishTastingCampaign(){
   money+=reward;recordFinance('income','rewards','مكافأة حملة تذوق الحومة',reward);
   reputation=Math.min(100,reputation+(average>=4?2:1));
   brand.awareness=Math.min(100000,brand.awareness+served*5);
-  brand.referrals+=campaign.visitors.filter(visitor=>visitor.rating>=4).length;
+  brand.referrals+=referrals;
   xp+=served*3;playerLevel=levelForXp(xp);
   showToast('نجحت حملة التذوق! '+served+' جيران ذاقوا المحاجب · متوسط '+average.toFixed(1)+'/5 · مكافأة '+reward+' دج وسمعة إضافية.');
  }else showToast('انتهت حملة التذوق دون زوار. راجع موقع الكشك وحركة الحومة.');
@@ -2243,7 +2243,7 @@ function finishTastingCampaign(){
 }
 function spawnTastingVisitor(campaign:TastingCampaign){
  const look=customerLooks[Math.floor(Math.random()*customerLooks.length)];
- const group=makeCustomer(look);group.scale.setScalar(look.height);group.position.set(10.4,0,34.5+(campaign.spawned%2)*1.3);scene.add(group);
+ const group=makeCustomer(look);group.scale.setScalar(look.height);group.position.set(10.4,0,30.25+(campaign.spawned%2)*.9);scene.add(group);
  const bubble=createSpeechBubble(group),index=campaign.spawned++;
  campaign.visitors.push({group,bubble,phase:'approach',timer:0,target:new THREE.Vector3(tastingStandPosition.x+(index-1)*.42,0,tastingStandPosition.z+1.18),rating:0});
  drawSpeechBubble(bubble,'واش كاين هنا؟ ريحة المحاجب شهيّة!');
@@ -2252,18 +2252,18 @@ function updateTastingCampaign(dt:number){
  const campaign=tastingCampaign;if(!campaign?.active)return;
  campaign.timeLeft=Math.max(0,campaign.timeLeft-dt);
  campaign.nextVisitorIn-=dt;
- if(campaign.spawned<3&&campaign.nextVisitorIn<=0){spawnTastingVisitor(campaign);campaign.nextVisitorIn=7.2;}
+ if(campaign.spawned<3&&campaign.nextVisitorIn<=0){spawnTastingVisitor(campaign);campaign.nextVisitorIn=5.3;}
  for(const visitor of [...campaign.visitors]){
   if(visitor.phase==='approach'){
-   const delta=visitor.target.clone().sub(visitor.group.position);delta.y=0;
-   if(delta.length()>.18){
+   const delta=visitor.target.clone().sub(visitor.group.position);delta.y=0;visitor.timer+=dt;
+   if(delta.length()>.18&&visitor.timer<3.2){
     visitor.group.position.addScaledVector(delta.normalize(),dt*1.85);visitor.group.rotation.y=Math.atan2(delta.x,delta.z);
     const phase=clock.elapsedTime*8+visitor.group.position.x;
     const legs=visitor.group.userData.walkLegs as THREE.Group[],arms=visitor.group.userData.walkArms as THREE.Group[];
     legs?.forEach((leg,i)=>leg.rotation.x=Math.sin(phase+i*Math.PI)*.48);
     arms?.forEach((arm,i)=>arm.rotation.x=-Math.sin(phase+i*Math.PI)*.3);
    }else{
-    visitor.phase='taste';visitor.timer=2.8;
+    visitor.group.position.copy(visitor.target);visitor.phase='taste';visitor.timer=2.8;
     drawSpeechBubble(visitor.bubble,'ممم! ريحة المحجوبة بنينة، نعطيها فرصة!');
    }
   }else if(visitor.phase==='taste'){
@@ -2273,7 +2273,7 @@ function updateTastingCampaign(dt:number){
     visitor.rating=Math.max(2,Math.min(5,rating));campaign.score+=visitor.rating;campaign.served++;
     const tray=tastingTrays[campaign.served-1];if(tray)tray.visible=false;
     drawSpeechBubble(visitor.bubble,visitor.rating>=4?'واااو! محجوبة بنينة، نوصي بيها الجيران!':visitor.rating===3?'مليحة خويا، المرة الجاية نزيد نذوق.':'نحتاج شوية تحسين في المذاق، بصح صحيت على الضيافة.');
-    visitor.phase='leave';visitor.target.set(10.7,0,40.5);
+    visitor.phase='leave';visitor.target.set(10.7,0,35.5);
    }
   }else{
    const delta=visitor.target.clone().sub(visitor.group.position);delta.y=0;
@@ -2581,7 +2581,7 @@ function getDailyMissionPrompt(){
 }
 function animate(){
  requestAnimationFrame(animate);
- const dt=Math.min(clock.getDelta(),.04);
+ const dt=Math.min(clock.getDelta(),.1);
  if(started){marketTimer-=dt;if(marketTimer<=0){marketTimer=90;updateMarketPrices();}}updateWorldEnvironment(dt);updateNeighborhoodEvent(dt);
  updatePlayer(dt);updateCamera(dt);updateStreetLife(dt);updatePlazaResidents(dt);updateTastingCampaign(dt);updateCustomers(dt);updateHiring(dt);updateStaffTasks(dt);updatePayroll(dt);updateDelivery(dt);updateCourierVisual(dt);updateBranchEconomy(dt);updateCompetition(dt);updateBrand(dt);updateStations();updateServingHandoff(dt);updateCookingSteam(dt);updateCookingOil(dt);updateSpeechBubbles();
  if(cookingTime>0){
