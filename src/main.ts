@@ -283,11 +283,12 @@ streetBuilding(16,39,12,9,'#d6c3a7','قهوة الحومة','#68412d');
 streetBuilding(0,56,25,10,'#c58e72','مرحبا بيكم في حومتنا','#8b3e2f');
 
 // Street lamps with warm glowing lanterns.
+const streetLampLights:THREE.PointLight[]=[];
 for(const x of [-7.1,7.1])for(const z of [23,37,51]){
  cylinder(scene,x,2.45,z,.075,.075,4.7,materials.metal,12);
- const arm=box(scene,x+(x<0?.42:-.42),4.72,z,.9,.07,.08,materials.metal,false);
+ box(scene,x+(x<0?.42:-.42),4.72,z,.9,.07,.08,materials.metal,false);
  const lamp=sphere(scene,x+(x<0?.82:-.82),4.52,z,.19,mat('#f4c56e'));
- const glow=new THREE.PointLight(0xffd28a,5,8);glow.position.copy(lamp.position);scene.add(glow);
+ const glow=new THREE.PointLight(0xffd28a,0,8);glow.position.copy(lamp.position);scene.add(glow);streetLampLights.push(glow);
 }
 
 // A parked neighborhood car, a scooter, planters and a little produce stand.
@@ -332,6 +333,31 @@ const grocerySignTexture=new THREE.CanvasTexture(grocerySignCanvas);grocerySignT
 const grocerySign=new THREE.Mesh(new THREE.PlaneGeometry(2.35,.66),new THREE.MeshBasicMaterial({map:grocerySignTexture}));
 grocerySign.position.set(0,2.2,.51);produceStand.add(grocerySign);
 const marketLocation=new THREE.Vector3(-8.1,0,39);
+type TrafficCar={group:THREE.Group;direction:number;speed:number;wheels:THREE.Group[];headlights:THREE.PointLight[]};
+const neighborhoodTraffic:TrafficCar[]=[];
+function createNeighborhoodCar(x:number,z:number,direction:number,paint:string,speed:number){
+ const group=new THREE.Group();group.position.set(x,0,z);scene.add(group);
+ const body=mat(paint,.34,.2),glass=new THREE.MeshStandardMaterial({color:0x71919a,roughness:.2,metalness:.16});
+ box(group,0,.56,0,1.9,.62,3.6,body);
+ box(group,0,1.08,-.1,1.55,.58,1.9,glass);
+ box(group,0,.91,1.82,1.55,.16,.08,mat('#b8a98d'),false);
+ const wheels:THREE.Group[]=[];
+ for(const side of [-1,1])for(const wz of [-1.12,1.12]){
+  const wheel=new THREE.Group();wheel.position.set(side*.98,.34,wz);group.add(wheel);
+  const tire=cylinder(wheel,0,0,0,.29,.29,.17,materials.black,16);tire.rotation.z=Math.PI/2;
+  const hub=cylinder(wheel,0,0,0,.13,.13,.18,materials.metal,12);hub.rotation.z=Math.PI/2;wheels.push(wheel);
+ }
+ const headlights:THREE.PointLight[]=[];
+ for(const side of [-1,1]){
+  const lamp=sphere(group,side*.58,.83,direction>0?1.84:-1.84,.09,mat('#ffe1a1'));
+  const light=new THREE.PointLight(0xffd99a,0,7);light.position.copy(lamp.position);group.add(light);headlights.push(light);
+  box(group,side*.58,.75,direction>0?-1.84:1.84,.16,.12,.06,mat('#c44b3e'),false);
+ }
+ neighborhoodTraffic.push({group,direction,speed,wheels,headlights});
+}
+createNeighborhoodCar(-2.75,21,1,'#4a7774',4.25);
+createNeighborhoodCar(2.75,75,-1,'#9b5540',4.7);
+
 
 // Bespoke Three.js delivery motorcycle, branded insulated box, rider and doorstep recipient.
 const courierMat=mat('#173e32',.3,.32),courierMetal=mat('#aab4b7',.24,.82),courierTire=mat('#17191b',.94),courierCloth=mat('#244b3d',.78),courierHelmetMat=mat('#e8e3d5',.28,.22),courierVisorMat=mat('#263d48',.16,.4),courierRedMat=mat('#bd3930',.32,.15),courierGlowMat=new THREE.MeshStandardMaterial({color:0xffe8b2,emissive:0xffb94d,emissiveIntensity:2.2});
@@ -680,7 +706,7 @@ function spawnCustomer(){
  c.position.set((Math.random()-.5)*2,0,7.8);scene.add(c);
  const ids: ProductId[]=['classic','chicken','meat','cheese','sardine','merguez','harissa'];
  const kinds:CustomerKind[]=['student','worker','family','negotiator','neighbor'];
- const kind=kinds[Math.floor(Math.random()*kinds.length)];
+ const worldPhase=getWorldPhase();const kind=worldPhase==='evening'&&Math.random()<.34?'family':worldPhase==='lunch'&&Math.random()<.3?'worker':kinds[Math.floor(Math.random()*kinds.length)];
  const customerNames=['سفيان','ياسين','مراد','بلال','كمال','رياض','أمين','وليد','إلياس','عبد الرحمن','حمزة','أنيس','فارس','أيوب'];
  const knownCustomers=Object.entries(customerProfiles).filter(([,profile])=>profile.visits>0&&profile.lastRating>=3);
  const bringBackChance=Math.min(.58,.08+reputation/220);
@@ -756,9 +782,20 @@ const coastalMunicipalities=new Set(['الغزوات','السواني','باب �
 const mountainMunicipalities=new Set(['جبالة','بني سنوس','دار يغمراسن','فلاوسن','لعزايل','تيرني بني هديل','عين فتاح','سبدو','سيدي مجاهد','بني بوسعيد','بني بحدل','بوحلو','عين الغرابة','بني خلاد']);
 const urbanMunicipalities=new Set(['تلمسان','الرمشي','الغزوات','أولاد ميمون','مغنية','الحناية','شتوان','المنصورة','ندرومة','مرسى بن مهيدي']);
 const municipalityInfo=(name:string):MunicipalityInfo=>({name,zone:coastalMunicipalities.has(name)?'coastal':mountainMunicipalities.has(name)?'mountain':urbanMunicipalities.has(name)?'urban':'plain',feature:coastalMunicipalities.has(name)?'واجهة ساحلية وهواء البحر':mountainMunicipalities.has(name)?'مرتفعات خضراء وطرقات جبلية':urbanMunicipalities.has(name)?'شوارع تجارية ومبانٍ حضرية':'سهول وبساتين وبيوت ريفية'});type DeliveryDriver={id:number;name:string;level:number;deliveries:number;earnings:number;bike:boolean};type DeliveryState={bikeOwned:boolean;drivers:DeliveryDriver[];selectedDriverId:number;activeDriverId:number;pending:DeliveryJob|null;active:DeliveryJob|null;timeLeft:number;tripDuration?:number;nextIn:number;completed:number;revenue:number;selectedMunicipality?:string};
-type SavedGame={money:number;reputation:number;completed:number;xp:number;level:number;ingredientStock:Record<IngredientId,number>;equipmentLevel:number;helperLevel:number;shopUpgrades?:string[];staff?:{name:string;role:string;morale:number;fatigue?:number;experience?:number;isSupervisor?:boolean;shiftElapsed?:number;shiftBreaks?:number}[];customerProfiles?:Record<string,CustomerProfile>;finance?:Partial<FinanceLedger>;branch?:Partial<BranchState>;empireBranches?:Partial<EmpireBranch>[];competition?:Partial<CompetitionState>;brand?:Partial<BrandState>;delivery?:Partial<DeliveryState>};
+type SavedGame={money:number;reputation:number;completed:number;xp:number;level:number;ingredientStock:Record<IngredientId,number>;equipmentLevel:number;helperLevel:number;worldDay?:number;worldDayElapsed?:number;worldWeather?:'clear'|'cloudy'|'rain';shopUpgrades?:string[];staff?:{name:string;role:string;morale:number;fatigue?:number;experience?:number;isSupervisor?:boolean;shiftElapsed?:number;shiftBreaks?:number}[];customerProfiles?:Record<string,CustomerProfile>;finance?:Partial<FinanceLedger>;branch?:Partial<BranchState>;empireBranches?:Partial<EmpireBranch>[];competition?:Partial<CompetitionState>;brand?:Partial<BrandState>;delivery?:Partial<DeliveryState>};
 function readSavedGame():Partial<SavedGame>{try{const raw=localStorage.getItem(SAVE_KEY);if(!raw)return {};const value=JSON.parse(raw) as Partial<SavedGame>;return value&&typeof value==='object'?value:{};}catch{return {};}}
 const savedGame=readSavedGame();
+let worldDay=Math.max(1,Math.min(9999,validNumber(savedGame.worldDay,1,1,9999)));
+let worldDayElapsed=typeof savedGame.worldDayElapsed==='number'&&Number.isFinite(savedGame.worldDayElapsed)?Math.max(0,Math.min(359.99,savedGame.worldDayElapsed)):42.35;
+type WorldWeather='clear'|'cloudy'|'rain';
+let worldWeather:WorldWeather=savedGame.worldWeather==='rain'||savedGame.worldWeather==='cloudy'?savedGame.worldWeather:'clear';
+let worldWeatherTimer=72,worldSaveTimer=14,worldHudTimer=0;
+function getWorldClock(){const minutes=360+(worldDayElapsed/360)*1020;return {minutes,hour:Math.floor(minutes/60),minute:Math.floor(minutes%60)};}
+function getWorldPhase(){const {hour}=getWorldClock();return hour<10?'morning':hour<14?'lunch':hour<17?'afternoon':hour<21?'evening':'night';}
+function getWorldPhaseLabel(){const phase=getWorldPhase();return phase==='morning'?'صباح الحومة':phase==='lunch'?'ذروة الغداء':phase==='afternoon'?'هدوء العصر':phase==='evening'?'حركة العشية':'آخر الليل';}
+function getWorldDemandFactor(){const phase=getWorldPhase();const factor=phase==='morning'?1.02:phase==='lunch'?.78:phase==='afternoon'?1.08:phase==='evening'?.83:1.2;return factor*(worldWeather==='rain'?.94:worldWeather==='cloudy'?1.02:1);}
+function getDeliveryDemandFactor(){return (worldWeather==='rain'?1.18:1)*(getWorldPhase()==='evening'?1.08:1);}
+function getWorldTimeText(){const {hour,minute}=getWorldClock();return String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0');}
 function validNumber(value:unknown,fallback:number,min=0,max=1000000){return typeof value==='number'&&Number.isFinite(value)?Math.max(min,Math.min(max,Math.floor(value))):fallback;}
 let money=validNumber(savedGame.money,2000), reputation=validNumber(savedGame.reputation,100,0,100), completed=validNumber(savedGame.completed,0);
 const finance:FinanceLedger={
@@ -1022,7 +1059,7 @@ function refreshDeliveryPanel(){
  status.textContent='لا يوجد طلب جديد الآن. الطلب القادم خلال '+Math.ceil(delivery.nextIn)+' ثانية.'+(delivery.drivers.length?'':' · اشترِ دراجة أو وظّف سائقاً حتى تتمكن من إرسال الطلبات.');action.disabled=true;action.textContent='بانتظار طلب جديد';
 }
 function finishDelivery(job:DeliveryJob){const food=job.order.reduce((sum,line)=>sum+line.price*line.quantity,0),driver=delivery.drivers.find(d=>d.id===delivery.activeDriverId),tip=Math.random()<Math.min(.82,.48+(driver?.level||1)*.1)?20+Math.floor(Math.random()*61):0,payment=food+100+tip,wage=driver?40+driver.level*15:0;delivery.active=null;delivery.activeDriverId=0;delivery.timeLeft=0;delivery.tripDuration=0;delivery.completed++;delivery.revenue+=payment;if(driver){driver.deliveries++;driver.earnings+=wage;}const courierEmployee=staffMembers.find(item=>item.role==='موظف التوصيل');if(courierEmployee)grantStaffExperience(courierEmployee,10);money+=payment;completed++;xp+=Math.max(8,Math.round(food/40));reputation=Math.min(100,reputation+(tip?1:0));brand.awareness=Math.min(100000,brand.awareness+2);brand.sales++;recordFinance('income','sales','توصيل إلى بلدية '+job.neighborhood+' · '+job.customer,payment);if(wage){money-=wage;recordFinance('expense','payroll','أجرة رحلة '+(driver?.name||'السائق'),wage);}delivery.bikeOwned=delivery.drivers.some(d=>d.bike);saveGameState();showToast('اكتمل التوصيل في بلدية '+job.neighborhood+'! تسلّم '+job.customer+' الطلب مع '+(driver?.name||'السائق')+'. المقبوضات '+payment+' دج · أجرة السائق '+wage+' دج'+(tip?' · إكرامية '+tip+' دج':'')+'.');courierHandoffTime=0;courierHandoffElapsed=0;courierRecipient.visible=false;courierHandoffPackage.visible=false;courierDropMarker.visible=false;courierArrivalScene.visible=false;courierArrivalName='';updateHud();refreshDeliveryPanel();}
-function updateDelivery(dt:number){if(!started)return;if(delivery.active){if(delivery.timeLeft>0){const previous=Math.ceil(delivery.timeLeft);delivery.timeLeft=Math.max(0,delivery.timeLeft-dt);if(delivery.timeLeft===0){courierHandoffTime=3.2;courierHandoffElapsed=0;showToast('وصل السائق إلى بلدية '+delivery.active.neighborhood+'؛ لافتة الترحيب ظاهرة الآن.');}if(Math.ceil(delivery.timeLeft)!==previous)refreshDeliveryPanel();}else if(courierHandoffTime>0){courierHandoffTime=Math.max(0,courierHandoffTime-dt);if(courierHandoffTime===0)finishDelivery(delivery.active);}return;}if(!delivery.pending){delivery.nextIn-=dt;if(delivery.nextIn<=0){const neighborhoods=delivery.selectedMunicipality?[delivery.selectedMunicipality]:[...tlemcenMunicipalities];const names=['سليم','نذير','ياسين','مروان','أمين','كمال','فارس','بلال'];const ids:ProductId[]=['classic','chicken','meat','cheese','sardine','merguez','harissa'];const count=Math.random()<.35?2:1;const used=new Set<ProductId>();const order:OrderLine[]=[];for(let n=0;n<count;n++){let id=ids[Math.floor(Math.random()*ids.length)];while(used.has(id))id=ids[Math.floor(Math.random()*ids.length)];used.add(id);order.push({id,name:productMenu[id].name,quantity:1+Math.floor(Math.random()*2),price:productMenu[id].price});}delivery.pending={id:Date.now(),neighborhood:neighborhoods[Math.floor(Math.random()*neighborhoods.length)],customer:names[Math.floor(Math.random()*names.length)],order,createdAt:Date.now()};delivery.nextIn=110+Math.floor(Math.random()*61);saveGameState();refreshDeliveryPanel();showToast('طلب توصيل جديد من بلدية '+delivery.pending.neighborhood+'! افتح إدارة المحل.');}}}
+function updateDelivery(dt:number){if(!started)return;if(delivery.active){if(delivery.timeLeft>0){const previous=Math.ceil(delivery.timeLeft);delivery.timeLeft=Math.max(0,delivery.timeLeft-dt);if(delivery.timeLeft===0){courierHandoffTime=3.2;courierHandoffElapsed=0;showToast('وصل السائق إلى بلدية '+delivery.active.neighborhood+'؛ لافتة الترحيب ظاهرة الآن.');}if(Math.ceil(delivery.timeLeft)!==previous)refreshDeliveryPanel();}else if(courierHandoffTime>0){courierHandoffTime=Math.max(0,courierHandoffTime-dt);if(courierHandoffTime===0)finishDelivery(delivery.active);}return;}if(!delivery.pending){delivery.nextIn-=dt*getDeliveryDemandFactor();if(delivery.nextIn<=0){const neighborhoods=delivery.selectedMunicipality?[delivery.selectedMunicipality]:[...tlemcenMunicipalities];const names=['سليم','نذير','ياسين','مروان','أمين','كمال','فارس','بلال'];const ids:ProductId[]=['classic','chicken','meat','cheese','sardine','merguez','harissa'];const count=Math.random()<.35?2:1;const used=new Set<ProductId>();const order:OrderLine[]=[];for(let n=0;n<count;n++){let id=ids[Math.floor(Math.random()*ids.length)];while(used.has(id))id=ids[Math.floor(Math.random()*ids.length)];used.add(id);order.push({id,name:productMenu[id].name,quantity:1+Math.floor(Math.random()*2),price:productMenu[id].price});}delivery.pending={id:Date.now(),neighborhood:neighborhoods[Math.floor(Math.random()*neighborhoods.length)],customer:names[Math.floor(Math.random()*names.length)],order,createdAt:Date.now()};delivery.nextIn=110+Math.floor(Math.random()*61);saveGameState();refreshDeliveryPanel();showToast('طلب توصيل جديد من بلدية '+delivery.pending.neighborhood+'! افتح إدارة المحل.');}}}
 function refreshFinancePanel(){
  const panel=managementPanel.querySelector<HTMLElement>('#finance-panel');if(!panel)return;
  const metrics=panel.querySelector<HTMLElement>('#finance-metrics')!;
@@ -1372,7 +1409,7 @@ const clock=new THREE.Clock();
 const desiredCamera=new THREE.Vector3();
 
 function saveGameState(){
- try{const data:SavedGame={money,reputation,completed,xp,level:playerLevel,ingredientStock,equipmentLevel,helperLevel,shopUpgrades:[...purchasedShopUpgrades],staff:staffMembers.map(worker=>({name:worker.name,role:worker.role,morale:worker.morale,fatigue:worker.fatigue,experience:worker.experience,isSupervisor:worker.isSupervisor,shiftElapsed:worker.shiftElapsed,shiftBreaks:worker.shiftBreaks})),customerProfiles,finance,branch,empireBranches,competition,brand,delivery};localStorage.setItem(SAVE_KEY,JSON.stringify(data));}catch{showToast('تعذر حفظ التقدم على هذا الجهاز.');}
+ try{const data:SavedGame={money,reputation,completed,xp,level:playerLevel,ingredientStock,equipmentLevel,helperLevel,worldDay,worldDayElapsed,worldWeather,shopUpgrades:[...purchasedShopUpgrades],staff:staffMembers.map(worker=>({name:worker.name,role:worker.role,morale:worker.morale,fatigue:worker.fatigue,experience:worker.experience,isSupervisor:worker.isSupervisor,shiftElapsed:worker.shiftElapsed,shiftBreaks:worker.shiftBreaks})),customerProfiles,finance,branch,empireBranches,competition,brand,delivery};localStorage.setItem(SAVE_KEY,JSON.stringify(data));}catch{showToast('تعذر حفظ التقدم على هذا الجهاز.');}
 }
 function renderProgressCard(){
  let card=document.querySelector<HTMLElement>('#progress-card');
@@ -1504,7 +1541,7 @@ function staffTaskSummary(worker:StaffMember){
 }
 type Applicant={name:string;role:string;group:THREE.Group;bubble:SpeechBubble;target:THREE.Vector3};
 const staffMembers:StaffMember[]=[];
-let staffMeeting:{active:boolean;timeLeft:number;participantIds:number[];phase:'gathering'|'briefing'}|null=null;
+let staffMeeting:{active:boolean;timeLeft:number;gatherElapsed:number;participantIds:number[];phase:'gathering'|'briefing'}|null=null;
 let staffOrderPrep:{active:boolean;ingredientsReady:boolean;doughReady:boolean;startedAt:number}|null=null;
 function beginStaffOrderPrep(){if(staffMeeting?.active)finishStaffMeeting(false);if(staffOrderPrep?.active)return;const buyer=staffMembers.find(worker=>worker.role==='موظف المشتريات'),cook=staffMembers.find(worker=>worker.role==='طباخ مستقل');if(!buyer&&!cook){prepareCookingScene();return;}staffOrderPrep={active:true,ingredientsReady:!buyer,doughReady:!cook,startedAt:clock.elapsedTime};
  [buyer,cook].forEach(worker=>{if(worker&&worker.restTimer>0){worker.restTimer=0;worker.fatigue=Math.min(worker.fatigue,75);}});[buyer,cook].forEach(worker=>{if(worker&&!['orderPrep','orderPrepPickup','orderPrepReturn'].includes(worker.taskStage)){worker.resumeTaskStage=worker.taskStage;worker.resumeTaskTimer=worker.taskTimer;}});if(buyer){buyer.taskStage='orderPrepPickup';buyer.taskTimer=0;buyer.taskLabel='يجمع مكونات الطلب الحالي';drawSpeechBubble(buyer.bubble,'نوقف المهمة الثانوية لحظة ونجهز طلب الزبون أولاً.');}if(cook){cook.taskStage='orderPrep';cook.taskTimer=7+Math.min(5,currentCustomer?.order.reduce((sum,line)=>sum+line.quantity,0)??1);cook.taskLabel='يحضّر عجينة الطلب في مطبخه المستقل';drawSpeechBubble(cook.bubble,'نخلي الدفعة الاحتياطية ونجهز طلب الزبون أولاً.');}refreshManagement();showToast('أولوية الفريق الآن لطلب الزبون؛ المهام الثانوية تستأنف بعده.');}
@@ -1653,7 +1690,7 @@ function staffMeetingTarget(worker:StaffMember){
 function startStaffMeeting(id:number){
  const reason=staffMeetingBlockReason(id);if(reason){showToast(reason);return;}
  const participants=staffMembers.slice();
- staffMeeting={active:true,timeLeft:6.5,participantIds:participants.map(worker=>worker.id),phase:'gathering'};
+ staffMeeting={active:true,timeLeft:6.5,gatherElapsed:0,participantIds:participants.map(worker=>worker.id),phase:'gathering'};
  participants.forEach(worker=>{
   worker.resumeTaskStage=worker.taskStage;worker.resumeTaskTimer=worker.taskTimer;
   worker.taskStage='teamMeeting';worker.taskLabel='يتجه إلى نقطة اجتماع الفريق';
@@ -1692,9 +1729,11 @@ function updateStaffMeeting(dt:number){
  if(participants.length!==meeting.participantIds.length||participants.some(worker=>worker.restTimer>0)){
   finishStaffMeeting(false);return;
  }
- const arrived=participants.every(worker=>worker.taskStage==='teamMeeting'&&worker.group.position.distanceTo(staffMeetingTarget(worker))<.72);
- if(!arrived)return;
  if(meeting.phase==='gathering'){
+  const arrived=participants.every(worker=>worker.taskStage==='teamMeeting'&&worker.group.position.distanceTo(staffMeetingTarget(worker))<.72);
+  meeting.gatherElapsed+=dt;
+  if(!arrived&&meeting.gatherElapsed<9)return;
+  if(!arrived)participants.forEach(worker=>worker.group.position.copy(staffMeetingTarget(worker)));
   meeting.phase='briefing';
   const leader=participants.find(worker=>worker.isSupervisor);
   if(leader)drawSpeechBubble(leader.bubble,'نراجعوا الخدمة ونقسموا المهام، كل واحد يعرف واش عليه.');
@@ -1866,6 +1905,7 @@ function stationAction(_station:StationData){
 }
 function interact(){
  if(!dialoguePanel.classList.contains('hidden')||!paymentPanel.classList.contains('hidden')||!marketPanel.classList.contains('hidden')||!branchPanel.classList.contains('hidden'))return;
+ if(player.position.distanceTo(tastingStandPosition)<3.2){startTastingCampaign();return;}
  if(player.position.distanceTo(marketLocation)<3.8){
   Object.keys(marketCart).forEach(id=>marketCart[id as IngredientId]=0);
   renderMarketCatalog();marketPanel.classList.remove('hidden');orbit.enabled=false;
@@ -1979,7 +2019,7 @@ function updateCustomers(dt:number){
  requestInboxRefreshTimer-=dt;if(requestInboxRefreshTimer<=0){requestInboxRefreshTimer=1;refreshRequestInboxes();}
  if(!started)return;
  customerTimer-=dt;
- if(customerTimer<=0){spawnCustomer();const eventFactor=activeNeighborhoodEvent?.spawnFactor??1;const marketFactor=(getCompetitionMetrics().ownShare<25?1.22:getCompetitionMetrics().ownShare<33?1.1:getCompetitionMetrics().ownShare>43?.91:1)*(brandLevel()>=3?.92:brandLevel()>=2?.96:1);customerTimer=Math.max(19,(30+Math.random()*12-helperLevel*2)*eventFactor*marketFactor);}
+ if(customerTimer<=0){spawnCustomer();const eventFactor=activeNeighborhoodEvent?.spawnFactor??1;const marketFactor=(getCompetitionMetrics().ownShare<25?1.22:getCompetitionMetrics().ownShare<33?1.1:getCompetitionMetrics().ownShare>43?.91:1)*(brandLevel()>=3?.92:brandLevel()>=2?.96:1);customerTimer=Math.max(16,(30+Math.random()*12-helperLevel*2)*eventFactor*marketFactor*getWorldDemandFactor());}
  for(const c of [...customers]){
   const delta=c.target.clone().sub(c.group.position);delta.y=0;
   if(delta.length()>.08){
@@ -2045,6 +2085,7 @@ function updateCustomers(dt:number){
  }
 }
 function updateStations(){
+ if(player.position.distanceTo(tastingStandPosition)<3.2){promptEl.textContent=tastingCampaign?'🎪 حملة التذوق نشطة · '+tastingCampaign.served+'/3 زوار':'اضغط E لبدء حملة تذوق الحومة · 120 دج + 3 عينات';promptEl.classList.remove('hidden');return;}
  const nearbyBranch=branchWorlds.find(world=>player.position.distanceTo(world.location)<4.0);
  if(nearbyBranch){
   const state=getEmpireBranch(nearbyBranch.id);
@@ -2066,6 +2107,107 @@ function updateStations(){
   promptEl.textContent=currentCustomer?(cookingTime>0?'الطاهي يحضّر طلب الزبون...':isCooked?'المحجوبة جاهزة للدفع':'استقبل الزبون من مكان الطهي'):'الطاهي في انتظار الزبون';
   promptEl.classList.remove('hidden');
  }else promptEl.classList.add('hidden');
+}
+const tastingStandPosition=new THREE.Vector3(8.85,0,30.25);
+const tastingBooth=new THREE.Group();tastingBooth.position.copy(tastingStandPosition);scene.add(tastingBooth);
+box(tastingBooth,0,.95,0,2.0,1.35,.82,materials.wood);
+box(tastingBooth,0,1.67,0,2.18,.13,1.0,materials.woodLight);
+for(const x of [-.9,.9])for(const z of [-.34,.34])box(tastingBooth,x,2.05,z,.08,.82,.08,materials.woodLight);
+const tastingAwning=box(tastingBooth,0,2.54,0,2.48,.18,1.22,materials.red);
+for(let i=0;i<6;i++)box(tastingBooth,-1.02+i*.408,2.66,.0,.19,.035,1.18,i%2?materials.cream:materials.gold,false);
+const tastingSignCanvas=document.createElement('canvas');tastingSignCanvas.width=768;tastingSignCanvas.height=180;
+const tastingSignCtx=tastingSignCanvas.getContext('2d')!;tastingSignCtx.fillStyle='#214b36';tastingSignCtx.fillRect(0,0,768,180);tastingSignCtx.strokeStyle='#eacb86';tastingSignCtx.lineWidth=8;tastingSignCtx.strokeRect(7,7,754,166);tastingSignCtx.fillStyle='#fff1d3';tastingSignCtx.font='bold 62px Cairo,sans-serif';tastingSignCtx.textAlign='center';tastingSignCtx.fillText('ذوق محاجبنا · مرحبا بيك',384,112);
+const tastingSignTexture=new THREE.CanvasTexture(tastingSignCanvas);tastingSignTexture.colorSpace=THREE.SRGBColorSpace;
+const tastingSign=new THREE.Mesh(new THREE.PlaneGeometry(2.12,.5),new THREE.MeshBasicMaterial({map:tastingSignTexture}));tastingSign.position.set(0,2.2,.53);tastingBooth.add(tastingSign);
+const tastingTrays:THREE.Group[]=[];
+for(let i=0;i<3;i++){
+ const tray=new THREE.Group();tray.position.set(-.62+i*.62,1.78,.02);tastingBooth.add(tray);
+ cylinder(tray,0,0,0,.24,.24,.045,materials.cream,24);
+ const sample=new THREE.Mesh(new THREE.CylinderGeometry(.18,.19,.055,28),mat('#c58a48'));sample.position.y=.045;tray.add(sample);
+ const filling=new THREE.Mesh(new THREE.CircleGeometry(.13,20),mat('#9c422c'));filling.rotation.x=-Math.PI/2;filling.position.y=.075;tray.add(filling);
+ tray.userData.sample=sample; tastingTrays.push(tray);
+}
+const tastingRing=new THREE.Mesh(new THREE.TorusGeometry(1.35,.045,10,48),new THREE.MeshBasicMaterial({color:0xe7bf69,transparent:true,opacity:.72}));
+tastingRing.rotation.x=Math.PI/2;tastingRing.position.set(tastingStandPosition.x,.06,tastingStandPosition.z);scene.add(tastingRing);
+const tastingGlow=new THREE.PointLight(0xffbf5a,0,5);tastingGlow.position.set(tastingStandPosition.x,2.25,tastingStandPosition.z);scene.add(tastingGlow);
+type TastingVisitor={group:THREE.Group;bubble:SpeechBubble;phase:'approach'|'taste'|'leave';timer:number;target:THREE.Vector3;rating:number};
+type TastingCampaign={active:boolean;timeLeft:number;nextVisitorIn:number;spawned:number;served:number;score:number;visitors:TastingVisitor[]};
+let tastingCampaign:TastingCampaign|null=null;
+let tastingVisitorSequence=0;
+let lastTastingScore=0;
+function tastingNeeds(){return {flour:3,oil:3,onion:3,tomato:3,pepper:3} as Partial<Record<IngredientId,number>>;}
+function startTastingCampaign(){
+ if(tastingCampaign?.active){showToast('الزوار راهُم يتذوقوا؛ استنى اكتمال الحملة.');return;}
+ if(currentCustomer||orderAccepted||cookingTime>0||staffOrderPrep?.active){showToast('أكمل طلب الزبون أولاً، ثم افتح حملة التذوق.');return;}
+ const needs=tastingNeeds(),missing=(Object.keys(needs) as IngredientId[]).filter(id=>ingredientStock[id]<(needs[id]??0));
+ if(missing.length){showToast('مخزون العينات ناقص: '+missing.map(id=>ingredientLabels[id]).join('، ')+'. اشترِ المكونات أولاً.');return;}
+ if(money<120){showToast('تحتاج 120 دج لتجهيز عينات الحومة.');return;}
+ (Object.keys(needs) as IngredientId[]).forEach(id=>ingredientStock[id]-=needs[id]??0);
+ money-=120;recordFinance('expense','supplies','تجهيز حملة تذوق في الحومة',120);
+ tastingTrays.forEach(tray=>tray.visible=true);
+ tastingCampaign={active:true,timeLeft:42,nextVisitorIn:.8,spawned:0,served:0,score:0,visitors:[]};
+ tastingGlow.intensity=2.3;saveGameState();updateHud();refreshManagement();
+ drawSpeechBubble(sellerBubble,'يا جيران! تفضلوا ذوقوا محاجبنا سخونة، العينات علينا اليوم!');
+ showToast('انطلقت حملة تذوق الحومة! سيزورك 3 جيران لتجربة العينات وتقييمها.');
+}
+function finishTastingCampaign(){
+ const campaign=tastingCampaign;if(!campaign)return;
+ const served=campaign.served,average=served?campaign.score/served:0,lastScore=campaign.score;
+ tastingCampaign=null;tastingGlow.intensity=0;tastingTrays.forEach(tray=>tray.visible=false);
+ lastTastingScore=lastScore;
+ if(served){
+  const reward=served*35+Math.round(average*18);
+  money+=reward;recordFinance('income','rewards','مكافأة حملة تذوق الحومة',reward);
+  reputation=Math.min(100,reputation+(average>=4?2:1));
+  brand.awareness=Math.min(100000,brand.awareness+served*5);
+  brand.referrals+=campaign.visitors.filter(visitor=>visitor.rating>=4).length;
+  xp+=served*3;playerLevel=levelForXp(xp);
+  showToast('نجحت حملة التذوق! '+served+' جيران ذاقوا المحاجب · متوسط '+average.toFixed(1)+'/5 · مكافأة '+reward+' دج وسمعة إضافية.');
+ }else showToast('انتهت حملة التذوق دون زوار. راجع موقع الكشك وحركة الحومة.');
+ saveGameState();updateHud();refreshBrandPanel();refreshManagement();
+}
+function spawnTastingVisitor(campaign:TastingCampaign){
+ const look=customerLooks[Math.floor(Math.random()*customerLooks.length)];
+ const group=makeCustomer(look);group.scale.setScalar(look.height);group.position.set(10.4,0,34.5+(campaign.spawned%2)*1.3);scene.add(group);
+ const bubble=createSpeechBubble(group),index=campaign.spawned++;
+ campaign.visitors.push({group,bubble,phase:'approach',timer:0,target:new THREE.Vector3(tastingStandPosition.x+(index-1)*.42,0,tastingStandPosition.z+1.18),rating:0});
+ drawSpeechBubble(bubble,'واش كاين هنا؟ ريحة المحاجب شهيّة!');
+}
+function updateTastingCampaign(dt:number){
+ const campaign=tastingCampaign;if(!campaign?.active)return;
+ campaign.timeLeft=Math.max(0,campaign.timeLeft-dt);
+ campaign.nextVisitorIn-=dt;
+ if(campaign.spawned<3&&campaign.nextVisitorIn<=0){spawnTastingVisitor(campaign);campaign.nextVisitorIn=7.2;}
+ for(const visitor of [...campaign.visitors]){
+  if(visitor.phase==='approach'){
+   const delta=visitor.target.clone().sub(visitor.group.position);delta.y=0;
+   if(delta.length()>.18){
+    visitor.group.position.addScaledVector(delta.normalize(),dt*1.85);visitor.group.rotation.y=Math.atan2(delta.x,delta.z);
+    const phase=clock.elapsedTime*8+visitor.group.position.x;
+    const legs=visitor.group.userData.walkLegs as THREE.Group[],arms=visitor.group.userData.walkArms as THREE.Group[];
+    legs?.forEach((leg,i)=>leg.rotation.x=Math.sin(phase+i*Math.PI)*.48);
+    arms?.forEach((arm,i)=>arm.rotation.x=-Math.sin(phase+i*Math.PI)*.3);
+   }else{
+    visitor.phase='taste';visitor.timer=2.8;
+    drawSpeechBubble(visitor.bubble,'ممم! ريحة المحجوبة بنينة، نعطيها فرصة!');
+   }
+  }else if(visitor.phase==='taste'){
+   visitor.timer-=dt;
+   if(visitor.timer<=0){
+    let rating=3+(reputation>=65?1:0)+(brandLevel()>=2?1:0)+(worldWeather==='rain'?-1:0)+(Math.random()>.52?1:0);
+    visitor.rating=Math.max(2,Math.min(5,rating));campaign.score+=visitor.rating;campaign.served++;
+    const tray=tastingTrays[campaign.served-1];if(tray)tray.visible=false;
+    drawSpeechBubble(visitor.bubble,visitor.rating>=4?'واااو! محجوبة بنينة، نوصي بيها الجيران!':visitor.rating===3?'مليحة خويا، المرة الجاية نزيد نذوق.':'نحتاج شوية تحسين في المذاق، بصح صحيت على الضيافة.');
+    visitor.phase='leave';visitor.target.set(10.7,0,40.5);
+   }
+  }else{
+   const delta=visitor.target.clone().sub(visitor.group.position);delta.y=0;
+   if(delta.length()>.18){
+    visitor.group.position.addScaledVector(delta.normalize(),dt*2.0);visitor.group.rotation.y=Math.atan2(delta.x,delta.z);
+   }else{scene.remove(visitor.group);visitor.bubble.sprite.visible=false;campaign.visitors.splice(campaign.visitors.indexOf(visitor),1);}
+  }
+ }
+ if(campaign.served>=3||campaign.timeLeft<=0)finishTastingCampaign();
 }
 const streetWalkers:THREE.Group[]=[];
 function createStreetWalker(x:number,z:number,shirtColor:string,phase:number){
@@ -2099,13 +2241,100 @@ function updateStreetLife(dt:number){
   legs.forEach((leg,i)=>leg.rotation.x=Math.sin(phase*3+i*Math.PI)*.48);
   arms.forEach((arm,i)=>arm.rotation.x=-Math.sin(phase*3+i*Math.PI)*.28);
  }
+ neighborhoodTraffic.forEach(car=>{
+  car.group.position.z+=car.direction*car.speed*dt;
+  if(car.direction>0&&car.group.position.z>78)car.group.position.z=19;
+  if(car.direction<0&&car.group.position.z<19)car.group.position.z=78;
+  car.wheels.forEach(wheel=>wheel.rotation.x+=car.direction*dt*5);
+  const night=getWorldPhase()==='night'||getWorldPhase()==='evening';
+  car.headlights.forEach(light=>light.intensity=night?1.0:0);
+ });
+ cloudClusters.forEach(cloud=>{
+  cloud.group.position.x+=cloud.speed*dt;
+  if(cloud.group.position.x>19)cloud.group.position.x=-19;
+ });
 }
+const cloudClusters:{group:THREE.Group;speed:number}[]=[];
+const cloudMaterial=new THREE.MeshStandardMaterial({color:0xe9eef0,roughness:1,transparent:true,opacity:.62,depthWrite:false});
+function createCloud(x:number,y:number,z:number,scale:number,speed:number){
+ const group=new THREE.Group();group.position.set(x,y,z);scene.add(group);
+ for(const [px,py,pz,r] of [[0,0,0,1],[.75,.12,0,.72],[-.72,.08,.1,.68],[.12,.35,-.08,.62]]){
+  const puff=new THREE.Mesh(new THREE.SphereGeometry(r*scale,12,10),cloudMaterial);puff.position.set(px*scale,py*scale,pz*scale);group.add(puff);
+ }
+ cloudClusters.push({group,speed});
+}
+createCloud(-8,12,34,1.35,.18);createCloud(4,13,53,1.05,.12);createCloud(14,11,68,1.45,.16);
+const rainCount=110,rainGeometry=new THREE.BufferGeometry(),rainPositions=new Float32Array(rainCount*6);
+const rainOffsets=Array.from({length:rainCount},()=>({x:(Math.random()-.5)*22,z:(Math.random()-.5)*34,y:Math.random()*11}));
+rainGeometry.setAttribute('position',new THREE.BufferAttribute(rainPositions,3));
+const rainLines=new THREE.LineSegments(rainGeometry,new THREE.LineBasicMaterial({color:0xbcd5e4,transparent:true,opacity:.48}));
+rainLines.frustumCulled=false;rainLines.visible=false;scene.add(rainLines);
+const daySky=new THREE.Color('#a9c4cf'),nightSky=new THREE.Color('#101c31'),sunsetSky=new THREE.Color('#e5a36e');
+const baseRoadColor=streetAsphalt.color.clone(),wetRoadColor=new THREE.Color('#222b32');
+const worldHud=document.createElement('div');worldHud.id='world-hud';worldHud.innerHTML='<strong id="world-day">اليوم 1</strong><b id="world-clock">08:00</b><span id="world-period">صباح الحومة</span><span id="world-weather">☀️ صحو</span>';
+app.append(worldHud);
+const tastingHud=document.createElement('div');tastingHud.id='tasting-hud';tastingHud.className='hidden';tastingHud.innerHTML='<strong>🎪 حملة تذوق الحومة</strong><span id="tasting-progress">الزوار 0/3</span><span id="tasting-timer">42 ثانية</span>';
+app.append(tastingHud);
+function updateWorldEnvironment(dt:number){
+ if(started){
+  worldDayElapsed+=dt;
+  if(worldDayElapsed>=360){worldDayElapsed-=360;worldDay++;showToast('بدأ يوم جديد في الحومة! حضّر المحل لاستقبال زبائن جدد.');saveGameState();}
+  worldWeatherTimer-=dt;
+  if(worldWeatherTimer<=0){
+   const choices:WorldWeather[]=['clear','cloudy','rain'];let next=choices[Math.floor(Math.random()*choices.length)];
+   if(next===worldWeather)next=choices[(choices.indexOf(next)+1)%choices.length];
+   worldWeather=next;worldWeatherTimer=70+Math.random()*40;
+   showToast(worldWeather==='rain'?'بدات الشتا في الحومة؛ التوصيل يزيد والشارع يهدأ.':worldWeather==='cloudy'?'السما غيمت؛ حركة الحومة تتبدل.':'رجع الجو صافي؛ الحومة تنشط من جديد.');
+   saveGameState();
+  }
+  worldSaveTimer-=dt;if(worldSaveTimer<=0){worldSaveTimer=14;saveGameState();}
+ }
+ const {minutes}=getWorldClock(),progress=THREE.MathUtils.clamp((minutes-360)/1020,0,1);
+ const daylight=Math.max(.08,Math.sin(progress*Math.PI));
+ const dusk=Math.max(0,1-Math.abs(progress-.08)/.08)+Math.max(0,1-Math.abs(progress-.92)/.08);
+ const targetSky=nightSky.clone().lerp(daySky,daylight).lerp(sunsetSky,Math.min(.42,dusk*.42));
+ if(worldWeather==='cloudy')targetSky.lerp(nightSky,.12);
+ if(worldWeather==='rain')targetSky.lerp(nightSky,.28);
+ (scene.background as THREE.Color).copy(targetSky);
+ if(scene.fog instanceof THREE.Fog){scene.fog.color.copy(targetSky);scene.fog.near=worldWeather==='rain'?18:35;scene.fog.far=worldWeather==='rain'?56:88;}
+ sun.intensity=.38+daylight*2.85-(worldWeather==='rain'?.35:worldWeather==='cloudy'?.15:0);
+ sun.position.set(-5+progress*11,2+daylight*11,7);
+ const hemisphere=scene.children.find(child=>child instanceof THREE.HemisphereLight) as THREE.HemisphereLight|undefined;
+ if(hemisphere)hemisphere.intensity=.58+daylight*1.45;
+ const nightFactor=THREE.MathUtils.clamp(1-daylight*1.45,0,1);
+ streetLampLights.forEach(light=>light.intensity=nightFactor*5.4);
+ neighborhoodTraffic.forEach(car=>car.headlights.forEach(light=>light.intensity=nightFactor*1.1));
+ rainLines.visible=worldWeather==='rain';
+ cloudClusters.forEach((cloud,index)=>{cloud.group.visible=worldWeather!=='clear'||index===0;});
+ const wetness=worldWeather==='rain'?1:worldWeather==='cloudy'?.24:0;
+ streetAsphalt.color.copy(baseRoadColor).lerp(wetRoadColor,wetness*.65);streetAsphalt.roughness=worldWeather==='rain'?.28:worldWeather==='cloudy'?.62:.9;
+ for(let i=0;i<rainCount;i++){
+  const offset=rainOffsets[i],y=((offset.y+clock.elapsedTime*10.5)%11+11)%11;
+  const index=i*6,x=player.position.x+offset.x,z=player.position.z+offset.z;
+  rainPositions[index]=x;rainPositions[index+1]=y;rainPositions[index+2]=z;
+  rainPositions[index+3]=x-.12;rainPositions[index+4]=y-.58;rainPositions[index+5]=z-.08;
+ }
+ rainGeometry.attributes.position.needsUpdate=true;
+ worldHudTimer-=dt;
+ if(worldHudTimer<=0){
+  worldHudTimer=.45;
+  const clockText=getWorldTimeText(),phase=getWorldPhaseLabel(),weather=worldWeather==='rain'?'🌧️ أمطار':worldWeather==='cloudy'?'☁️ غائم':'☀️ صحو';
+  worldHud.querySelector('#world-day')!.textContent='اليوم '+worldDay;
+  worldHud.querySelector('#world-clock')!.textContent=clockText;
+  worldHud.querySelector('#world-period')!.textContent=phase;
+  worldHud.querySelector('#world-weather')!.textContent=weather;
+  worldHud.classList.toggle('hidden',!started);
+  const status=tastingHud.querySelector<HTMLElement>('#tasting-progress'),timer=tastingHud.querySelector<HTMLElement>('#tasting-timer');
+  if(tastingCampaign){if(status)status.textContent='الزوار '+tastingCampaign.served+'/3';if(timer)timer.textContent=Math.ceil(tastingCampaign.timeLeft)+' ثانية';tastingHud.classList.remove('hidden');}else tastingHud.classList.add('hidden');
+ }
+}
+
 
 function animate(){
  requestAnimationFrame(animate);
  const dt=Math.min(clock.getDelta(),.04);
- if(started){marketTimer-=dt;if(marketTimer<=0){marketTimer=90;updateMarketPrices();}}updateNeighborhoodEvent(dt);
- updatePlayer(dt);updateCamera(dt);updateStreetLife(dt);updateCustomers(dt);updateHiring(dt);updateStaffTasks(dt);updatePayroll(dt);updateDelivery(dt);updateCourierVisual(dt);updateBranchEconomy(dt);updateCompetition(dt);updateBrand(dt);updateStations();updateServingHandoff(dt);updateCookingSteam(dt);updateCookingOil(dt);updateSpeechBubbles();
+ if(started){marketTimer-=dt;if(marketTimer<=0){marketTimer=90;updateMarketPrices();}}updateWorldEnvironment(dt);updateNeighborhoodEvent(dt);
+ updatePlayer(dt);updateCamera(dt);updateStreetLife(dt);updateTastingCampaign(dt);updateCustomers(dt);updateHiring(dt);updateStaffTasks(dt);updatePayroll(dt);updateDelivery(dt);updateCourierVisual(dt);updateBranchEconomy(dt);updateCompetition(dt);updateBrand(dt);updateStations();updateServingHandoff(dt);updateCookingSteam(dt);updateCookingOil(dt);updateSpeechBubbles();
  if(cookingTime>0){
   cookingElapsed+=dt;cookingTime-=dt;updateDoughAppearance(cookingElapsed/Math.max(.1,cookingElapsed+cookingTime));
   if(!cookingFlipDone&&cookingElapsed>=Math.max(1.2,(6.2-equipmentLevel*.3-staffMembers.length*.25)*.48)){cookingFlipDone=true;doughFlipActive=true;doughFlipProgress=0;chefSpatula.visible=true;updateDoughAppearance(cookingElapsed/Math.max(.1,cookingElapsed+cookingTime));arms[0].rotation.x=-1.55;arms[0].rotation.z=-.42;arms[1].rotation.x=-1.45;arms[1].rotation.z=.3;updateCookingHud('يرفع الطاهي المحجوبة بالملعقة ويقلبها في الهواء...');}
@@ -2123,8 +2352,8 @@ orbit.target.set(0,1.2,10.5);
 camera.updateProjectionMatrix();
 orbit.update();
 if(new URLSearchParams(location.search).get('e2e')==='1'){
- (window as Window&{__mahdjebE2E?:{getState:()=>unknown;startSimulation:()=>void;startTestOrder:()=>void;spawnTestDirt:()=>void;getCleaningDirtCount:()=>number;spawnTestQueueCustomer:()=>void;setStaffShiftElapsed:(role:string,seconds:number)=>void;runStaffShiftScheduler:()=>void;clearTestDirt:()=>void;setStaffRoutineStage:(role:string,stage:string)=>void;setStaffMorale:(role:string,morale:number)=>void;setStaffFatigue:(role:string,fatigue:number)=>void;awardStaffExperience:(role:string,amount:number)=>void;appointStaffSupervisor:(role:string)=>void;startStaffMeeting:(role:string)=>void;getStaffPurchaseQuote:(role:string,ids:IngredientId[])=>{discount:number;cost:number}|null;finishStaffRest:(role:string)=>void;setIngredientStock:(id:IngredientId,amount:number)=>void}}).__mahdjebE2E={
-  getState:()=>({started,enteringShop,customers:customers.length,currentCustomer:!!currentCustomer,orderAccepted,gameStep,applicant:!!applicant,staffOrderPrepActive:!!staffOrderPrep?.active,staffOrderPrep:staffOrderPrep?{ingredientsReady:staffOrderPrep.ingredientsReady,doughReady:staffOrderPrep.doughReady,elapsed:clock.elapsedTime-staffOrderPrep.startedAt}:null,staffMeetingActive:!!staffMeeting?.active,staffMeetingPhase:staffMeeting?.phase??null,staffMeetingTimeLeft:staffMeeting?.timeLeft??0,staff:staffMembers.map(worker=>({role:worker.role,taskStage:worker.taskStage,taskTimer:worker.taskTimer,taskLabel:worker.taskLabel,morale:worker.morale,fatigue:worker.fatigue,experience:worker.experience,level:worker.level,isSupervisor:worker.isSupervisor,fatigueWarningSent:!!worker.fatigueWarningSent,shiftElapsed:worker.shiftElapsed,shiftBreaks:worker.shiftBreaks,shiftBreakPending:worker.shiftBreakPending,shiftBreakActive:worker.shiftBreakActive,restReason:worker.restReason,restTimer:worker.restTimer,restTravelTimer:worker.restTravelTimer??0,restDistance:worker.group.position.distanceTo(staffRestSpot),workRate:staffWorkRate(worker),rushMultiplier:staffRushMultiplier(worker),leadershipBonus:staffLeadershipBonus(worker),purchaseDiscount:staffPurchaseDiscount(worker),resumeTaskStage:worker.resumeTaskStage,position:{x:worker.group.position.x,z:worker.group.position.z},target:{x:worker.target.x,z:worker.target.z}}))}),
+ (window as Window&{__mahdjebE2E?:{getState:()=>unknown;startSimulation:()=>void;startTestOrder:()=>void;spawnTestDirt:()=>void;getCleaningDirtCount:()=>number;spawnTestQueueCustomer:()=>void;setStaffShiftElapsed:(role:string,seconds:number)=>void;runStaffShiftScheduler:()=>void;clearTestDirt:()=>void;setStaffRoutineStage:(role:string,stage:string)=>void;setStaffMorale:(role:string,morale:number)=>void;setStaffFatigue:(role:string,fatigue:number)=>void;awardStaffExperience:(role:string,amount:number)=>void;appointStaffSupervisor:(role:string)=>void;startStaffMeeting:(role:string)=>void;setWorldClock:(hour:number,minute?:number)=>void;setWorldWeather:(weather:WorldWeather)=>void;moveToTastingStand:()=>void;getWorldState:()=>unknown;getStaffPurchaseQuote:(role:string,ids:IngredientId[])=>{discount:number;cost:number}|null;finishStaffRest:(role:string)=>void;setIngredientStock:(id:IngredientId,amount:number)=>void}}).__mahdjebE2E={
+  getState:()=>({started,enteringShop,customers:customers.length,currentCustomer:!!currentCustomer,orderAccepted,gameStep,applicant:!!applicant,staffOrderPrepActive:!!staffOrderPrep?.active,staffOrderPrep:staffOrderPrep?{ingredientsReady:staffOrderPrep.ingredientsReady,doughReady:staffOrderPrep.doughReady,elapsed:clock.elapsedTime-staffOrderPrep.startedAt}:null,staffMeetingActive:!!staffMeeting?.active,staffMeetingPhase:staffMeeting?.phase??null,staffMeetingTimeLeft:staffMeeting?.timeLeft??0,staffMeetingGatherElapsed:staffMeeting?.gatherElapsed??0,world:{day:worldDay,time:getWorldTimeText(),phase:getWorldPhase(),phaseLabel:getWorldPhaseLabel(),weather:worldWeather,demandFactor:getWorldDemandFactor(),deliveryFactor:getDeliveryDemandFactor()},tasting:tastingCampaign?{active:true,served:tastingCampaign.served,spawned:tastingCampaign.spawned,remaining:tastingCampaign.timeLeft,visitors:tastingCampaign.visitors.length}: {active:false,lastScore:lastTastingScore},staff:staffMembers.map(worker=>({role:worker.role,taskStage:worker.taskStage,taskTimer:worker.taskTimer,taskLabel:worker.taskLabel,morale:worker.morale,fatigue:worker.fatigue,experience:worker.experience,level:worker.level,isSupervisor:worker.isSupervisor,fatigueWarningSent:!!worker.fatigueWarningSent,shiftElapsed:worker.shiftElapsed,shiftBreaks:worker.shiftBreaks,shiftBreakPending:worker.shiftBreakPending,shiftBreakActive:worker.shiftBreakActive,restReason:worker.restReason,restTimer:worker.restTimer,restTravelTimer:worker.restTravelTimer??0,restDistance:worker.group.position.distanceTo(staffRestSpot),workRate:staffWorkRate(worker),rushMultiplier:staffRushMultiplier(worker),leadershipBonus:staffLeadershipBonus(worker),purchaseDiscount:staffPurchaseDiscount(worker),resumeTaskStage:worker.resumeTaskStage,position:{x:worker.group.position.x,z:worker.group.position.z},target:{x:worker.target.x,z:worker.target.z}}))}),
   startSimulation:()=>{enteringShop=false;started=true;player.position.copy(shopEntryTarget);startScreen.classList.add('hidden');},
   setStaffShiftElapsed:(role,seconds)=>{const worker=staffMembers.find(item=>item.role===role);if(worker){worker.shiftElapsed=Math.max(0,Math.min(staffShiftDuration,seconds));worker.shiftBreakPending=worker.shiftElapsed>=staffShiftDuration;refreshManagement();}},
   runStaffShiftScheduler:()=>{updateStaffShiftSchedules(0);refreshManagement();},
@@ -2135,6 +2364,10 @@ if(new URLSearchParams(location.search).get('e2e')==='1'){
   awardStaffExperience:(role,amount)=>{const worker=staffMembers.find(item=>item.role===role||item.name===role);if(worker)grantStaffExperience(worker,amount);},
   appointStaffSupervisor:(role)=>{const worker=staffMembers.find(item=>item.role===role||item.name===role);if(worker)appointStaffSupervisor(worker.id);},
   startStaffMeeting:(role)=>{const worker=staffMembers.find(item=>item.role===role||item.name===role);if(worker)startStaffMeeting(worker.id);},
+  setWorldClock:(hour,minute=0)=>{const clamped=Math.max(6,Math.min(22,Math.floor(hour)))+(Math.max(0,Math.min(59,Math.floor(minute)))/60);worldDayElapsed=Math.max(0,Math.min(359.9,(clamped-6)/17*360));updateWorldEnvironment(0);},
+  setWorldWeather:(weather)=>{worldWeather=weather;worldWeatherTimer=999;updateWorldEnvironment(0);},
+  moveToTastingStand:()=>{enteringShop=false;started=true;player.position.copy(tastingStandPosition);startScreen.classList.add('hidden');},
+  getWorldState:()=>({day:worldDay,time:getWorldTimeText(),phase:getWorldPhase(),weather:worldWeather,demandFactor:getWorldDemandFactor(),deliveryFactor:getDeliveryDemandFactor(),trafficCars:neighborhoodTraffic.length,tastingActive:!!tastingCampaign?.active,tastingServed:tastingCampaign?.served??0,tastingSpawned:tastingCampaign?.spawned??0,tastingVisitors:tastingCampaign?.visitors.length??0,lastTastingScore}),
   getStaffPurchaseQuote:(role,ids)=>{const worker=staffMembers.find(item=>item.role===role||item.name===role);return worker?{discount:staffPurchaseDiscount(worker),cost:staffPurchaseCost(worker,ids)}:null;},
   finishStaffRest:(role)=>{const worker=staffMembers.find(item=>item.role===role);if(worker&&worker.restTimer>0){worker.group.position.copy(staffRestSpot);worker.fatigue=Math.max(0,worker.fatigue-worker.restTimer*5.5);completeStaffRest(worker);refreshManagement();}},
   

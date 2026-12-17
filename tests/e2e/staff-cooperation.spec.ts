@@ -520,3 +520,91 @@ test('an accepted customer order interrupts a team briefing immediately', async 
   expect(state.staff.find((worker: any) => worker.role === 'طباخ مستقل')?.taskStage).toBe('orderPrep');
   expect(pageErrors, 'Customer orders should take priority over team meetings without browser errors').toEqual([]);
 });
+
+ 
+test('the in-game day and weather change neighborhood demand', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.addInitScript(() => {
+    localStorage.setItem('mahjouba-simulator-save-v1', JSON.stringify({
+      money: 100000, reputation: 80, completed: 0, xp: 0, level: 1,
+      ingredientStock: { flour: 20, oil: 20, onion: 20, tomato: 20, pepper: 20, chicken: 20, meat: 20, cheese: 20, sardine: 20, merguez: 20, harissa: 20 }
+    }));
+  });
+  const baseUrl = process.env.PLAYWRIGHT_TEST_BASE_URL || 'https://mhdprogrammingdz-arch.github.io/mahdjeb-emperor/';
+  await page.goto(baseUrl + (baseUrl.includes('?') ? '&' : '?') + 'e2e=1');
+  await expect(page.locator('canvas')).toBeVisible();
+  await page.getByRole('button', { name: /افتح باب المحل وادخل/ }).click();
+  await page.evaluate(() => {
+    const game = (window as any).__mahdjebE2E;
+    game.startSimulation();
+    game.setWorldClock(12, 30);
+    game.setWorldWeather('rain');
+  });
+  let state = await page.evaluate(() => (window as any).__mahdjebE2E.getWorldState());
+  expect(state.phase).toBe('lunch');
+  expect(state.weather).toBe('rain');
+  expect(state.deliveryFactor).toBeGreaterThan(1);
+  await page.evaluate(() => (window as any).__mahdjebE2E.setWorldClock(22, 0));
+  state = await page.evaluate(() => (window as any).__mahdjebE2E.getWorldState());
+  expect(state.phase).toBe('night');
+  expect(state.trafficCars).toBe(2);
+  await expect(page.locator('#world-hud')).toBeVisible();
+  expect(pageErrors, 'Day/night and weather updates should not throw browser errors').toEqual([]);
+});
+
+test('three neighborhood tasting visitors create a playable side activity', async ({ page }) => {
+  test.setTimeout(60_000);
+  const pageErrors: string[] = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.addInitScript(() => {
+    localStorage.setItem('mahjouba-simulator-save-v1', JSON.stringify({
+      money: 100000, reputation: 85, completed: 0, xp: 0, level: 1,
+      ingredientStock: { flour: 40, oil: 40, onion: 40, tomato: 40, pepper: 40, chicken: 20, meat: 20, cheese: 20, sardine: 20, merguez: 20, harissa: 20 }
+    }));
+  });
+  const baseUrl = process.env.PLAYWRIGHT_TEST_BASE_URL || 'https://mhdprogrammingdz-arch.github.io/mahdjeb-emperor/';
+  await page.goto(baseUrl + (baseUrl.includes('?') ? '&' : '?') + 'e2e=1');
+  await expect(page.locator('canvas')).toBeVisible();
+  await page.getByRole('button', { name: /افتح باب المحل وادخل/ }).click();
+  await page.evaluate(() => {
+    const game = (window as any).__mahdjebE2E;
+    game.startSimulation();
+    game.setWorldWeather('clear');
+    game.moveToTastingStand();
+  });
+  await page.keyboard.press('e');
+  await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getWorldState().tastingActive), { timeout: 5_000 }).toBe(true);
+  await expect(page.locator('#tasting-hud')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getWorldState().tastingServed), { timeout: 40_000 }).toBe(3);
+  await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getWorldState().tastingActive), { timeout: 5_000 }).toBe(false);
+  const state = await page.evaluate(() => (window as any).__mahdjebE2E.getWorldState());
+  expect(state.lastTastingScore).toBeGreaterThanOrEqual(6);
+  expect(pageErrors, 'The tasting campaign should not throw browser errors').toEqual([]);
+});
+ 
+test('the briefing phase finishes even when staff do not hold exact formation positions', async ({ page }) => {
+  test.setTimeout(45_000);
+  await page.addInitScript(() => {
+    localStorage.setItem('mahjouba-simulator-save-v1', JSON.stringify({
+      money: 100000, reputation: 100, completed: 0, xp: 0, level: 1,
+      staff: [
+        { name: 'رئيس الاجتماع', role: 'موظف المشتريات', morale: 60, experience: 150 },
+        { name: 'زميل الاجتماع', role: 'عامل النظافة', morale: 60 }
+      ],
+      ingredientStock: { flour: 100, oil: 100, onion: 100, tomato: 100, pepper: 100 }
+    }));
+  });
+  const baseUrl = process.env.PLAYWRIGHT_TEST_BASE_URL || 'https://mhdprogrammingdz-arch.github.io/mahdjeb-emperor/';
+  await page.goto(baseUrl + (baseUrl.includes('?') ? '&' : '?') + 'e2e=1');
+  await expect(page.locator('canvas')).toBeVisible();
+  await page.getByRole('button', { name: /افتح باب المحل وادخل/ }).click();
+  await page.evaluate(() => {
+    const game = (window as any).__mahdjebE2E;
+    game.startSimulation();game.clearTestDirt();game.awardStaffExperience('موظف المشتريات', 150);game.appointStaffSupervisor('موظف المشتريات');
+  });
+  await page.locator('#management-toggle').click();
+  await page.locator('#staff-list .staff-card').first().locator('.staff-meeting-button').click();
+  await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staffMeetingActive), { timeout: 5_000 }).toBe(true);
+  await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().staffMeetingActive), { timeout: 25_000 }).toBe(false);
+});
