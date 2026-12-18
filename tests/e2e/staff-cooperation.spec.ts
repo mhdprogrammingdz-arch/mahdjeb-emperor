@@ -762,6 +762,17 @@ test('the plaza bakery and cafe can be entered and provide useful shop services'
   expect(state.money).toBe(850);
   expect(state.ingredients.flour).toBe(30);
   await page.locator('#plaza-business-close').click();
+  // Staying inside the bakery must not let the timed door close and trap the player.
+  await page.waitForTimeout(6_200);
+  state = await page.evaluate(() => (window as any).__mahdjebE2E.getState());
+  expect(state.businesses.find((business: any) => business.id === 'bakery')?.doorOpen).toBe(true);
+  await page.evaluate(() => {
+    const game = (window as any).__mahdjebE2E;
+    game.movePlayerTo(-11, 108.5);
+  });
+  await page.waitForTimeout(6_200);
+  state = await page.evaluate(() => (window as any).__mahdjebE2E.getState());
+  expect(state.businesses.find((business: any) => business.id === 'bakery')?.doorOpen).toBe(false);
   await page.evaluate(() => {
     const game = (window as any).__mahdjebE2E;
     game.movePlayerTo(11, 106.6);
