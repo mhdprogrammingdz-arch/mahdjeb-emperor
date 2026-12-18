@@ -1370,7 +1370,7 @@ marketClose.addEventListener('click',()=>{marketPanel.classList.add('hidden');or
 
 const plazaBusinessPanel=document.createElement('section');
 plazaBusinessPanel.id='plaza-business-panel';plazaBusinessPanel.className='hidden';
-plazaBusinessPanel.innerHTML='<div class="plaza-business-shell"><header><div><span id="plaza-business-kicker">خدمات الحومة</span><h2 id="plaza-business-title">متجر الحومة</h2></div><button id="plaza-business-close" type="button" aria-label="إغلاق">×</button></header><p id="plaza-business-description"></p><div id="plaza-business-status"></div><button id="plaza-business-buy" type="button">شراء</button><small id="plaza-business-footnote">تتحدث الأسعار والخدمات حسب رصيد المحل.</small></div>';
+plazaBusinessPanel.innerHTML='<div class="plaza-business-shell"><header><div><span id="plaza-business-kicker">خدمات الحومة</span><h2 id="plaza-business-title">متجر الحومة</h2></div><button id="plaza-business-close" type="button" aria-label="إغلاق">×</button></header><p id="plaza-business-description"></p><div id="plaza-business-status"></div><button id="plaza-business-buy" type="button">شراء</button><button id="plaza-business-bulk" type="button">تموين بالجملة</button><small id="plaza-business-footnote">تتحدث الأسعار والخدمات حسب رصيد المحل.</small></div>';
 app.append(plazaBusinessPanel);
 let activePlazaBusiness:PlazaBusiness|null=null;
 function openPlazaBusinessPanel(business:PlazaBusiness){
@@ -1378,11 +1378,25 @@ function openPlazaBusinessPanel(business:PlazaBusiness){
  plazaBusinessPanel.querySelector<HTMLElement>('#plaza-business-kicker')!.textContent=business.id==='bakery'?'مخبزة الحومة · تموين طازج':'مقهى الساحة · استراحة الفريق';
  plazaBusinessPanel.querySelector<HTMLElement>('#plaza-business-title')!.textContent=business.name;
  plazaBusinessPanel.querySelector<HTMLElement>('#plaza-business-description')!.textContent=business.id==='bakery'?'الخباز يجهّز حزم سميد طازج للمحلات القريبة. كل حزمة تضيف 10 وحدات إلى مخزونك.':'استراحة قصيرة مع قهوة سخونة: تنشّطك وتعاون الفريق يسترجع المعنويات.';
- plazaBusinessPanel.querySelector<HTMLElement>('#plaza-business-status')!.textContent='رصيدك الحالي: '+money.toLocaleString('fr-FR')+' دج';
+ plazaBusinessPanel.querySelector<HTMLElement>('#plaza-business-status')!.textContent='رصيدك الحالي: '+money.toLocaleString('fr-FR')+' دج'+(business.id==='bakery'?' · المخزون: سميد '+ingredientStock.flour+' / زيت '+ingredientStock.oil:'');
  plazaBusinessPanel.querySelector<HTMLButtonElement>('#plaza-business-buy')!.textContent=business.id==='bakery'?'شراء 10 وحدات سميد · 150 دج':'قهوة للفريق · 60 دج';
+ const bulkButton=plazaBusinessPanel.querySelector<HTMLButtonElement>('#plaza-business-bulk')!;
+ bulkButton.hidden=business.id!=='bakery';
+ bulkButton.textContent='تموين بالجملة: سميد + زيت · 240 دج (توفير 20 دج)';
+ bulkButton.disabled=money<240;
  plazaBusinessPanel.classList.remove('hidden');orbit.enabled=false;
 }
 plazaBusinessPanel.querySelector<HTMLButtonElement>('#plaza-business-close')!.addEventListener('click',()=>{plazaBusinessPanel.classList.add('hidden');activePlazaBusiness=null;orbit.enabled=true;});
+plazaBusinessPanel.querySelector<HTMLButtonElement>('#plaza-business-bulk')!.addEventListener('click',()=>{
+ const business=activePlazaBusiness;if(!business||business.id!=='bakery')return;
+ const cost=240;if(money<cost){showToast('رصيد المحل غير كافٍ لشراء حزمة التموين بالجملة.');return;}
+ money-=cost;ingredientStock.flour+=10;ingredientStock.oil+=10;
+ recordFinance('expense','supplies','تموين بالجملة من مخبزة الحومة: سميد وزيت',cost);
+ saveGameState();updateHud();
+ plazaBusinessPanel.querySelector<HTMLElement>('#plaza-business-status')!.textContent='رصيدك: '+money.toLocaleString('fr-FR')+' دج · المخزون: سميد '+ingredientStock.flour+' / زيت '+ingredientStock.oil;
+ showToast('تم استلام التموين بالجملة: +10 سميد و+10 زيت. وفّرت 20 دج!');
+ plazaBusinessPanel.querySelector<HTMLButtonElement>('#plaza-business-bulk')!.disabled=money<240;
+});
 plazaBusinessPanel.querySelector<HTMLButtonElement>('#plaza-business-buy')!.addEventListener('click',()=>{
  const business=activePlazaBusiness;if(!business)return;
  if(business.id==='bakery'){
