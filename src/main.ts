@@ -2451,7 +2451,7 @@ function startTastingCampaign(){
  (Object.keys(needs) as IngredientId[]).forEach(id=>ingredientStock[id]-=needs[id]??0);
  money-=120;recordFinance('expense','supplies','تجهيز حملة تذوق في الحومة',120);
  tastingTrays.forEach(tray=>tray.visible=true);
- tastingCampaign={active:true,timeLeft:45,nextVisitorIn:.5,lastFrameAt:performance.now(),spawned:0,served:0,score:0,visitors:[]};
+ tastingCampaign={active:true,timeLeft:75,nextVisitorIn:.5,lastFrameAt:performance.now(),spawned:0,served:0,score:0,visitors:[]};
  tastingGlow.intensity=2.3;saveGameState();updateHud();refreshManagement();
  drawSpeechBubble(sellerBubble,'يا جيران! تفضلوا ذوقوا محاجبنا سخونة، العينات علينا اليوم!');
  showToast('انطلقت حملة تذوق الحومة! سيزورك 3 جيران لتجربة العينات وتقييمها.');
@@ -2479,7 +2479,7 @@ function spawnTastingVisitor(campaign:TastingCampaign){
  const look=customerLooks[Math.floor(Math.random()*customerLooks.length)];
  const group=makeCustomer(look);group.scale.setScalar(look.height);group.position.set(10.4,0,30.25+(campaign.spawned%2)*.9);scene.add(group);
  const bubble=createSpeechBubble(group),index=campaign.spawned++;
- campaign.visitors.push({group,bubble,phase:'approach',timer:0,target:new THREE.Vector3(tastingStandPosition.x+(index-1)*.42,0,tastingStandPosition.z+1.18),rating:0});
+ campaign.visitors.push({group,bubble,phase:'approach',timer:0,target:new THREE.Vector3(tastingStandPosition.x+(index-1)*.72,0,tastingStandPosition.z+1.18),rating:0});
  drawSpeechBubble(bubble,'واش كاين هنا؟ ريحة المحاجب شهيّة!');
 }
 function updateTastingCampaign(dt:number){
@@ -2489,18 +2489,18 @@ function updateTastingCampaign(dt:number){
  campaign.lastFrameAt=frameNow;
  campaign.timeLeft=Math.max(0,campaign.timeLeft-campaignDt);
  campaign.nextVisitorIn-=campaignDt;
- if(campaign.spawned<3&&campaign.nextVisitorIn<=0){spawnTastingVisitor(campaign);campaign.nextVisitorIn=5.3;}
+ if(campaign.spawned<3&&campaign.nextVisitorIn<=0){spawnTastingVisitor(campaign);campaign.nextVisitorIn=3.6;}
  for(const visitor of [...campaign.visitors]){
   if(visitor.phase==='approach'){
    const delta=visitor.target.clone().sub(visitor.group.position);delta.y=0;visitor.timer+=campaignDt;
    if(delta.length()>.18&&visitor.timer<3.2){
-    visitor.group.position.addScaledVector(delta.normalize(),campaignDt*1.85);visitor.group.rotation.y=Math.atan2(delta.x,delta.z);
+    visitor.group.position.addScaledVector(delta.normalize(),campaignDt*2.45);visitor.group.rotation.y=Math.atan2(delta.x,delta.z);
     const phase=clock.elapsedTime*8+visitor.group.position.x;
     const legs=visitor.group.userData.walkLegs as THREE.Group[],arms=visitor.group.userData.walkArms as THREE.Group[];
     legs?.forEach((leg,i)=>leg.rotation.x=Math.sin(phase+i*Math.PI)*.48);
     arms?.forEach((arm,i)=>arm.rotation.x=-Math.sin(phase+i*Math.PI)*.3);
    }else{
-    visitor.group.position.copy(visitor.target);visitor.phase='taste';visitor.timer=1.8;
+    visitor.group.position.copy(visitor.target);visitor.phase='taste';visitor.timer=1.35;
     drawSpeechBubble(visitor.bubble,'ممم! ريحة المحجوبة بنينة، نعطيها فرصة!');
    }
   }else if(visitor.phase==='taste'){
@@ -2515,7 +2515,7 @@ function updateTastingCampaign(dt:number){
   }else{
    const delta=visitor.target.clone().sub(visitor.group.position);delta.y=0;
    if(delta.length()>.18){
-    visitor.group.position.addScaledVector(delta.normalize(),campaignDt*2.0);visitor.group.rotation.y=Math.atan2(delta.x,delta.z);
+    visitor.group.position.addScaledVector(delta.normalize(),campaignDt*2.5);visitor.group.rotation.y=Math.atan2(delta.x,delta.z);
    }else{scene.remove(visitor.group);visitor.bubble.sprite.visible=false;campaign.visitors.splice(campaign.visitors.indexOf(visitor),1);}
   }
  }
