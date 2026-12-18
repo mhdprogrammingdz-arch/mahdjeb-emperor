@@ -2829,7 +2829,7 @@ if(new URLSearchParams(location.search).get('e2e')==='1'){
   startTestOrder:()=>{enteringShop=false;started=true;player.position.copy(shopEntryTarget);startScreen.classList.add('hidden');if(!customers.length)spawnCustomer();const customer=customers[0];if(customer){customer.group.position.copy(customer.target);customer.state='waiting';openOrderDialogue(customer);}},
   spawnTestQueueCustomer:()=>{spawnCustomer();refreshManagement();},
   spawnTestDirt:()=>{enteringShop=false;started=true;player.position.copy(shopEntryTarget);startScreen.classList.add('hidden');cleaningDirt.forEach(patch=>patch.visible=false);cleaningDirt[0].visible=true;staffMembers.filter(worker=>worker.role==='عامل النظافة').forEach(worker=>{worker.group.position.copy(cleanerTargets[0]).add(new THREE.Vector3(0,0,.35));worker.taskTimer=1;worker.taskLabel='يتجه إلى بقعة على الأرض';});refreshManagement();},
-  getCleaningDirtCount:()=>cleaningDirt.filter(patch=>patch.visible).length
+  getCleaningDirtCount:()=>cleaningDirt.filter(patch=>patch.visible).length,
    getCafeState:()=>({revenue:cafe.revenue,served:cafe.served,visits:cafe.visits,waiting:cafeVisitor?.state==='waiting',customer:cafeVisitor?.name??null}),
    spawnCafeTestCustomer:()=>{started=true;spawnCafeCustomer();if(cafeVisitor){cafeVisitor.group.position.copy(cafeVisitor.target);cafeVisitor.state='waiting';}},
    serveCafeTestOrder:()=>serveCafeCustomer()
