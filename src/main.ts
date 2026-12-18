@@ -1381,7 +1381,7 @@ function openPlazaBusinessPanel(business:PlazaBusiness){
  activePlazaBusiness=business;
  plazaBusinessPanel.querySelector<HTMLElement>('#plaza-business-kicker')!.textContent=business.id==='bakery'?'مخبزة الحومة · تموين طازج':'مقهى الساحة · استراحة الفريق';
  plazaBusinessPanel.querySelector<HTMLElement>('#plaza-business-title')!.textContent=business.name;
- plazaBusinessPanel.querySelector<HTMLElement>('#plaza-business-description')!.textContent=business.id==='bakery'?'الخباز يجهّز حزم سميد طازج للمحلات القريبة. كل حزمة تضيف 10 وحدات إلى مخزونك.':'استراحة قصيرة مع قهوة سخونة: تنشّطك وتعاون الفريق يسترجع المعنويات.';
+ plazaBusinessPanel.querySelector<HTMLElement>('#plaza-business-description')!.textContent=business.id==='bakery'?'الخباز يجهّز حزم سميد طازج للمحلات القريبة. كل حزمة تضيف 10 وحدات إلى مخزونك.' :'المقهى يخدم طوال اليوم: الزبائن يدخلون ويطلبون القهوة. استقبل طلبهم عند الكاونتر، وسجّل المبيعات واربح من كل فنجان.';
   plazaBusinessPanel.querySelector<HTMLElement>('#plaza-business-status')!.textContent=business.id==='bakery'?'رصيدك الحالي: '+money.toLocaleString('fr-FR')+' دج · المخزون: سميد '+ingredientStock.flour+' / زيت '+ingredientStock.oil:'رصيدك: '+money.toLocaleString('fr-FR')+' دج · مبيعات المقهى: '+cafe.revenue.toLocaleString('fr-FR')+' دج · طلبات: '+cafe.served+' · '+(cafeVisitor?.state==='waiting'?'زبون ينتظر عند الكاونتر':'لا يوجد زبون ينتظر');
  plazaBusinessPanel.querySelector<HTMLButtonElement>('#plaza-business-buy')!.textContent=business.id==='bakery'?'شراء 10 وحدات سميد · 150 دج':'قهوة للفريق · 60 دج';
  const bulkButton=plazaBusinessPanel.querySelector<HTMLButtonElement>('#plaza-business-bulk')!;
@@ -2144,7 +2144,7 @@ function serveCafeCustomer(){
  if(activePlazaBusiness?.id==='cafe')openPlazaBusinessPanel(activePlazaBusiness);
 }
 function spawnCafeCustomer(){
- if(!started||cafeVisitor)return;const look=customerLooks[Math.floor(Math.random()*customerLooks.length)],group=makeCustomer(look);
+ if(!started||cafeVisitor)return;const cafeShop=plazaBusinesses.find(item=>item.id==='cafe');if(cafeShop)cafeShop.doorOpen=true;const look=customerLooks[Math.floor(Math.random()*customerLooks.length)],group=makeCustomer(look);
  group.scale.setScalar(look.height*.94);group.position.set(11,0,108.2);group.rotation.y=Math.PI;scene.add(group);
  const names=['مراد','ياسين','سليم','أمين','نذير','كمال','ليلى','سميرة'],name=names[cafeCustomerSequence++%names.length];
  cafeVisitor={group,target:new THREE.Vector3(11+(Math.random()-.5)*.5,0,104.3),state:'arriving',wait:42,name};cafe.visits++;
@@ -2352,7 +2352,7 @@ function updateStations(){
  const nearbyBusiness=plazaBusinesses.find(business=>player.position.distanceTo(business.doorPosition)<2.9||(business.doorOpen&&player.position.distanceTo(business.counterPosition)<3.2));
  if(nearbyBusiness){
   const atCounter=player.position.distanceTo(nearbyBusiness.counterPosition)<3.2;
-  promptEl.textContent=atCounter?'اضغط E للتعامل مع '+nearbyBusiness.name:nearbyBusiness.doorOpen?'الباب مفتوح · ادخل إلى '+nearbyBusiness.name:'اضغط E لفتح باب '+nearbyBusiness.name;
+  promptEl.textContent=atCounter?(nearbyBusiness.id==='cafe'&&cafeVisitor?.state==='waiting'?'☕ '+cafeVisitor.name+' ينتظر طلبه · اضغط E لخدمته':'اضغط E للتعامل مع '+nearbyBusiness.name):nearbyBusiness.doorOpen?'الباب مفتوح · ادخل إلى '+nearbyBusiness.name:'اضغط E لفتح باب '+nearbyBusiness.name;
   promptEl.classList.remove('hidden');return;
  }
  if(player.position.distanceTo(tastingStandPosition)<3.2){promptEl.textContent=tastingCampaign?'🎪 حملة التذوق نشطة · '+tastingCampaign.served+'/3 زوار':'اضغط E لبدء حملة تذوق الحومة · 120 دج + 3 عينات';promptEl.classList.remove('hidden');return;}
