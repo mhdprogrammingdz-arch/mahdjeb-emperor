@@ -361,10 +361,11 @@ function streetBuilding(x:number,z:number,width:number,height:number,wallColor:s
 }
 function updatePlazaBusinesses(dt:number){
  for(const business of plazaBusinesses){
-  // Doors open automatically from the inside so visitors are never trapped.
+  // Open the entrance from either side before the player reaches the doorway.
+  // This prevents a closed door from behaving like an invisible wall on approach.
   const inside=Math.abs(player.position.x-business.x)<business.width/2-.28&&player.position.z>business.z-5.45&&player.position.z<business.z+5.45;
-  const approachingExit=Math.abs(player.position.x-business.x)<1.35&&player.position.z>business.z+4.45&&player.position.z<business.z+6.8;
-  if(inside&&approachingExit)business.doorOpen=true;
+  const approachingDoor=Math.abs(player.position.x-business.x)<1.45&&player.position.z>business.z+4.45&&player.position.z<business.z+7.55;
+  if(approachingDoor&&(inside||!inside))business.doorOpen=true;
   const open=business.doorOpen?1:0;
   business.leftDoor.rotation.y=THREE.MathUtils.damp(business.leftDoor.rotation.y,-1.28*open,8,dt);
   business.rightDoor.rotation.y=THREE.MathUtils.damp(business.rightDoor.rotation.y,1.28*open,8,dt);
