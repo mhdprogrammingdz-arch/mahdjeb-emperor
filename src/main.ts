@@ -361,6 +361,10 @@ function streetBuilding(x:number,z:number,width:number,height:number,wallColor:s
 }
 function updatePlazaBusinesses(dt:number){
  for(const business of plazaBusinesses){
+  // Doors open automatically from the inside so visitors are never trapped.
+  const inside=Math.abs(player.position.x-business.x)<business.width/2-.28&&player.position.z>business.z-5.45&&player.position.z<business.z+5.45;
+  const approachingExit=Math.abs(player.position.x-business.x)<1.35&&player.position.z>business.z+4.45&&player.position.z<business.z+6.8;
+  if(inside&&approachingExit)business.doorOpen=true;
   const open=business.doorOpen?1:0;
   business.leftDoor.rotation.y=THREE.MathUtils.damp(business.leftDoor.rotation.y,-1.28*open,8,dt);
   business.rightDoor.rotation.y=THREE.MathUtils.damp(business.rightDoor.rotation.y,1.28*open,8,dt);
@@ -645,7 +649,7 @@ for(const panel of [doorLeft,doorRight]){
 const entranceSignCanvas=document.createElement('canvas');entranceSignCanvas.width=512;entranceSignCanvas.height=128;
 const entranceCtx=entranceSignCanvas.getContext('2d')!;
 entranceCtx.fillStyle='#3b2416';entranceCtx.fillRect(0,0,512,128);
-entranceCtx.fillStyle='#ffe0a0';entranceCtx.font='bold 54px Cairo,sans-serif';entranceCtx.textAlign='center';entranceCtx.fillText('محل المحاجب',256,82);
+entranceCtx.fillStyle='#ffe0a0';entranceCtx.font='bold 54px Cairo,sans-serif';entranceCtx.textAlign='center';entranceCtx.fillText('محل المحاجب',256,58);entranceCtx.font='bold 25px Cairo,sans-serif';entranceCtx.fillText('المدخل والخروج من هنا  ↔',256,105);
 const entranceSignTexture=new THREE.CanvasTexture(entranceSignCanvas);entranceSignTexture.colorSpace=THREE.SRGBColorSpace;
 const entranceSign=new THREE.Mesh(new THREE.PlaneGeometry(3.4,.8),new THREE.MeshBasicMaterial({map:entranceSignTexture}));
 entranceSign.position.set(0,3.45,10.48);scene.add(entranceSign);
@@ -2175,7 +2179,7 @@ function interact(){
  if(atBusinessDoor&&!atBusinessDoor.doorOpen){atBusinessDoor.doorOpen=true;showToast('فتحت باب '+atBusinessDoor.name+'، ادخل وتوجّه إلى طاولة الخدمة.');return;}
  const atBusinessCounter=plazaBusinesses.find(business=>business.doorOpen&&player.position.distanceTo(business.counterPosition)<2.8);
  if(atBusinessCounter){openPlazaBusinessPanel(atBusinessCounter);return;}
- if(atBusinessDoor?.doorOpen){showToast('الباب مفتوح؛ ادخل إلى الداخل للتعامل مع صاحب المحل.');return;}
+ if(atBusinessDoor?.doorOpen){const inside=Math.abs(player.position.x-atBusinessDoor.x)<atBusinessDoor.width/2&&player.position.z<atBusinessDoor.z+5.45;if(inside){showToast('🚪 باب الخروج مفتوح! تابع المشي إلى الأمام للخروج إلى الحومة.');}else showToast('الباب مفتوح؛ ادخل إلى الداخل للتعامل مع صاحب المحل.');return;}
  if(player.position.distanceTo(tastingStandPosition)<3.2){startTastingCampaign();return;}
  if(player.position.distanceTo(marketLocation)<3.8){
   Object.keys(marketCart).forEach(id=>marketCart[id as IngredientId]=0);
@@ -2203,13 +2207,13 @@ window.addEventListener('keydown',e=>{
  const key=e.key.toLowerCase();
  if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' '].includes(key))e.preventDefault();
  keys.add(key);
- if(key==='e'&&started&&paymentPanel.classList.contains('hidden'))interact();
+ if((key==='e'||key==='f')&&started&&paymentPanel.classList.contains('hidden'))interact();
 });
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 // Touch D-pad for walking around the neighborhood on phones.
 const streetControls=document.createElement('div');
 streetControls.id='street-controls';
-streetControls.innerHTML='<button data-move="w" aria-label="إلى الأمام">▲</button><div><button data-move="a" aria-label="يسار">◀</button><button data-move="s" aria-label="إلى الخلف">▼</button><button data-move="d" aria-label="يمين">▶</button></div><small>التجول · E للتفاعل</small>';
+streetControls.innerHTML='<button data-move="w" aria-label="إلى الأمام">▲</button><div><button data-move="a" aria-label="يسار">◀</button><button data-move="s" aria-label="إلى الخلف">▼</button><button data-move="d" aria-label="يمين">▶</button></div><button data-move="shift" class="street-run" aria-label="الركض">🏃 ركض</button><small>اسحب الكاميرا للنظر · اقترب من الباب للخروج تلقائياً</small>';
 app.append(streetControls);
 streetControls.querySelectorAll<HTMLButtonElement>('[data-move]').forEach(button=>{
  const key=button.dataset.move!,release=()=>keys.delete(key);
@@ -2262,11 +2266,13 @@ function updatePlayer(dt:number){
   if(forwardInput||sideInput){
    walking=true;
    const direction=new THREE.Vector3(sideInput,0,forwardInput).normalize();
-   const speed=(keys.has('shift')?5.6:3.8)*(playerCoffeeBoost>0?1.18:1);
+   const speed=(keys.has('shift')?5.8:4.1)*(playerCoffeeBoost>0?1.18:1);
    const nextPosition=player.position.clone().addScaledVector(direction,dt*speed);
    nextPosition.x=THREE.MathUtils.clamp(nextPosition.x,-12.4,12.4);
    nextPosition.z=THREE.MathUtils.clamp(nextPosition.z,-8.4,109.5);
-   if(canMoveThroughPlazaBusiness(player.position,nextPosition))player.position.copy(nextPosition);
+   // The main shop entrance is also a two-way exit; open it as the player approaches.
+  if(Math.abs(nextPosition.x)<2.65&&nextPosition.z>8.9&&nextPosition.z<12.8)doorOpen=1;
+  if(canMoveThroughPlazaBusiness(player.position,nextPosition))player.position.copy(nextPosition);
    player.rotation.y=Math.atan2(direction.x,-direction.z);
    const walk=clock.elapsedTime*10;
    legs.forEach((leg,i)=>leg.rotation.x=Math.sin(walk+i*Math.PI)*.62);
@@ -2362,7 +2368,8 @@ function updateStations(){
  const nearbyBusiness=plazaBusinesses.find(business=>player.position.distanceTo(business.doorPosition)<2.9||(business.doorOpen&&player.position.distanceTo(business.counterPosition)<3.2));
  if(nearbyBusiness){
   const atCounter=player.position.distanceTo(nearbyBusiness.counterPosition)<3.2;
-  promptEl.textContent=atCounter?(nearbyBusiness.id==='cafe'&&cafeVisitor?.state==='waiting'?'☕ '+cafeVisitor.name+' ينتظر طلبه · اضغط E لخدمته':'اضغط E للتعامل مع '+nearbyBusiness.name):nearbyBusiness.doorOpen?'الباب مفتوح · ادخل إلى '+nearbyBusiness.name:'اضغط E لفتح باب '+nearbyBusiness.name;
+  const inside=Math.abs(player.position.x-nearbyBusiness.x)<nearbyBusiness.width/2&&player.position.z<nearbyBusiness.z+5.45;
+  promptEl.textContent=atCounter?(nearbyBusiness.id==='cafe'&&cafeVisitor?.state==='waiting'?'☕ '+cafeVisitor.name+' ينتظر طلبه · اضغط E لخدمته':'اضغط E للتعامل مع '+nearbyBusiness.name):nearbyBusiness.doorOpen?(inside?'🚪 مخرج '+nearbyBusiness.name+' مفتوح · واصل المشي للخروج':'الباب مفتوح · ادخل إلى '+nearbyBusiness.name):'اضغط E لفتح باب '+nearbyBusiness.name;
   promptEl.classList.remove('hidden');return;
  }
  if(player.position.distanceTo(tastingStandPosition)<3.2){promptEl.textContent=tastingCampaign?'🎪 حملة التذوق نشطة · '+tastingCampaign.served+'/3 زوار':'اضغط E لبدء حملة تذوق الحومة · 120 دج + 3 عينات';promptEl.classList.remove('hidden');return;}
