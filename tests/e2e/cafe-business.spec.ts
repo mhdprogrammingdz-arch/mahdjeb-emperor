@@ -18,5 +18,9 @@ test('plaza cafe receives a walk-in customer and records a profitable coffee sal
   await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getCafeState().served)).toBe(1);
   await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getCafeState().revenue)).toBe(140);
   await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().money)).toBe(before + 110);
+  const beforeUpgrade = await page.evaluate(() => (window as any).__mahdjebE2E.getState().money);
+  await page.evaluate(() => (window as any).__mahdjebE2E.upgradeCafeTest());
+  await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getCafeState().level)).toBe(2);
+  await expect.poll(() => page.evaluate(() => (window as any).__mahdjebE2E.getState().money)).toBe(beforeUpgrade - 900);
   expect(pageErrors, 'The cafe service should not throw browser errors').toEqual([]);
 });

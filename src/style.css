@@ -676,3 +676,5 @@ button{margin:8px 0;padding:10px 20px;font-size:13px}
 
 /* Live cafe counter service */
 .cafe-serve-order{width:100%;margin:0;padding:13px;border:1px solid #a7d7b1;background:linear-gradient(130deg,#286343,#43875a);color:#f1fff1;font-weight:900}.cafe-serve-order:disabled{opacity:.45;cursor:not-allowed}
+
+.cafe-upgrade{width:100%;margin:0;padding:13px;border:1px solid #e7c777;background:linear-gradient(130deg,#765326,#c18b42);color:#fff4d8;font-weight:900}.cafe-upgrade:disabled{opacity:.48;cursor:not-allowed}
