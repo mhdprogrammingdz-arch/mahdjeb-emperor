@@ -673,3 +673,6 @@ button{margin:8px 0;padding:10px 20px;font-size:13px}
 #plaza-business-close{margin:0;padding:4px 13px;background:#ffffff16;color:#fff0d1;border:1px solid #ffffff26;font-size:22px}
 .plaza-business-shell small{color:#b7c7b5;font-size:10px;line-height:1.7}
 @media(max-width:600px){.plaza-business-shell{padding:18px}.plaza-business-shell h2{font-size:21px}}
+
+/* Live cafe counter service */
+.cafe-serve-order{width:100%;margin:0;padding:13px;border:1px solid #a7d7b1;background:linear-gradient(130deg,#286343,#43875a);color:#f1fff1;font-weight:900}.cafe-serve-order:disabled{opacity:.45;cursor:not-allowed}

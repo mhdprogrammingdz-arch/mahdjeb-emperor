@@ -265,6 +265,8 @@ function streetSign(x:number,y:number,z:number,label:string,color:string){
  signMesh.position.set(x,y,z);scene.add(signMesh);
 }
 type PlazaBusinessId='bakery'|'cafe';
+type CafeState={revenue:number;served:number;visits:number;nextCustomerIn:number};
+type CafeVisitor={group:THREE.Group;target:THREE.Vector3;state:'arriving'|'waiting'|'leaving';wait:number;name:string};
 type PlazaBusiness={id:PlazaBusinessId;name:string;x:number;z:number;width:number;doorPosition:THREE.Vector3;counterPosition:THREE.Vector3;doorOpen:boolean;leftDoor:THREE.Group;rightDoor:THREE.Group};
 const plazaBusinesses:PlazaBusiness[]=[];
 function streetBuilding(x:number,z:number,width:number,height:number,wallColor:string,signText:string,signColor:string,businessId?:PlazaBusinessId){
@@ -940,7 +942,7 @@ const urbanMunicipalities=new Set(['تلمسان','الرمشي','الغزوات
 const municipalityInfo=(name:string):MunicipalityInfo=>({name,zone:coastalMunicipalities.has(name)?'coastal':mountainMunicipalities.has(name)?'mountain':urbanMunicipalities.has(name)?'urban':'plain',feature:coastalMunicipalities.has(name)?'واجهة ساحلية وهواء البحر':mountainMunicipalities.has(name)?'مرتفعات خضراء وطرقات جبلية':urbanMunicipalities.has(name)?'شوارع تجارية ومبانٍ حضرية':'سهول وبساتين وبيوت ريفية'});type DeliveryDriver={id:number;name:string;level:number;deliveries:number;earnings:number;bike:boolean};type DeliveryState={bikeOwned:boolean;drivers:DeliveryDriver[];selectedDriverId:number;activeDriverId:number;pending:DeliveryJob|null;active:DeliveryJob|null;timeLeft:number;tripDuration?:number;nextIn:number;completed:number;revenue:number;selectedMunicipality?:string};
 type DailyMissionId='market'|'cleanup'|'parcel';
 type DailyMissionState={day:number;completed:DailyMissionId[];activeId:DailyMissionId|null;flourBought:number;oilBought:number;litterCollected:number;parcelPicked:boolean};
-type SavedGame={money:number;reputation:number;completed:number;xp:number;level:number;ingredientStock:Record<IngredientId,number>;equipmentLevel:number;helperLevel:number;dailyMissions?:Partial<DailyMissionState>;worldDay?:number;worldDayElapsed?:number;worldWeather?:'clear'|'cloudy'|'rain';shopUpgrades?:string[];staff?:{name:string;role:string;morale:number;fatigue?:number;experience?:number;isSupervisor?:boolean;shiftElapsed?:number;shiftBreaks?:number}[];customerProfiles?:Record<string,CustomerProfile>;finance?:Partial<FinanceLedger>;branch?:Partial<BranchState>;empireBranches?:Partial<EmpireBranch>[];competition?:Partial<CompetitionState>;brand?:Partial<BrandState>;delivery?:Partial<DeliveryState>};
+type SavedGame={money:number;reputation:number;completed:number;xp:number;level:number;ingredientStock:Record<IngredientId,number>;equipmentLevel:number;helperLevel:number;dailyMissions?:Partial<DailyMissionState>;worldDay?:number;worldDayElapsed?:number;worldWeather?:'clear'|'cloudy'|'rain';shopUpgrades?:string[];staff?:{name:string;role:string;morale:number;fatigue?:number;experience?:number;isSupervisor?:boolean;shiftElapsed?:number;shiftBreaks?:number}[];customerProfiles?:Record<string,CustomerProfile>;finance?:Partial<FinanceLedger>;branch?:Partial<BranchState>;empireBranches?:Partial<EmpireBranch>[];competition?:Partial<CompetitionState>;brand?:Partial<BrandState>;delivery?:Partial<DeliveryState>;cafe?:Partial<CafeState>};
 function readSavedGame():Partial<SavedGame>{try{const raw=localStorage.getItem(SAVE_KEY);if(!raw)return {};const value=JSON.parse(raw) as Partial<SavedGame>;return value&&typeof value==='object'?value:{};}catch{return {};}}
 const savedGame=readSavedGame();
 let worldDay=Math.max(1,Math.min(9999,validNumber(savedGame.worldDay,1,1,9999)));
@@ -1013,6 +1015,8 @@ const competition:CompetitionState={
 const brand:BrandState={name:typeof savedGame.brand?.name==='string'&&savedGame.brand.name.trim().length>=2?savedGame.brand.name.trim().slice(0,28):'محاجب الإمبراطور',slogan:typeof savedGame.brand?.slogan==='string'&&savedGame.brand.slogan.trim().length>=2?savedGame.brand.slogan.trim().slice(0,56):'الذوق اللي يجمع الحومة',awareness:validNumber(savedGame.brand?.awareness,0,0,100000),requests:validNumber(savedGame.brand?.requests,0,0,10000000),sales:validNumber(savedGame.brand?.sales,0,0,10000000),referrals:validNumber(savedGame.brand?.referrals,0,0,10000000),campaignTime:typeof savedGame.brand?.campaignTime==='number'?Math.max(0,Math.min(240,savedGame.brand.campaignTime)):0};
 const deliveryDrivers:DeliveryDriver[]=Array.isArray(savedGame.delivery?.drivers)?savedGame.delivery!.drivers!.filter((d):d is DeliveryDriver=>!!d&&typeof d==='object'&&typeof d.id==='number'&&typeof d.name==='string').slice(0,4).map(d=>({id:validNumber(d.id,1,1,99999),name:d.name.slice(0,32),level:validNumber(d.level,1,1,3),deliveries:validNumber(d.deliveries,0,0,1000000),earnings:validNumber(d.earnings,0,0,1000000000),bike:d.bike===true})):savedGame.delivery?.bikeOwned?[{id:1,name:'السائق الرئيسي',level:1,deliveries:0,earnings:0,bike:true}]:[];
 const delivery:DeliveryState={bikeOwned:deliveryDrivers.some(d=>d.bike),drivers:deliveryDrivers,selectedDriverId:validNumber(savedGame.delivery?.selectedDriverId,deliveryDrivers[0]?.id??0,0,99999),activeDriverId:validNumber(savedGame.delivery?.activeDriverId,deliveryDrivers[0]?.id??0,0,99999),pending:savedGame.delivery?.pending&&typeof savedGame.delivery.pending==='object'?savedGame.delivery.pending:null,active:savedGame.delivery?.active&&typeof savedGame.delivery.active==='object'?savedGame.delivery.active:null,timeLeft:validNumber(savedGame.delivery?.timeLeft,0,0,300),tripDuration:validNumber(savedGame.delivery?.tripDuration,0,0,300),nextIn:validNumber(savedGame.delivery?.nextIn,105,0,300),completed:validNumber(savedGame.delivery?.completed,0,0,1000000),revenue:validNumber(savedGame.delivery?.revenue,0,0,1000000000),selectedMunicipality:typeof savedGame.delivery?.selectedMunicipality==='string'&&tlemcenMunicipalities.includes(savedGame.delivery.selectedMunicipality as typeof tlemcenMunicipalities[number])?savedGame.delivery.selectedMunicipality:''};
+const cafe:CafeState={revenue:validNumber(savedGame.cafe?.revenue,0,0,1000000000),served:validNumber(savedGame.cafe?.served,0,0,1000000),visits:validNumber(savedGame.cafe?.visits,0,0,1000000),nextCustomerIn:typeof savedGame.cafe?.nextCustomerIn==='number'?Math.max(8,Math.min(110,savedGame.cafe.nextCustomerIn)):38};
+let cafeVisitor:CafeVisitor|null=null;let cafeCustomerSequence=0;let cafeCustomerTimer=0;
 if(delivery.active&&!delivery.tripDuration)delivery.tripDuration=Math.max(1,delivery.timeLeft);
 if(delivery.active&&delivery.timeLeft<=0)courierHandoffTime=3.2;
 const empireBranches:EmpireBranch[]=empireBranchDefaults.map(defaults=>{
@@ -1370,7 +1374,7 @@ marketClose.addEventListener('click',()=>{marketPanel.classList.add('hidden');or
 
 const plazaBusinessPanel=document.createElement('section');
 plazaBusinessPanel.id='plaza-business-panel';plazaBusinessPanel.className='hidden';
-plazaBusinessPanel.innerHTML='<div class="plaza-business-shell"><header><div><span id="plaza-business-kicker">خدمات الحومة</span><h2 id="plaza-business-title">متجر الحومة</h2></div><button id="plaza-business-close" type="button" aria-label="إغلاق">×</button></header><p id="plaza-business-description"></p><div id="plaza-business-status"></div><button id="plaza-business-buy" type="button">شراء</button><button id="plaza-business-bulk" type="button">تموين بالجملة</button><small id="plaza-business-footnote">تتحدث الأسعار والخدمات حسب رصيد المحل.</small></div>';
+plazaBusinessPanel.innerHTML='<div class="plaza-business-shell"><header><div><span id="plaza-business-kicker">خدمات الحومة</span><h2 id="plaza-business-title">متجر الحومة</h2></div><button id="plaza-business-close" type="button" aria-label="إغلاق">×</button></header><p id="plaza-business-description"></p><div id="plaza-business-status"></div><button id="plaza-business-buy" type="button">شراء</button><button id="plaza-business-bulk" type="button">تموين بالجملة</button><button id="cafe-serve-order" type="button" class="cafe-serve-order" hidden>تقديم طلب الزبون · 140 دج</button><small id="plaza-business-footnote">تتحدث الأسعار والخدمات حسب رصيد المحل.</small></div>';
 app.append(plazaBusinessPanel);
 let activePlazaBusiness:PlazaBusiness|null=null;
 function openPlazaBusinessPanel(business:PlazaBusiness){
@@ -1378,15 +1382,17 @@ function openPlazaBusinessPanel(business:PlazaBusiness){
  plazaBusinessPanel.querySelector<HTMLElement>('#plaza-business-kicker')!.textContent=business.id==='bakery'?'مخبزة الحومة · تموين طازج':'مقهى الساحة · استراحة الفريق';
  plazaBusinessPanel.querySelector<HTMLElement>('#plaza-business-title')!.textContent=business.name;
  plazaBusinessPanel.querySelector<HTMLElement>('#plaza-business-description')!.textContent=business.id==='bakery'?'الخباز يجهّز حزم سميد طازج للمحلات القريبة. كل حزمة تضيف 10 وحدات إلى مخزونك.':'استراحة قصيرة مع قهوة سخونة: تنشّطك وتعاون الفريق يسترجع المعنويات.';
- plazaBusinessPanel.querySelector<HTMLElement>('#plaza-business-status')!.textContent='رصيدك الحالي: '+money.toLocaleString('fr-FR')+' دج'+(business.id==='bakery'?' · المخزون: سميد '+ingredientStock.flour+' / زيت '+ingredientStock.oil:'');
+  plazaBusinessPanel.querySelector<HTMLElement>('#plaza-business-status')!.textContent=business.id==='bakery'?'رصيدك الحالي: '+money.toLocaleString('fr-FR')+' دج · المخزون: سميد '+ingredientStock.flour+' / زيت '+ingredientStock.oil:'رصيدك: '+money.toLocaleString('fr-FR')+' دج · مبيعات المقهى: '+cafe.revenue.toLocaleString('fr-FR')+' دج · طلبات: '+cafe.served+' · '+(cafeVisitor?.state==='waiting'?'زبون ينتظر عند الكاونتر':'لا يوجد زبون ينتظر');
  plazaBusinessPanel.querySelector<HTMLButtonElement>('#plaza-business-buy')!.textContent=business.id==='bakery'?'شراء 10 وحدات سميد · 150 دج':'قهوة للفريق · 60 دج';
  const bulkButton=plazaBusinessPanel.querySelector<HTMLButtonElement>('#plaza-business-bulk')!;
  bulkButton.hidden=business.id!=='bakery';
  bulkButton.textContent='تموين بالجملة: سميد + زيت · 240 دج (توفير 20 دج)';
  bulkButton.disabled=money<240;
+  const cafeServeButton=plazaBusinessPanel.querySelector<HTMLButtonElement>('#cafe-serve-order')!;cafeServeButton.hidden=business.id!=='cafe';cafeServeButton.disabled=business.id==='cafe'&&cafeVisitor?.state!=='waiting';cafeServeButton.textContent=cafeVisitor?.state==='waiting'?'تقديم طلب الزبون · 140 دج':'لا يوجد طلب جاهز حالياً';
  plazaBusinessPanel.classList.remove('hidden');orbit.enabled=false;
 }
 plazaBusinessPanel.querySelector<HTMLButtonElement>('#plaza-business-close')!.addEventListener('click',()=>{plazaBusinessPanel.classList.add('hidden');activePlazaBusiness=null;orbit.enabled=true;});
+plazaBusinessPanel.querySelector<HTMLButtonElement>('#cafe-serve-order')!.addEventListener('click',()=>serveCafeCustomer());
 plazaBusinessPanel.querySelector<HTMLButtonElement>('#plaza-business-bulk')!.addEventListener('click',()=>{
  const business=activePlazaBusiness;if(!business||business.id!=='bakery')return;
  const cost=240;if(money<cost){showToast('رصيد المحل غير كافٍ لشراء حزمة التموين بالجملة.');return;}
@@ -1631,7 +1637,7 @@ const clock=new THREE.Clock();
 const desiredCamera=new THREE.Vector3();
 
 function saveGameState(){
- try{const data:SavedGame={money,reputation,completed,xp,level:playerLevel,ingredientStock,equipmentLevel,helperLevel,dailyMissions:{...dailyMissions,completed:[...dailyMissions.completed]},worldDay,worldDayElapsed,worldWeather,shopUpgrades:[...purchasedShopUpgrades],staff:staffMembers.map(worker=>({name:worker.name,role:worker.role,morale:worker.morale,fatigue:worker.fatigue,experience:worker.experience,isSupervisor:worker.isSupervisor,shiftElapsed:worker.shiftElapsed,shiftBreaks:worker.shiftBreaks})),customerProfiles,finance,branch,empireBranches,competition,brand,delivery};localStorage.setItem(SAVE_KEY,JSON.stringify(data));localStorage.setItem(DAILY_MISSIONS_KEY,JSON.stringify(dailyMissions));}catch{showToast('تعذر حفظ التقدم على هذا الجهاز.');}
+ try{const data:SavedGame={money,reputation,completed,xp,level:playerLevel,ingredientStock,equipmentLevel,helperLevel,dailyMissions:{...dailyMissions,completed:[...dailyMissions.completed]},worldDay,worldDayElapsed,worldWeather,shopUpgrades:[...purchasedShopUpgrades],staff:staffMembers.map(worker=>({name:worker.name,role:worker.role,morale:worker.morale,fatigue:worker.fatigue,experience:worker.experience,isSupervisor:worker.isSupervisor,shiftElapsed:worker.shiftElapsed,shiftBreaks:worker.shiftBreaks})),customerProfiles,finance,branch,empireBranches,competition,brand,delivery,cafe};localStorage.setItem(SAVE_KEY,JSON.stringify(data));localStorage.setItem(DAILY_MISSIONS_KEY,JSON.stringify(dailyMissions));}catch{showToast('تعذر حفظ التقدم على هذا الجهاز.');}
 }
 function renderProgressCard(){
  let card=document.querySelector<HTMLElement>('#progress-card');
@@ -2130,6 +2136,29 @@ function stationAction(_station:StationData){
  showToast('الطاهي يتكفل بالتحضير والطهي تلقائياً.');
 }
 function interact(){
+function serveCafeCustomer(){
+ if(!cafeVisitor||cafeVisitor.state!=='waiting'){showToast('ماكان حتى زبون ينتظر حالياً.');return;}
+ const gross=140,supplyCost=30;money+=gross-supplyCost;cafe.revenue+=gross;cafe.served++;
+ recordFinance('income','sales','بيع قهوة في مقهى الساحة',gross);recordFinance('expense','supplies','مواد تحضير قهوة المقهى',supplyCost);
+ cafeVisitor.state='leaving';cafeVisitor.target.set(11,0,108.4);cafeVisitor.wait=0;saveGameState();updateHud();
+ showToast('خدمت الزبون! دخل المقهى +140 دج · تكلفة المواد 30 دج · الصافي 110 دج.');
+ if(activePlazaBusiness?.id==='cafe')openPlazaBusinessPanel(activePlazaBusiness);
+}
+function spawnCafeCustomer(){
+ if(!started||cafeVisitor)return;const look=customerLooks[Math.floor(Math.random()*customerLooks.length)],group=makeCustomer(look);
+ group.scale.setScalar(look.height*.94);group.position.set(11,0,108.2);group.rotation.y=Math.PI;scene.add(group);
+ const names=['مراد','ياسين','سليم','أمين','نذير','كمال','ليلى','سميرة'],name=names[cafeCustomerSequence++%names.length];
+ cafeVisitor={group,target:new THREE.Vector3(11+(Math.random()-.5)*.5,0,104.3),state:'arriving',wait:42,name};cafe.visits++;
+ const bubble=createSpeechBubble(group);drawSpeechBubble(bubble,'السلام عليكم، عطيني قهوة سخونة من فضلك.');saveGameState();
+}
+function updateCafeBusiness(dt:number){
+ if(!started)return;if(!cafeVisitor){cafeCustomerTimer+=dt;if(cafeCustomerTimer>=cafe.nextCustomerIn){cafeCustomerTimer=0;spawnCafeCustomer();cafe.nextCustomerIn=48+Math.random()*34;saveGameState();}return;}
+ const visitor=cafeVisitor,dx=visitor.target.x-visitor.group.position.x,dz=visitor.target.z-visitor.group.position.z,dist=Math.hypot(dx,dz);
+ if(dist>.12){const step=Math.min(dist,dt*1.35);visitor.group.position.x+=dx/dist*step;visitor.group.position.z+=dz/dist*step;visitor.group.rotation.y=Math.atan2(dx,dz);const legs=visitor.group.userData.walkLegs as THREE.Group[]|undefined;legs?.forEach((leg,i)=>leg.rotation.x=Math.sin(clock.elapsedTime*8+i*Math.PI)*.38);}
+ else if(visitor.state==='arriving'){visitor.state='waiting';visitor.wait=42;visitor.group.rotation.y=Math.PI;}
+ else if(visitor.state==='waiting'){visitor.wait-=dt;if(visitor.wait<=0){visitor.state='leaving';visitor.target.set(11,0,108.4);drawSpeechBubble(createSpeechBubble(visitor.group),'نرجع وقت آخر، صحا.');}}
+ else if(visitor.group.position.distanceTo(visitor.target)<.35){scene.remove(visitor.group);cafeVisitor=null;cafeCustomerTimer=0;}
+}
  if(!dialoguePanel.classList.contains('hidden')||!paymentPanel.classList.contains('hidden')||!marketPanel.classList.contains('hidden')||!branchPanel.classList.contains('hidden')||!plazaBusinessPanel.classList.contains('hidden'))return;
  if(handleDailyMissionInteraction())return;
  const atBusinessDoor=plazaBusinesses.find(business=>player.position.distanceTo(business.doorPosition)<2.55);
@@ -2755,7 +2784,7 @@ function animate(){
  requestAnimationFrame(animate);
  const dt=Math.min(clock.getDelta(),.1);
  if(started){marketTimer-=dt;if(marketTimer<=0){marketTimer=90;updateMarketPrices();}}updateWorldEnvironment(dt);updateNeighborhoodEvent(dt);
- updatePlayer(dt);updateCamera(dt);updateStreetLife(dt);updatePlazaBusinesses(dt);updatePlazaResidents(dt);updateTastingCampaign(dt);updateCustomers(dt);updateHiring(dt);updateStaffTasks(dt);updatePayroll(dt);updateDelivery(dt);updateCourierVisual(dt);updateBranchEconomy(dt);updateCompetition(dt);updateBrand(dt);updateStations();updateServingHandoff(dt);updateCookingSteam(dt);updateCookingOil(dt);updateSpeechBubbles();
+ updatePlayer(dt);updateCamera(dt);updateStreetLife(dt);updatePlazaBusinesses(dt);updateCafeBusiness(dt);updatePlazaResidents(dt);updateTastingCampaign(dt);updateCustomers(dt);updateHiring(dt);updateStaffTasks(dt);updatePayroll(dt);updateDelivery(dt);updateCourierVisual(dt);updateBranchEconomy(dt);updateCompetition(dt);updateBrand(dt);updateStations();updateServingHandoff(dt);updateCookingSteam(dt);updateCookingOil(dt);updateSpeechBubbles();
  if(cookingTime>0){
   cookingElapsed+=dt;cookingTime-=dt;updateDoughAppearance(cookingElapsed/Math.max(.1,cookingElapsed+cookingTime));
   if(!cookingFlipDone&&cookingElapsed>=Math.max(1.2,(6.2-equipmentLevel*.3-staffMembers.length*.25)*.48)){cookingFlipDone=true;doughFlipActive=true;doughFlipProgress=0;chefSpatula.visible=true;updateDoughAppearance(cookingElapsed/Math.max(.1,cookingElapsed+cookingTime));arms[0].rotation.x=-1.55;arms[0].rotation.z=-.42;arms[1].rotation.x=-1.45;arms[1].rotation.z=.3;updateCookingHud('يرفع الطاهي المحجوبة بالملعقة ويقلبها في الهواء...');}
@@ -2801,6 +2830,9 @@ if(new URLSearchParams(location.search).get('e2e')==='1'){
   spawnTestQueueCustomer:()=>{spawnCustomer();refreshManagement();},
   spawnTestDirt:()=>{enteringShop=false;started=true;player.position.copy(shopEntryTarget);startScreen.classList.add('hidden');cleaningDirt.forEach(patch=>patch.visible=false);cleaningDirt[0].visible=true;staffMembers.filter(worker=>worker.role==='عامل النظافة').forEach(worker=>{worker.group.position.copy(cleanerTargets[0]).add(new THREE.Vector3(0,0,.35));worker.taskTimer=1;worker.taskLabel='يتجه إلى بقعة على الأرض';});refreshManagement();},
   getCleaningDirtCount:()=>cleaningDirt.filter(patch=>patch.visible).length
+   getCafeState:()=>({revenue:cafe.revenue,served:cafe.served,visits:cafe.visits,waiting:cafeVisitor?.state==='waiting',customer:cafeVisitor?.name??null}),
+   spawnCafeTestCustomer:()=>{started=true;spawnCafeCustomer();if(cafeVisitor){cafeVisitor.group.position.copy(cafeVisitor.target);cafeVisitor.state='waiting';}},
+   serveCafeTestOrder:()=>serveCafeCustomer()
  };
 }
 animate();
