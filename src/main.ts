@@ -363,7 +363,9 @@ function updatePlazaBusinesses(dt:number){
  for(const business of plazaBusinesses){
   // Doors open from either side and stay open while the player is crossing.
   const approachingDoor=Math.abs(player.position.x-business.x)<1.8&&player.position.z>business.z+4.3&&player.position.z<business.z+7.8;
-  if(approachingDoor){
+  // Never close the entrance while the player is still inside the shop: doing so can trap them behind the collision gate.
+  const playerInsideShop=Math.abs(player.position.x-business.x)<business.width/2-.28&&player.position.z>business.z-5.45&&player.position.z<business.z+5.45;
+  if(approachingDoor||playerInsideShop){
    business.doorOpen=true;
    business.doorCloseTimer=5.5;
   }else if(business.doorCloseTimer>0){
