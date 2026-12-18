@@ -267,7 +267,7 @@ function streetSign(x:number,y:number,z:number,label:string,color:string){
 type PlazaBusinessId='bakery'|'cafe';
 type CafeState={revenue:number;costs:number;served:number;visits:number;level:number;nextCustomerIn:number};
 type CafeVisitor={group:THREE.Group;target:THREE.Vector3;state:'arriving'|'waiting'|'leaving';wait:number;name:string;orderName:string;price:number;supplyCost:number};
-type PlazaBusiness={id:PlazaBusinessId;name:string;x:number;z:number;width:number;doorPosition:THREE.Vector3;counterPosition:THREE.Vector3;doorOpen:boolean;leftDoor:THREE.Group;rightDoor:THREE.Group};
+type PlazaBusiness={id:PlazaBusinessId;name:string;x:number;z:number;width:number;doorPosition:THREE.Vector3;counterPosition:THREE.Vector3;doorOpen:boolean;doorCloseTimer:number;leftDoor:THREE.Group;rightDoor:THREE.Group};
 const plazaBusinesses:PlazaBusiness[]=[];
 function streetBuilding(x:number,z:number,width:number,height:number,wallColor:string,signText:string,signColor:string,businessId?:PlazaBusinessId){
  const wall=mat(wallColor),trim=mat('#eee0c7'),windowMat=new THREE.MeshStandardMaterial({color:0x8ba8ad,roughness:.25,metalness:.12});
@@ -357,14 +357,20 @@ function streetBuilding(x:number,z:number,width:number,height:number,wallColor:s
   const coffeeGlow=new THREE.PointLight(0xffbd72,.55,5);coffeeGlow.position.set(1.1,2.1,-3.2);shell.add(coffeeGlow);
  }
  const roomGlow=new THREE.PointLight(businessId==='bakery'?0xffd29a:0xffc58a,.8,10);roomGlow.position.set(0,4.6,-.6);shell.add(roomGlow);
- plazaBusinesses.push({id:businessId,name:businessId==='bakery'?'مخبزة الحومة':'مقهى الساحة',x,z,width,doorPosition:new THREE.Vector3(x,0,z+6.62),counterPosition:new THREE.Vector3(x,0,z+4.02),doorOpen:false,leftDoor,rightDoor});
+ plazaBusinesses.push({id:businessId,name:businessId==='bakery'?'مخبزة الحومة':'مقهى الساحة',x,z,width,doorPosition:new THREE.Vector3(x,0,z+6.62),counterPosition:new THREE.Vector3(x,0,z+4.02),doorOpen:false,doorCloseTimer:0,leftDoor,rightDoor});
 }
 function updatePlazaBusinesses(dt:number){
  for(const business of plazaBusinesses){
-  // Open the entrance from either side before the player reaches the doorway.
-  // This prevents a closed door from behaving like an invisible wall on approach.
-  const approachingDoor=Math.abs(player.position.x-business.x)<1.45&&player.position.z>business.z+4.45&&player.position.z<business.z+7.55;
-  if(approachingDoor)business.doorOpen=true;
+  // Doors open from either side and stay open while the player is crossing.
+  const approachingDoor=Math.abs(player.position.x-business.x)<1.8&&player.position.z>business.z+4.3&&player.position.z<business.z+7.8;
+  if(approachingDoor){
+   business.doorOpen=true;
+   business.doorCloseTimer=5.5;
+  }else if(business.doorCloseTimer>0){
+   business.doorCloseTimer=Math.max(0,business.doorCloseTimer-dt);
+  }else{
+   business.doorOpen=false;
+  }
   const open=business.doorOpen?1:0;
   business.leftDoor.rotation.y=THREE.MathUtils.damp(business.leftDoor.rotation.y,-1.28*open,8,dt);
   business.rightDoor.rotation.y=THREE.MathUtils.damp(business.rightDoor.rotation.y,1.28*open,8,dt);
