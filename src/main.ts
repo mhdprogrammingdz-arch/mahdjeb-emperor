@@ -1749,7 +1749,7 @@ function staffTaskSummary(worker:StaffMember){
 }
 type Applicant={name:string;role:string;group:THREE.Group;bubble:SpeechBubble;target:THREE.Vector3};
 const staffMembers:StaffMember[]=[];
-let staffMeeting:{active:boolean;timeLeft:number;gatherElapsed:number;startedAtMs:number;participantIds:number[];phase:'gathering'|'briefing'}|null=null;
+let staffMeeting:{active:boolean;timeLeft:number;gatherElapsed:number;startedAtMs:number;briefingStartedAtMs:number|null;participantIds:number[];phase:'gathering'|'briefing'}|null=null;
 let staffOrderPrep:{active:boolean;ingredientsReady:boolean;doughReady:boolean;startedAt:number}|null=null;
 function beginStaffOrderPrep(){if(staffMeeting?.active)finishStaffMeeting(false);if(staffOrderPrep?.active)return;const buyer=staffMembers.find(worker=>worker.role==='موظف المشتريات'),cook=staffMembers.find(worker=>worker.role==='طباخ مستقل');if(!buyer&&!cook){prepareCookingScene();return;}staffOrderPrep={active:true,ingredientsReady:!buyer,doughReady:!cook,startedAt:clock.elapsedTime};
  [buyer,cook].forEach(worker=>{if(worker&&worker.restTimer>0){worker.restTimer=0;worker.fatigue=Math.min(worker.fatigue,75);}});[buyer,cook].forEach(worker=>{if(worker&&!['orderPrep','orderPrepPickup','orderPrepReturn'].includes(worker.taskStage)){worker.resumeTaskStage=worker.taskStage;worker.resumeTaskTimer=worker.taskTimer;}});if(buyer){buyer.taskStage='orderPrepPickup';buyer.taskTimer=0;buyer.taskLabel='يجمع مكونات الطلب الحالي';drawSpeechBubble(buyer.bubble,'نوقف المهمة الثانوية لحظة ونجهز طلب الزبون أولاً.');}if(cook){cook.taskStage='orderPrep';cook.taskTimer=7+Math.min(5,currentCustomer?.order.reduce((sum,line)=>sum+line.quantity,0)??1);cook.taskLabel='يحضّر عجينة الطلب في مطبخه المستقل';drawSpeechBubble(cook.bubble,'نخلي الدفعة الاحتياطية ونجهز طلب الزبون أولاً.');}refreshManagement();showToast('أولوية الفريق الآن لطلب الزبون؛ المهام الثانوية تستأنف بعده.');}
@@ -1898,7 +1898,7 @@ function staffMeetingTarget(worker:StaffMember){
 function startStaffMeeting(id:number){
  const reason=staffMeetingBlockReason(id);if(reason){showToast(reason);return;}
  const participants=staffMembers.slice();
- staffMeeting={active:true,timeLeft:6.5,gatherElapsed:0,startedAtMs:performance.now(),participantIds:participants.map(worker=>worker.id),phase:'gathering'};
+ staffMeeting={active:true,timeLeft:6.5,gatherElapsed:0,startedAtMs:performance.now(),briefingStartedAtMs:null,participantIds:participants.map(worker=>worker.id),phase:'gathering'};
  participants.forEach(worker=>{
   worker.resumeTaskStage=worker.taskStage;worker.resumeTaskTimer=worker.taskTimer;
   worker.taskStage='teamMeeting';worker.taskLabel='يتجه إلى نقطة اجتماع الفريق';
@@ -1944,12 +1944,15 @@ function updateStaffMeeting(dt:number){
   if(!arrived&&elapsed<4.5)return;
   if(!arrived)participants.forEach(worker=>worker.group.position.copy(staffMeetingTarget(worker)));
   meeting.phase='briefing';
+  meeting.briefingStartedAtMs=performance.now();
+  meeting.timeLeft=6.5;
   const leader=participants.find(worker=>worker.isSupervisor);
   if(leader)drawSpeechBubble(leader.bubble,'نراجعوا الخدمة ونقسموا المهام، كل واحد يعرف واش عليه.');
   showToast('اجتمع الفريق؛ بدأ التنسيق بين الموظفين.');
   refreshManagement();
  }
- meeting.timeLeft=Math.max(0,11-elapsed);
+ const briefingElapsed=meeting.briefingStartedAtMs===null?0:Math.max(0,(performance.now()-meeting.briefingStartedAtMs)/1000);
+ meeting.timeLeft=Math.max(0,6.5-briefingElapsed);
  if(meeting.timeLeft<=0)finishStaffMeeting(true);
 }
 function staffWorkRate(worker:StaffMember){const moraleRate=.7+Math.max(0,Math.min(100,worker.morale))*.003;const fatigueRate=1-Math.max(0,Math.min(100,worker.fatigue))*.0015;const skillRate=1+(Math.max(1,Math.min(5,worker.level))-1)*.035;const leadershipRate=1+staffLeadershipBonus(worker);return moraleRate*fatigueRate*skillRate*leadershipRate*staffRushMultiplier(worker);}
