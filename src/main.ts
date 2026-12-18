@@ -2842,7 +2842,7 @@ if(new URLSearchParams(location.search).get('e2e')==='1'){
   getCleaningDirtCount:()=>cleaningDirt.filter(patch=>patch.visible).length,
    getCafeState:()=>({revenue:cafe.revenue,costs:cafe.costs,profit:cafe.revenue-cafe.costs,served:cafe.served,visits:cafe.visits,level:cafe.level,waiting:cafeVisitor?.state==='waiting',customer:cafeVisitor?.name??null,order:cafeVisitor?.orderName??null}),
    spawnCafeTestCustomer:()=>{started=true;spawnCafeCustomer();if(cafeVisitor){cafeVisitor.group.position.copy(cafeVisitor.target);cafeVisitor.state='waiting';}},
-   serveCafeTestOrder:()=>serveCafeCustomer(),upgradeCafeTest:()=>upgradeCafe()
+   serveCafeTestOrder:()=>serveCafeCustomer(),upgradeCafeTest:()=>{activePlazaBusiness=plazaBusinesses.find(business=>business.id==='cafe')??null;upgradeCafe();}
  };
 }
 animate();
