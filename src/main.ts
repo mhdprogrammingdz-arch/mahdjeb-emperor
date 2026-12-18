@@ -2272,7 +2272,20 @@ function updatePlayer(dt:number){
    nextPosition.z=THREE.MathUtils.clamp(nextPosition.z,-8.4,109.5);
    // The main shop entrance is also a two-way exit; open it as the player approaches.
   if(Math.abs(nextPosition.x)<2.65&&nextPosition.z>8.9&&nextPosition.z<12.8)doorOpen=1;
-  if(canMoveThroughPlazaBusiness(player.position,nextPosition))player.position.copy(nextPosition);
+  // Resolve plaza/building collisions per axis: this lets the player slide along walls and door frames instead of getting stuck.
+  if(canMoveThroughPlazaBusiness(player.position,nextPosition)){
+   player.position.copy(nextPosition);
+  }else{
+   const slideX=player.position.clone();slideX.x=nextPosition.x;
+   const slideZ=player.position.clone();slideZ.z=nextPosition.z;
+   const canSlideX=canMoveThroughPlazaBusiness(player.position,slideX);
+   const canSlideZ=canMoveThroughPlazaBusiness(player.position,slideZ);
+   if(canSlideX&&canSlideZ){
+    const xProgress=Math.abs(nextPosition.x-player.position.x),zProgress=Math.abs(nextPosition.z-player.position.z);
+    player.position.copy(xProgress>=zProgress?slideX:slideZ);
+   }else if(canSlideX)player.position.copy(slideX);
+   else if(canSlideZ)player.position.copy(slideZ);
+  }
    player.rotation.y=Math.atan2(direction.x,-direction.z);
    const walk=clock.elapsedTime*10;
    legs.forEach((leg,i)=>leg.rotation.x=Math.sin(walk+i*Math.PI)*.62);
