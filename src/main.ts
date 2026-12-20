@@ -738,8 +738,10 @@ box(scene,5.9,.08,-1.0,.1,.1,8,materials.wood,false);
 
 // Player model
 const player=new THREE.Group();scene.add(player);player.position.set(0,0,13.0);player.rotation.y=Math.PI;
-const shopEntryTarget=new THREE.Vector3(1.7,0,-4.0);
-const shopEntryRoute=[new THREE.Vector3(0,0,8.7),new THREE.Vector3(-4.4,0,8.7),new THREE.Vector3(-4.4,0,-4.0),shopEntryTarget];
+// Keep the final entry waypoint beyond the collision radius of the wide service counter.
+// At z=-4.0 the player radius overlaps the counter edge, so the entry animation can stall forever.
+const shopEntryTarget=new THREE.Vector3(1.7,0,-4.25);
+const shopEntryRoute=[new THREE.Vector3(0,0,8.7),new THREE.Vector3(-4.4,0,8.7),new THREE.Vector3(-4.4,0,-4.25),shopEntryTarget];
 let shopEntryWaypointIndex=0;
 let enteringShop=false,doorOpen=0;
 const playerBody=new THREE.Group();player.add(playerBody);
