@@ -2051,10 +2051,9 @@ function moveStaff(worker:StaffMember,target:THREE.Vector3,dt:number,speed=1.65)
     }
    }
   }
-  next.x=THREE.MathUtils.clamp(next.x,-10.8,10.8);
-  next.z=THREE.MathUtils.clamp(next.z,-9.8,9.8);
+  next.x=THREE.MathUtils.clamp(next.x,-12.4,12.4);
+  next.z=THREE.MathUtils.clamp(next.z,-8.4,109.5);
   worker.group.position.copy(next);
-  const moved=next.clone().sub(worker.group.position);
   const facing=steering;
   worker.group.rotation.y=Math.atan2(facing.x,facing.z);
   worker.group.userData.staffVelocity=facing.clone().multiplyScalar(workSpeed);
