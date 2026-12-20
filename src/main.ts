@@ -761,7 +761,12 @@ function animateCustomerGesture(customer:Customer,dt:number){
  arms[0].rotation.x=THREE.MathUtils.damp(arms[0].rotation.x,left,10,dt);
  arms[1].rotation.x=THREE.MathUtils.damp(arms[1].rotation.x,right,10,dt);
  const head=customer.group.userData.customerHead as THREE.Mesh;
- head.rotation.x=gesture==='order'?Math.sin(clock.elapsedTime*2)*.05:gesture==='angry'?Math.sin(clock.elapsedTime*15)*.12:gesture==='happy'?-0.12+Math.sin(elapsed*7)*.035:Math.sin(elapsed*5)*.025;
+ const body=customer.group.userData.customerBody as THREE.Mesh;
+ const idle=gesture===undefined||gesture==='neutral';
+ const breath=1+Math.sin(clock.elapsedTime*2.1+(customer.group.position.x*.7))*0.012;
+ body.scale.y=THREE.MathUtils.damp(body.scale.y,breath,4,dt);
+ head.rotation.x=gesture==='order'?Math.sin(clock.elapsedTime*2)*.05:gesture==='angry'?Math.sin(clock.elapsedTime*15)*.12:gesture==='happy'?-0.12+Math.sin(elapsed*7)*.035:Math.sin(elapsed*(idle?1.35:5))*(idle?.012:.025);
+ head.rotation.z=THREE.MathUtils.damp(head.rotation.z,idle?Math.sin(clock.elapsedTime*.8+customer.group.position.z)*.025:0,3,dt);
   const eyes=customer.group.userData.customerEyes as THREE.Mesh[];const mouth=customer.group.userData.customerMouth as THREE.Mesh;const cheeks=customer.group.userData.customerCheeks as THREE.Mesh[];
   const happy=gesture==='happy'||gesture==='thanks',angry=gesture==='angry';
   eyes.forEach(eye=>{eye.scale.y=happy?1.25:angry?.72:gesture==='neutral'?.95:1.12;});
@@ -2415,7 +2420,7 @@ function updateCustomers(dt:number){
      drawSpeechBubble(c.bubble,'سأنتظر دوري، شكراً.');
     }
    }
-   if(c===currentCustomer||c.state==='dining')animateCustomerGesture(c,dt);
+   if(c===currentCustomer||c.state==='dining'||c.group.userData.isSeated)animateCustomerGesture(c,dt);
   }
   if(c.state==='leaving'&&c.group.position.z>9.5){scene.remove(c.group);customers.splice(customers.indexOf(c),1);}
  }
