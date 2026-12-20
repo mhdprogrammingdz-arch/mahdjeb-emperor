@@ -2226,6 +2226,10 @@ window.addEventListener('keydown',e=>{
  if((key==='e'||key==='f')&&started&&paymentPanel.classList.contains('hidden'))interact();
 });
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+window.addEventListener('keydown',e=>{
+ if(e.key.toLowerCase()==='m'&&started&&!gameOver){e.preventDefault();managementPanel.classList.toggle('hidden');}
+});
+
 // Touch D-pad for walking around the neighborhood on phones.
 const streetControls=document.createElement('div');
 streetControls.id='street-controls';

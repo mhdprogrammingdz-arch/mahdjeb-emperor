@@ -684,3 +684,32 @@ button{margin:8px 0;padding:10px 20px;font-size:13px}
 #street-controls .street-run:active{background:#b47a35;}
 #street-controls small{max-width:168px;white-space:normal;text-align:center;line-height:1.4;}
 #street-interact{border-color:#ffd27a;background:linear-gradient(135deg,#8c5b27f2,#4a321ff2);box-shadow:0 5px 18px #0009;font-weight:900;}
+
+
+/* Immersive gameplay: remove persistent HUD and floating panels from the play view. */
+#hud,
+#world-hud,
+#tasting-hud,
+#daily-mission-widget,
+#order-card,
+#prompt,
+#progress-card,
+#order-inbox,
+#hiring-inbox,
+#management-toggle,
+#delivery-toggle,
+#street-controls,
+#street-interact {
+  display: none !important;
+}
+
+/* Keep the 3D scene full-screen; only contextual customer/payment dialogs may appear. */
+#app, #app canvas {
+  width: 100vw;
+  height: 100dvh;
+}
+#toast {
+  pointer-events: none;
+  max-width: min(88vw, 420px);
+  text-align: center;
+}
