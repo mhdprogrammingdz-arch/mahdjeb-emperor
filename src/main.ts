@@ -120,6 +120,51 @@ box(scene,0,4.35,0,24,.25,22,materials.cream);
 for (let x=-11;x<12;x+=1.4) box(scene,x,.15,-10.65,.06,3.8,.08,materials.woodLight,false);
 box(scene,0,1.1,-10.62,23.5,.12,.12,materials.wood);
 
+// Warm, practical interior refresh: tiled customer floor, clearly separated work zones,
+// wall menu, waiting benches and ceiling pendants. All props stay against the walls.
+const floorTileA=mat('#b9a17d',.94),floorTileB=mat('#cbb797',.94),floorGrout=mat('#6f5740',.98);
+for(let ix=0;ix<10;ix++)for(let iz=0;iz<8;iz++){
+ const x=-9+ix*2,z=-7.5+iz*2;
+ box(scene,x,-.002,z,1.94,.025,1.94,(ix+iz)%2?floorTileA:floorTileB,false);
+}
+for(const x of [-10.02,10.02])box(scene,x,.018,0,.055,.035,19.2,materials.gold,false);
+for(const z of [-9.52,9.52])box(scene,0,.018,z,20.1,.035,.055,materials.gold,false);
+// A framed, legible menu board adds a real restaurant focal point.
+box(scene,1.55,3.05,-10.55,5.35,2.05,.16,materials.dark);
+box(scene,1.55,3.05,-10.445,5.12,1.82,.045,materials.woodLight,false);
+const interiorMenuCanvas=document.createElement('canvas');interiorMenuCanvas.width=1024;interiorMenuCanvas.height=420;
+const interiorMenuCtx=interiorMenuCanvas.getContext('2d')!;
+interiorMenuCtx.fillStyle='#24412f';interiorMenuCtx.fillRect(0,0,1024,420);
+interiorMenuCtx.strokeStyle='#d8ad65';interiorMenuCtx.lineWidth=12;interiorMenuCtx.strokeRect(12,12,1000,396);
+interiorMenuCtx.fillStyle='#ffe5b0';interiorMenuCtx.textAlign='center';interiorMenuCtx.font='bold 64px Cairo,sans-serif';interiorMenuCtx.fillText('قائمة المحاجب',512,88);
+interiorMenuCtx.font='bold 34px Cairo,sans-serif';
+interiorMenuCtx.fillText('عادية 150 دج     دجاج 200 دج     لحم 250 دج',512,180);
+interiorMenuCtx.fillText('جبن 180 دج     سردين 220 دج     مرقاز 230 دج',512,250);
+interiorMenuCtx.font='bold 27px Cairo,sans-serif';interiorMenuCtx.fillStyle='#e7c88c';interiorMenuCtx.fillText('محضّرة طازجة كل يوم · بالصحة والراحة',512,340);
+const interiorMenuTexture=new THREE.CanvasTexture(interiorMenuCanvas);interiorMenuTexture.colorSpace=THREE.SRGBColorSpace;
+const interiorMenuMesh=new THREE.Mesh(new THREE.PlaneGeometry(4.95,1.72),new THREE.MeshBasicMaterial({map:interiorMenuTexture}));
+interiorMenuMesh.position.set(1.55,3.05,-10.405);scene.add(interiorMenuMesh);
+// Pendant lights give the counter and cooking line a warm, readable focus.
+const interiorPendantLights:THREE.PointLight[]=[];
+for(const x of [-7,0,7]){
+ cylinder(scene,x,4.02,-6.8,.055,.055,.42,materials.metal,12);
+ const shade=new THREE.Mesh(new THREE.ConeGeometry(.48,.28,24,1,true),materials.gold);
+ shade.position.set(x,3.78,-6.8);shade.rotation.x=Math.PI;scene.add(shade);
+ sphere(scene,x,3.64,-6.8,.105,mat('#ffe0a0'));
+ const glow=new THREE.PointLight(0xffd49a,isMobileDevice?.48:.72,7);glow.position.set(x,3.55,-6.8);scene.add(glow);interiorPendantLights.push(glow);
+}
+// Waiting benches and potted greenery are placed at the perimeter, away from the service aisle.
+for(const x of [-8.65,8.65]){
+ const bench=new THREE.Group();bench.position.set(x,0,6.6);scene.add(bench);
+ box(bench,0,.62,0,2.45,.16,.62,materials.woodLight);
+ box(bench,0,1.18,-.24,2.45,1.12,.14,materials.wood);
+ for(const legX of [-1,1])for(const legZ of [-.2,.2])box(bench,legX*1.02,.29,legZ,.12,.58,.12,materials.metal);
+ const pot=cylinder(scene,x,.25,8.7,.38,.32,.5,mat('#a65b3a'),20);
+ cylinder(scene,x,.51,8.7,.31,.31,.07,materials.dark,20);
+ const plant=new THREE.Group();plant.position.set(x,.55,8.7);scene.add(plant);
+ for(let leaf=0;leaf<7;leaf++){const a=leaf*Math.PI*2/7,blade=new THREE.Mesh(new THREE.ConeGeometry(.12,.72,8),mat(leaf%2?'#3f754b':'#56844e'));blade.position.set(Math.cos(a)*.2,.43,Math.sin(a)*.2);blade.rotation.z=Math.cos(a)*-.48;blade.rotation.x=Math.sin(a)*.48;plant.add(blade);}
+}
+
 // Front counter and cooking line
 // Split the service counter to create a real walk-through opening for the player.
 box(scene,-2.0,.65,-3.1,5.6,1.1,1.0,materials.wood);
