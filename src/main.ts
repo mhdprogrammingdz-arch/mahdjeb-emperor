@@ -1653,6 +1653,8 @@ let joystickVector={x:0,y:0};
 let yaw=0, pitch=.22, pointerLocked=false;
 const clock=new THREE.Clock();
 const desiredCamera=new THREE.Vector3();
+const movementVelocity=new THREE.Vector3();
+const previousPlayerPosition=new THREE.Vector3();
 
 function saveGameState(){
  try{const data:SavedGame={money,reputation,completed,xp,level:playerLevel,ingredientStock,equipmentLevel,helperLevel,dailyMissions:{...dailyMissions,completed:[...dailyMissions.completed]},worldDay,worldDayElapsed,worldWeather,shopUpgrades:[...purchasedShopUpgrades],staff:staffMembers.map(worker=>({name:worker.name,role:worker.role,morale:worker.morale,fatigue:worker.fatigue,experience:worker.experience,isSupervisor:worker.isSupervisor,shiftElapsed:worker.shiftElapsed,shiftBreaks:worker.shiftBreaks})),customerProfiles,finance,branch,empireBranches,competition,brand,delivery,cafe};const snapshot=JSON.stringify(data);localStorage.setItem(SAVE_KEY,snapshot);try{localStorage.setItem(SAVE_BACKUP_KEY,snapshot);}catch{}localStorage.setItem(DAILY_MISSIONS_KEY,JSON.stringify(dailyMissions));}catch{showToast('تعذر حفظ التقدم على هذا الجهاز.');}
@@ -2273,6 +2275,7 @@ startButton.addEventListener('click',()=>{
 });
 
 function updatePlayer(dt:number){
+ previousPlayerPosition.copy(player.position);
  if(handoffActive){legs.forEach(l=>l.rotation.x=THREE.MathUtils.damp(l.rotation.x,0,8,dt));arms[0].rotation.x=THREE.MathUtils.damp(arms[0].rotation.x,-.35,7,dt);return;}
  if(enteringShop){
   doorOpen=Math.min(1,doorOpen+dt*1.65);
@@ -2302,34 +2305,54 @@ function updatePlayer(dt:number){
  if(!cookingView&&!handoffShot&&marketPanel.classList.contains('hidden')&&branchPanel.classList.contains('hidden')&&plazaBusinessPanel.classList.contains('hidden')){
   const forwardInput=THREE.MathUtils.clamp(Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown'))-joystickVector.y,-1,1);
   const sideInput=THREE.MathUtils.clamp(Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'))+joystickVector.x,-1,1);
-  if(forwardInput||sideInput){
-   walking=true;
-   const direction=new THREE.Vector3(sideInput,0,forwardInput).normalize();
-   const speed=(keys.has('shift')?5.8:4.1)*(playerCoffeeBoost>0?1.18:1);
-   const nextPosition=player.position.clone().addScaledVector(direction,dt*speed);
+  const inputLength=Math.hypot(forwardInput,sideInput);
+  const cameraForward=new THREE.Vector3();
+  camera.getWorldDirection(cameraForward);cameraForward.y=0;
+  if(cameraForward.lengthSq()<.001)cameraForward.set(0,0,-1);
+  cameraForward.normalize();
+  const cameraRight=new THREE.Vector3().crossVectors(cameraForward,new THREE.Vector3(0,1,0)).normalize();
+  const desiredMove=new THREE.Vector3().addScaledVector(cameraForward,forwardInput).addScaledVector(cameraRight,sideInput);
+  if(desiredMove.lengthSq()>.001)desiredMove.normalize();
+  const running=keys.has('shift');
+  const maxSpeed=(running?5.35:3.65)*(playerCoffeeBoost>0?1.12:1);
+  const targetVelocity=desiredMove.multiplyScalar(inputLength>0?maxSpeed:0);
+  movementVelocity.x=THREE.MathUtils.damp(movementVelocity.x,targetVelocity.x,inputLength>0?13:10,dt);
+  movementVelocity.z=THREE.MathUtils.damp(movementVelocity.z,targetVelocity.z,inputLength>0?13:10,dt);
+  const step=new THREE.Vector3(movementVelocity.x*dt,0,movementVelocity.z*dt);
+  if(step.lengthSq()>.00002){
+   const nextPosition=player.position.clone().add(step);
    nextPosition.x=THREE.MathUtils.clamp(nextPosition.x,-12.4,12.4);
    nextPosition.z=THREE.MathUtils.clamp(nextPosition.z,-8.4,109.5);
-   // The main shop entrance is also a two-way exit; open it as the player approaches.
-  if(Math.abs(nextPosition.x)<2.65&&nextPosition.z>8.9&&nextPosition.z<12.8)doorOpen=1;
-  // Resolve plaza/building collisions per axis: this lets the player slide along walls and door frames instead of getting stuck.
-  if(canMoveThroughPlazaBusiness(player.position,nextPosition)){
-   player.position.copy(nextPosition);
-  }else{
-   const slideX=player.position.clone();slideX.x=nextPosition.x;
-   const slideZ=player.position.clone();slideZ.z=nextPosition.z;
-   const canSlideX=canMoveThroughPlazaBusiness(player.position,slideX);
-   const canSlideZ=canMoveThroughPlazaBusiness(player.position,slideZ);
-   if(canSlideX&&canSlideZ){
-    const xProgress=Math.abs(nextPosition.x-player.position.x),zProgress=Math.abs(nextPosition.z-player.position.z);
-    player.position.copy(xProgress>=zProgress?slideX:slideZ);
-   }else if(canSlideX)player.position.copy(slideX);
-   else if(canSlideZ)player.position.copy(slideZ);
+   if(Math.abs(nextPosition.x)<2.65&&nextPosition.z>8.9&&nextPosition.z<12.8)doorOpen=1;
+   if(canMoveThroughPlazaBusiness(player.position,nextPosition)){
+    player.position.copy(nextPosition);
+   }else{
+    const slideX=player.position.clone();slideX.x=nextPosition.x;
+    const slideZ=player.position.clone();slideZ.z=nextPosition.z;
+    const canSlideX=canMoveThroughPlazaBusiness(player.position,slideX);
+    const canSlideZ=canMoveThroughPlazaBusiness(player.position,slideZ);
+    if(canSlideX&&canSlideZ){
+     const xProgress=Math.abs(step.x),zProgress=Math.abs(step.z);
+     player.position.copy(xProgress>=zProgress?slideX:slideZ);
+    }else if(canSlideX)player.position.copy(slideX);
+    else if(canSlideZ)player.position.copy(slideZ);
+   }
+   const actualMove=new THREE.Vector3().subVectors(player.position,previousPlayerPosition);
+   if(actualMove.lengthSq()>.00003){
+    walking=true;
+    const facing=Math.atan2(actualMove.x,actualMove.z);
+    player.rotation.y=THREE.MathUtils.damp(player.rotation.y,facing,14,dt);
+   }
   }
-   player.rotation.y=Math.atan2(direction.x,-direction.z);
-   const walk=clock.elapsedTime*10;
-   legs.forEach((leg,i)=>leg.rotation.x=Math.sin(walk+i*Math.PI)*.62);
-   arms.forEach((arm,i)=>arm.rotation.x=-Math.sin(walk+i*Math.PI)*.25);
+  if(!walking&&movementVelocity.lengthSq()<.025)movementVelocity.set(0,0,0);
+  if(walking){
+   const stride=clock.elapsedTime*(running?12:9.5);
+   const intensity=THREE.MathUtils.clamp(movementVelocity.length()/maxSpeed,.25,1);
+   legs.forEach((leg,i)=>leg.rotation.x=THREE.MathUtils.damp(leg.rotation.x,Math.sin(stride+i*Math.PI)*.62*intensity,14,dt));
+   arms.forEach((arm,i)=>arm.rotation.x=THREE.MathUtils.damp(arm.rotation.x,-Math.sin(stride+i*Math.PI)*.25*intensity,12,dt));
   }
+ }else{
+  movementVelocity.set(0,0,0);
  }
  if(!walking)legs.forEach(l=>l.rotation.x=THREE.MathUtils.damp(l.rotation.x,0,8,dt));
  if(cookingView){updateChefCookingAnimation(dt);}
@@ -2338,8 +2361,11 @@ function updatePlayer(dt:number){
 function updateCamera(dt:number){
  if(cookingView){camera.position.lerp(cookCameraPosition,1-Math.exp(-5*dt));orbit.target.lerp(cookCameraTarget,1-Math.exp(-5*dt));camera.lookAt(orbit.target);return;}
  if(handoffShot){camera.position.lerp(handoffCameraPosition,1-Math.exp(-5*dt));orbit.target.lerp(handoffCameraTarget,1-Math.exp(-5*dt));camera.lookAt(orbit.target);return;}
- // Keep the orbit target on the chef and constrain the camera to the shop interior.
- orbit.target.set(player.position.x, player.position.y + 1.2, player.position.z);
+ // Smoothly follow the player without snapping the camera target each frame.
+ const follow=1-Math.exp(-7.5*dt);
+ orbit.target.x=THREE.MathUtils.lerp(orbit.target.x,player.position.x,follow);
+ orbit.target.y=THREE.MathUtils.lerp(orbit.target.y,player.position.y+1.2,follow);
+ orbit.target.z=THREE.MathUtils.lerp(orbit.target.z,player.position.z,follow);
  orbit.update();
  camera.position.x=THREE.MathUtils.clamp(camera.position.x,-14.2,14.2);
  camera.position.z=THREE.MathUtils.clamp(camera.position.z,-10.5,117.5);
