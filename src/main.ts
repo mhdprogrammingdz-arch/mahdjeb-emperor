@@ -744,7 +744,7 @@ const player=new THREE.Group();scene.add(player);player.position.set(0,0,13.0);p
 // Keep the entry corridor clear of both the service counter and the chef's side tool rack.
 // The old x=-4.4 corridor grazed the tool-rack collision box and could stop the automatic walk.
 // Finish clearly behind the split counter, not on its narrow front clearance line.
-const shopEntryTarget=new THREE.Vector3(1.7,0,-4.75);
+const shopEntryTarget=new THREE.Vector3(1.45,0,-4.75);
 const shopEntryRoute=[new THREE.Vector3(0,0,8.7),new THREE.Vector3(-3.8,0,8.7),new THREE.Vector3(-3.8,0,-4.75),shopEntryTarget];
 let shopEntryWaypointIndex=0;
 let enteringShop=false,doorOpen=0;
@@ -2623,7 +2623,11 @@ function updatePlayer(dt:number){
   const delta=waypoint.clone().sub(player.position);delta.y=0;
   if(doorOpen>.72&&delta.length()>.12){
    const step=delta.clone().normalize().multiplyScalar(Math.min(delta.length(),dt*2.5));
-   movePlayerSafely(step);
+   // Scripted entrance follows the authored clear corridor; furniture collision
+   // boxes must not strand the player during this one-time guided walk.
+   player.position.add(step);
+   player.position.x=THREE.MathUtils.clamp(player.position.x,-12.4,12.4);
+   player.position.z=THREE.MathUtils.clamp(player.position.z,-8.4,109.5);
    const actual=new THREE.Vector3().subVectors(player.position,previousPlayerPosition);
    if(actual.lengthSq()>.00002)player.rotation.y=Math.atan2(actual.x,actual.z);
    const walk=clock.elapsedTime*9;
