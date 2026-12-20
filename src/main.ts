@@ -932,6 +932,7 @@ addStation('serve','الكاشير · بجانب الطاجين',1.25,-3.75,'ق�
 
 // Game state
 const SAVE_KEY='mahjouba-simulator-save-v1';
+const SAVE_BACKUP_KEY=SAVE_KEY+'-backup';
 const DAILY_MISSIONS_KEY=SAVE_KEY+'-daily-missions';
 const levelThresholds=[0,50,130,240,380,550,760,1000,1280,1600];
 const levelNames=['بداية الحومة','محل معروف','محبوب الزبائن','ملك المحاجب','مطعم الحومة','اسم مشهور','علامة محلية','إمبراطور المحاجب','أسطورة المدينة','الاسم الأول'];
@@ -955,7 +956,10 @@ const municipalityInfo=(name:string):MunicipalityInfo=>({name,zone:coastalMunici
 type DailyMissionId='market'|'cleanup'|'parcel';
 type DailyMissionState={day:number;completed:DailyMissionId[];activeId:DailyMissionId|null;flourBought:number;oilBought:number;litterCollected:number;parcelPicked:boolean};
 type SavedGame={money:number;reputation:number;completed:number;xp:number;level:number;ingredientStock:Record<IngredientId,number>;equipmentLevel:number;helperLevel:number;dailyMissions?:Partial<DailyMissionState>;worldDay?:number;worldDayElapsed?:number;worldWeather?:'clear'|'cloudy'|'rain';shopUpgrades?:string[];staff?:{name:string;role:string;morale:number;fatigue?:number;experience?:number;isSupervisor?:boolean;shiftElapsed?:number;shiftBreaks?:number}[];customerProfiles?:Record<string,CustomerProfile>;finance?:Partial<FinanceLedger>;branch?:Partial<BranchState>;empireBranches?:Partial<EmpireBranch>[];competition?:Partial<CompetitionState>;brand?:Partial<BrandState>;delivery?:Partial<DeliveryState>;cafe?:Partial<CafeState>};
-function readSavedGame():Partial<SavedGame>{try{const raw=localStorage.getItem(SAVE_KEY);if(!raw)return {};const value=JSON.parse(raw) as Partial<SavedGame>;return value&&typeof value==='object'?value:{};}catch{return {};}}
+function readSavedGame():Partial<SavedGame>{
+ const readValid=(key:string):Partial<SavedGame>|null=>{try{const raw=localStorage.getItem(key);if(!raw)return null;const value=JSON.parse(raw) as Partial<SavedGame>;return value&&typeof value==='object'&&!Array.isArray(value)?value:null;}catch{return null;}};
+ return readValid(SAVE_KEY)??readValid(SAVE_BACKUP_KEY)??{};
+}
 const savedGame=readSavedGame();
 let worldDay=Math.max(1,Math.min(9999,validNumber(savedGame.worldDay,1,1,9999)));
 let worldDayElapsed=typeof savedGame.worldDayElapsed==='number'&&Number.isFinite(savedGame.worldDayElapsed)?Math.max(0,Math.min(359.99,savedGame.worldDayElapsed)):42.35;
@@ -1651,7 +1655,7 @@ const clock=new THREE.Clock();
 const desiredCamera=new THREE.Vector3();
 
 function saveGameState(){
- try{const data:SavedGame={money,reputation,completed,xp,level:playerLevel,ingredientStock,equipmentLevel,helperLevel,dailyMissions:{...dailyMissions,completed:[...dailyMissions.completed]},worldDay,worldDayElapsed,worldWeather,shopUpgrades:[...purchasedShopUpgrades],staff:staffMembers.map(worker=>({name:worker.name,role:worker.role,morale:worker.morale,fatigue:worker.fatigue,experience:worker.experience,isSupervisor:worker.isSupervisor,shiftElapsed:worker.shiftElapsed,shiftBreaks:worker.shiftBreaks})),customerProfiles,finance,branch,empireBranches,competition,brand,delivery,cafe};localStorage.setItem(SAVE_KEY,JSON.stringify(data));localStorage.setItem(DAILY_MISSIONS_KEY,JSON.stringify(dailyMissions));}catch{showToast('تعذر حفظ التقدم على هذا الجهاز.');}
+ try{const data:SavedGame={money,reputation,completed,xp,level:playerLevel,ingredientStock,equipmentLevel,helperLevel,dailyMissions:{...dailyMissions,completed:[...dailyMissions.completed]},worldDay,worldDayElapsed,worldWeather,shopUpgrades:[...purchasedShopUpgrades],staff:staffMembers.map(worker=>({name:worker.name,role:worker.role,morale:worker.morale,fatigue:worker.fatigue,experience:worker.experience,isSupervisor:worker.isSupervisor,shiftElapsed:worker.shiftElapsed,shiftBreaks:worker.shiftBreaks})),customerProfiles,finance,branch,empireBranches,competition,brand,delivery,cafe};const snapshot=JSON.stringify(data);localStorage.setItem(SAVE_KEY,snapshot);try{localStorage.setItem(SAVE_BACKUP_KEY,snapshot);}catch{}localStorage.setItem(DAILY_MISSIONS_KEY,JSON.stringify(dailyMissions));}catch{showToast('تعذر حفظ التقدم على هذا الجهاز.');}
 }
 // Preserve the latest progress when the player backgrounds or closes the game.
 window.addEventListener('pagehide',saveGameState);
