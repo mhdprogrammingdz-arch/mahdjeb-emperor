@@ -144,6 +144,75 @@ interiorMenuCtx.font='bold 27px Cairo,sans-serif';interiorMenuCtx.fillStyle='#e7
 const interiorMenuTexture=new THREE.CanvasTexture(interiorMenuCanvas);interiorMenuTexture.colorSpace=THREE.SRGBColorSpace;
 const interiorMenuMesh=new THREE.Mesh(new THREE.PlaneGeometry(4.95,1.72),new THREE.MeshBasicMaterial({map:interiorMenuTexture}));
 interiorMenuMesh.position.set(1.55,3.05,-10.405);scene.add(interiorMenuMesh);
+
+// Algerian national identity wall display: framed flag and a sourced archival portrait.
+function makeWallCaption(label:string,subLabel:string){
+ const canvas=document.createElement('canvas');canvas.width=800;canvas.height=180;
+ const ctx=canvas.getContext('2d')!;
+ ctx.fillStyle='#17231c';ctx.fillRect(0,0,800,180);
+ ctx.fillStyle='#d8b16c';ctx.fillRect(0,0,800,7);
+ ctx.fillStyle='#fff0d2';ctx.font='bold 48px Cairo,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+ ctx.fillText(label,400,68);
+ ctx.fillStyle='#d7c5a5';ctx.font='bold 25px Cairo,sans-serif';ctx.fillText(subLabel,400,132);
+ const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+ return texture;
+}
+function addWallFrame(parent:THREE.Object3D,width:number,height:number){
+ box(parent,0,0,0,width,height,.16,materials.dark);
+ box(parent,0,0,.088,width-.12,height-.12,.035,materials.gold);
+ box(parent,0,0,.11,width-.22,height-.22,.025,materials.black);
+}
+// The flag artwork is drawn to the exact two-panel layout, with the red crescent and five-point star.
+const algerianFlagCanvas=document.createElement('canvas');algerianFlagCanvas.width=900;algerianFlagCanvas.height=600;
+const algerianFlagCtx=algerianFlagCanvas.getContext('2d')!;
+algerianFlagCtx.fillStyle='#006633';algerianFlagCtx.fillRect(0,0,450,600);
+algerianFlagCtx.fillStyle='#ffffff';algerianFlagCtx.fillRect(450,0,450,600);
+algerianFlagCtx.fillStyle='#d21034';
+algerianFlagCtx.beginPath();algerianFlagCtx.arc(420,300,112,0,Math.PI*2);algerianFlagCtx.fill();
+algerianFlagCtx.fillStyle='#ffffff';
+algerianFlagCtx.beginPath();algerianFlagCtx.arc(462,264,98,0,Math.PI*2);algerianFlagCtx.fill();
+// Five-point star, positioned in the opening of the crescent.
+algerianFlagCtx.fillStyle='#d21034';
+algerianFlagCtx.beginPath();
+for(let p=0;p<10;p++){
+ const angle=-Math.PI/2+p*Math.PI/5,radius=p%2===0?83:36;
+ const x=488+Math.cos(angle)*radius,y=300+Math.sin(angle)*radius;
+ if(p===0)algerianFlagCtx.moveTo(x,y);else algerianFlagCtx.lineTo(x,y);
+}
+algerianFlagCtx.closePath();algerianFlagCtx.fill();
+const algerianFlagTexture=new THREE.CanvasTexture(algerianFlagCanvas);algerianFlagTexture.colorSpace=THREE.SRGBColorSpace;
+const flagWallDisplay=new THREE.Group();flagWallDisplay.position.set(-9.05,2.72,-10.48);scene.add(flagWallDisplay);
+addWallFrame(flagWallDisplay,2.05,1.53);
+const flagImage=new THREE.Mesh(new THREE.PlaneGeometry(1.78,1.18),new THREE.MeshBasicMaterial({map:algerianFlagTexture}));
+flagImage.position.set(0,.035,.132);flagWallDisplay.add(flagImage);
+const flagCaption=new THREE.Mesh(new THREE.PlaneGeometry(1.78,.23),new THREE.MeshBasicMaterial({map:makeWallCaption('العلم الوطني الجزائري','راية الجزائر')}));
+flagCaption.position.set(0,-.62,.133);flagWallDisplay.add(flagCaption);
+const flagAccent=new THREE.PointLight(0xffe0aa,isMobileDevice?.3:.48,3.8);flagAccent.position.set(-9.05,3.35,-9.45);scene.add(flagAccent);
+
+// Archival portrait of President Houari Boumediene (Wikimedia Commons, PD-Algeria).
+const portraitWallDisplay=new THREE.Group();portraitWallDisplay.position.set(7.72,2.73,-10.48);scene.add(portraitWallDisplay);
+addWallFrame(portraitWallDisplay,1.78,2.43);
+const portraitFallbackCanvas=document.createElement('canvas');portraitFallbackCanvas.width=520;portraitFallbackCanvas.height=690;
+const portraitFallbackCtx=portraitFallbackCanvas.getContext('2d')!;
+portraitFallbackCtx.fillStyle='#d9d5cc';portraitFallbackCtx.fillRect(0,0,520,690);
+portraitFallbackCtx.fillStyle='#34443a';portraitFallbackCtx.fillRect(0,0,520,690);
+portraitFallbackCtx.fillStyle='#e8dfca';portraitFallbackCtx.font='bold 52px Cairo,sans-serif';portraitFallbackCtx.textAlign='center';portraitFallbackCtx.fillText('هواري بومدين',260,355);
+portraitFallbackCtx.font='30px Cairo,sans-serif';portraitFallbackCtx.fillText('صورة تاريخية',260,420);
+const portraitFallbackTexture=new THREE.CanvasTexture(portraitFallbackCanvas);portraitFallbackTexture.colorSpace=THREE.SRGBColorSpace;
+const boumedienePortraitMaterial=new THREE.MeshBasicMaterial({map:portraitFallbackTexture});
+const boumedienePortrait=new THREE.Mesh(new THREE.PlaneGeometry(1.43,1.78),boumedienePortraitMaterial);
+boumedienePortrait.position.set(0,.17,.132);portraitWallDisplay.add(boumedienePortrait);
+const portraitCaption=new THREE.Mesh(new THREE.PlaneGeometry(1.55,.27),new THREE.MeshBasicMaterial({map:makeWallCaption('الرئيس هواري بومدين','صورة أرشيفية · Wikimedia Commons')}));
+portraitCaption.position.set(0,-1.02,.133);portraitWallDisplay.add(portraitCaption);
+const portraitAccent=new THREE.PointLight(0xffd9a0,isMobileDevice?.34:.55,4.5);portraitAccent.position.set(7.72,3.55,-9.45);scene.add(portraitAccent);
+const boumedienePortraitUrl='https://upload.wikimedia.org/wikipedia/commons/3/3b/Houari_Boumediene%27s_Portrait.jpg';
+new THREE.TextureLoader().load(boumedienePortraitUrl,(texture)=>{
+ texture.colorSpace=THREE.SRGBColorSpace;
+ boumedienePortraitMaterial.map=texture;
+ boumedienePortraitMaterial.needsUpdate=true;
+},undefined,()=>{
+ console.warn('تعذر تحميل الصورة الأرشيفية لهواري بومدين؛ سيبقى إطار الصورة الاحتياطي ظاهراً.');
+});
 // Pendant lights give the counter and cooking line a warm, readable focus.
 const interiorPendantLights:THREE.PointLight[]=[];
 for(const x of [-7,0,7]){
