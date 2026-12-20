@@ -358,6 +358,19 @@ function streetBuilding(x:number,z:number,width:number,height:number,wallColor:s
  }
  const roomGlow=new THREE.PointLight(businessId==='bakery'?0xffd29a:0xffc58a,.8,10);roomGlow.position.set(0,4.6,-.6);shell.add(roomGlow);
  plazaBusinesses.push({id:businessId,name:businessId==='bakery'?'مخبزة الحومة':'مقهى الساحة',x,z,width,doorPosition:new THREE.Vector3(x,0,z+6.62),counterPosition:new THREE.Vector3(x,0,z+4.02),doorOpen:false,doorCloseTimer:0,leftDoor,rightDoor});
+ // Solid furniture in the bakery and cafe must keep the player at a natural distance.
+ if(businessId==='bakery'){
+  addPlayerObstacle('رفوف المخبزة '+x,x-1.58,z-3.55,.62,.48);
+  addPlayerObstacle('فرن المخبزة '+x,x+1.48,z-3.65,.95,.88);
+  addPlayerObstacle('أكياس المخبزة '+x,x,z-.7,1.35,.58);
+ }else{
+  addPlayerObstacle('آلة القهوة '+x,x+1.25,z-3.7,.9,.58);
+  for(const [tx,tz] of [[-1.25,-1.75],[1.15,-1.65]] as [number,number][]){
+   addPlayerObstacle('طاولة مقهى '+x+' '+tx,x+tx,z+tz,.72,.72);
+   for(const side of [-1,1])addPlayerObstacle('كرسي مقهى '+x+' '+tx+' '+side,x+tx+side*.88,z+tz,.34,.34);
+  }
+ }
+
 }
 function updatePlazaBusinesses(dt:number){
  for(const business of plazaBusinesses){
@@ -393,7 +406,7 @@ function canMoveThroughPlazaBusiness(from:THREE.Vector3,to:THREE.Vector3){
  return true;
 }
 type PlayerObstacle={id:string;x:number;z:number;halfX:number;halfZ:number;enabled?:()=>boolean};
-const PLAYER_COLLISION_RADIUS=.28;
+const PLAYER_COLLISION_RADIUS=.38;
 const playerObstacles:PlayerObstacle[]=[];
 function addPlayerObstacle(id:string,x:number,z:number,halfX:number,halfZ:number,enabled?:()=>boolean){playerObstacles.push({id,x,z,halfX,halfZ,enabled});}
 function overlapsPlayerObstacle(position:THREE.Vector3,obstacle:PlayerObstacle){
@@ -408,11 +421,19 @@ function isPlayerPositionBlocked(position:THREE.Vector3){
  for(const business of plazaBusinesses){
   if(overlapsPlayerObstacle(position,{id:business.id+' counter',x:business.x,z:business.z+3.1,halfX:1.92,halfZ:.58}))return true;
   if(overlapsPlayerObstacle(position,{id:business.id+' clerk',x:business.x,z:business.z+1.85,halfX:.38,halfZ:.28}))return true;
+  if(overlapsPlayerObstacle(position,{id:business.id+' back wall',x:business.x,z:business.z-5.45,halfX:business.width/2,halfZ:.18}))return true;
+  if(overlapsPlayerObstacle(position,{id:business.id+' left wall',x:business.x-business.width/2,z:business.z,halfX:.18,halfZ:5.45}))return true;
+  if(overlapsPlayerObstacle(position,{id:business.id+' right wall',x:business.x+business.width/2,z:business.z,halfX:.18,halfZ:5.45}))return true;
  }
  for(const branchWorld of branchWorlds){
   const x=branchWorld.group.position.x,z=branchWorld.group.position.z;
-  if(overlapsPlayerObstacle(position,{id:'branch counter '+branchWorld.id,x,z:z-.7,halfX:1.85,halfZ:.56}))return true;
-  for(let shelf=0;shelf<5;shelf++)if(overlapsPlayerObstacle(position,{id:'branch shelf '+branchWorld.id+' '+shelf,x:x-1.7+shelf*.85,z:z-1.7,halfX:.34,halfZ:.3}))return true;
+  if(overlapsPlayerObstacle(position,{id:'branch counter '+branchWorld.id,x,z:z-.7,halfX:1.9,halfZ:.62}))return true;
+  if(overlapsPlayerObstacle(position,{id:'branch rear wall '+branchWorld.id,x,z:z-2.25,halfX:2.65,halfZ:.18}))return true;
+  if(overlapsPlayerObstacle(position,{id:'branch left wall '+branchWorld.id,x:x-2.55,z,halfX:.18,halfZ:2.35}))return true;
+  if(overlapsPlayerObstacle(position,{id:'branch right wall '+branchWorld.id,x:x+2.55,z,halfX:.18,halfZ:2.35}))return true;
+  if(overlapsPlayerObstacle(position,{id:'branch front left '+branchWorld.id,x:x-1.3,z:z+2.18,halfX:1.28,halfZ:.16}))return true;
+  if(overlapsPlayerObstacle(position,{id:'branch front right '+branchWorld.id,x:x+1.3,z:z+2.18,halfX:1.28,halfZ:.16}))return true;
+  for(let shelf=0;shelf<5;shelf++)if(overlapsPlayerObstacle(position,{id:'branch shelf '+branchWorld.id+' '+shelf,x:x-1.7+shelf*.85,z:z-1.7,halfX:.38,halfZ:.34}))return true;
  }
  for(const car of neighborhoodTraffic)if(overlapsPlayerObstacle(position,{id:'moving traffic',x:car.group.position.x,z:car.group.position.z,halfX:1.08,halfZ:1.92}))return true;
  return false;
@@ -842,14 +863,17 @@ for(const x of[6.45,9.35]){box(diningSet,x,.78,1.82,1.65,.14,1.25,materials.wood
 function addDiningChair(parent:THREE.Object3D,x:number,z:number,rot:number){const chair=new THREE.Group();chair.position.set(x,0,z);chair.rotation.y=rot;parent.add(chair);box(chair,0,.48,0,.72,.12,.7,materials.woodLight);box(chair,0,.95,-.29,.72,.82,.12,materials.wood);for(const lx of[-.28,.28])for(const lz of[-.25,.25])box(chair,lx,.23,lz,.09,.46,.09,materials.wood);}
 for(const x of[6.45,9.35]){addDiningChair(diningSet,x,.55,0);addDiningChair(diningSet,x,3.08,Math.PI);}
 addPlayerObstacle('طاولة الخدمة الأمامية',-.2,-3.1,4.72,.57);
-addPlayerObstacle('طاولة الطاجين',3.4,-4.8,1.34,.56);
-addPlayerObstacle('طاولة تحضير المكونات',4.35,-4.15,1.54,1.04);
+addPlayerObstacle('طاولة الطاجين',3.4,-4.8,1.48,.72);
+addPlayerObstacle('طاولة تحضير المكونات',4.35,-4.15,1.68,1.18);
+addPlayerObstacle('موقد الطهي',3.4,-6.05,1.2,.42);
+addPlayerObstacle('حوض التحضير الخلفي',4.9,-6.35,.78,.42);
+addPlayerObstacle('رف أدوات الطاهي',-4.95,-5.65,.52,.42);
 addPlayerObstacle('رف التخزين الجانبي',5.9,-1,.15,4.02);
 for(let i=0;i<4;i++)addPlayerObstacle('رف الأكياس '+i,6.8,-4.8+i*.85,.38,.38);
 for(const x of [6.45,9.35]){
- addPlayerObstacle('طاولة الجلوس '+x,x,1.82,.9,.7);
- addPlayerObstacle('كرسي أمامي '+x,x,.55,.4,.4);
- addPlayerObstacle('كرسي خلفي '+x,x,3.08,.4,.4);
+ addPlayerObstacle('طاولة الجلوس '+x,x,1.82,1.02,.82);
+ addPlayerObstacle('كرسي أمامي '+x,x,.55,.48,.46);
+ addPlayerObstacle('كرسي خلفي '+x,x,3.08,.48,.46);
 }
 box(scene,-8.65,.48,3.25,1.0,.16,4.9,materials.woodLight);box(scene,-8.65,.91,3.25,1.0,.72,.12,materials.wood);
 for(const z of[1.1,2.55,3.95,5.35])for(const x of[-9.02,-8.28])box(scene,x,.23,z,.09,.46,.09,materials.wood);
@@ -858,9 +882,13 @@ box(scene,10.55,1.18,-5.15,1.15,2.36,1.35,materials.cream);box(scene,9.955,1.18,
 for(const y of[.48,.98,1.48,1.92])box(scene,9.91,y,-5.15,.045,.045,1.0,materials.metal,false);
 addPlayerObstacle('خزانة العرض',10.55,-5.15,.66,.78);
 for(const [x,z] of[[-10.1,-8.7],[10.1,7.2]] as [number,number][]) {cylinder(scene,x,.25,z,.34,.4,.5,materials.red);const leaves=mat('#527b43');for(let i=0;i<5;i++){const leaf=sphere(scene,x+Math.cos(i*Math.PI*2/5)*.2,.85+(i%2)*.12,z+Math.sin(i*Math.PI*2/5)*.2,.22,leaves);leaf.scale.set(.55,1.5,.55);}}
-addPlayerObstacle('مطبخ العامل المستقل',-7.25,-6.15,1.78,.84);
-addPlayerObstacle('طاولة الاستراحة',7.1,7.65,.42,.42);
-addPlayerObstacle('مقعد الاستراحة',8.45,7.8,.95,.42);
+addPlayerObstacle('مطبخ العامل المستقل',-7.25,-6.15,1.92,1.02);
+addPlayerObstacle('طاولة تجهيز العامل',-7.25,-4.85,1.48,.42);
+addPlayerObstacle('رف مخزون العامل',-9.45,-5.25,.42,1.25);
+addPlayerObstacle('طاولة الاستراحة',7.1,7.65,.62,.58);
+addPlayerObstacle('مقعد الاستراحة',8.45,7.8,1.08,.52);
+addPlayerObstacle('نبات الاستراحة 1',-10.1,-8.7,.46,.46);
+addPlayerObstacle('نبات الاستراحة 2',10.1,7.2,.46,.46);
 addPlayerObstacle('الثلاجة',-9.7,-6.8,.58,.48,()=>fridgeFixture.visible);
 addPlayerObstacle('طاولة تطوير 1',-5.7,1.5,.84,.66,()=>extraTables.visible);
 addPlayerObstacle('طاولة تطوير 2',-5.7,4.1,.84,.66,()=>extraTables.visible);
