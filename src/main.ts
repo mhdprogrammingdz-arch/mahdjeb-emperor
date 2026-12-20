@@ -2384,19 +2384,28 @@ function updateCustomers(dt:number){
  if(customerTimer<=0){spawnCustomer();const eventFactor=activeNeighborhoodEvent?.spawnFactor??1;const marketFactor=(getCompetitionMetrics().ownShare<25?1.22:getCompetitionMetrics().ownShare<33?1.1:getCompetitionMetrics().ownShare>43?.91:1)*(brandLevel()>=3?.92:brandLevel()>=2?.96:1);customerTimer=Math.max(16,(30+Math.random()*12-helperLevel*2)*eventFactor*marketFactor*getWorldDemandFactor());}
  for(const c of [...customers]){
   const delta=c.target.clone().sub(c.group.position);delta.y=0;
-  if(delta.length()>.08){
+  const legs=c.group.userData.walkLegs as THREE.Group[];
+  const arms=c.group.userData.walkArms as THREE.Group[];
+  const navVelocity=(c.group.userData.navVelocity??=new THREE.Vector3()) as THREE.Vector3;
+  const distance=delta.length();
+  if(distance>.08){
    if(c.group.userData.isSeated)poseCustomer(c.group,false);
-   c.group.position.addScaledVector(delta.normalize(),dt*c.walkSpeed);
-   c.group.rotation.y=Math.atan2(delta.x,delta.z);
+   const desiredSpeed=Math.min(c.walkSpeed,distance/Math.max(dt,.001));
+   const desiredVelocity=delta.normalize().multiplyScalar(desiredSpeed);
+   navVelocity.x=THREE.MathUtils.damp(navVelocity.x,desiredVelocity.x,8.5,dt);
+   navVelocity.z=THREE.MathUtils.damp(navVelocity.z,desiredVelocity.z,8.5,dt);
+   const stepLength=Math.min(distance,Math.hypot(navVelocity.x,navVelocity.z)*dt);
+   if(stepLength>0)c.group.position.addScaledVector(new THREE.Vector3(navVelocity.x,0,navVelocity.z).normalize(),stepLength);
+   const facing=Math.atan2(navVelocity.x,navVelocity.z);
+   c.group.rotation.y=THREE.MathUtils.damp(c.group.rotation.y,facing,10,dt);
    const walk=clock.elapsedTime*9+c.group.position.x;
-   const legs=c.group.userData.walkLegs as THREE.Group[];
-   const arms=c.group.userData.walkArms as THREE.Group[];
-   legs.forEach((leg,i)=>leg.rotation.x=Math.sin(walk+i*Math.PI)*.62);
-   arms.forEach((arm,i)=>arm.rotation.x=-Math.sin(walk+i*Math.PI)*.38);
-   c.group.position.y=Math.abs(Math.sin(walk*2))*.035;
+   const intensity=THREE.MathUtils.clamp(Math.hypot(navVelocity.x,navVelocity.z)/Math.max(.1,c.walkSpeed),0,1);
+   legs.forEach((leg,i)=>leg.rotation.x=THREE.MathUtils.damp(leg.rotation.x,Math.sin(walk+i*Math.PI)*.58*intensity,12,dt));
+   arms.forEach((arm,i)=>arm.rotation.x=THREE.MathUtils.damp(arm.rotation.x,-Math.sin(walk+i*Math.PI)*.32*intensity,10,dt));
+   c.group.position.y=THREE.MathUtils.damp(c.group.position.y,Math.abs(Math.sin(walk*2))*.025*intensity,10,dt);
   }else{
-   const legs=c.group.userData.walkLegs as THREE.Group[];
-   const arms=c.group.userData.walkArms as THREE.Group[];
+   navVelocity.set(0,0,0);
+   c.group.position.y=THREE.MathUtils.damp(c.group.position.y,0,8,dt);
    legs.forEach(leg=>leg.rotation.x=THREE.MathUtils.damp(leg.rotation.x,0,9,dt));
    arms.forEach(arm=>arm.rotation.x=THREE.MathUtils.damp(arm.rotation.x,0,9,dt));
    if(c.state==='dining'){
