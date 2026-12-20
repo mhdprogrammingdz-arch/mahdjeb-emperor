@@ -1653,6 +1653,10 @@ const desiredCamera=new THREE.Vector3();
 function saveGameState(){
  try{const data:SavedGame={money,reputation,completed,xp,level:playerLevel,ingredientStock,equipmentLevel,helperLevel,dailyMissions:{...dailyMissions,completed:[...dailyMissions.completed]},worldDay,worldDayElapsed,worldWeather,shopUpgrades:[...purchasedShopUpgrades],staff:staffMembers.map(worker=>({name:worker.name,role:worker.role,morale:worker.morale,fatigue:worker.fatigue,experience:worker.experience,isSupervisor:worker.isSupervisor,shiftElapsed:worker.shiftElapsed,shiftBreaks:worker.shiftBreaks})),customerProfiles,finance,branch,empireBranches,competition,brand,delivery,cafe};localStorage.setItem(SAVE_KEY,JSON.stringify(data));localStorage.setItem(DAILY_MISSIONS_KEY,JSON.stringify(dailyMissions));}catch{showToast('تعذر حفظ التقدم على هذا الجهاز.');}
 }
+// Preserve the latest progress when the player backgrounds or closes the game.
+window.addEventListener('pagehide',saveGameState);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveGameState();});
+let autosaveElapsed=0;
 function renderProgressCard(){
  let card=document.querySelector<HTMLElement>('#progress-card');
  if(!card){card=document.createElement('section');card.id='progress-card';card.innerHTML='<div class="progress-top"><strong id="progress-level"></strong><span id="progress-title"></span></div><div class="progress-track"><span id="progress-fill"></span></div><div class="progress-bottom"><span id="progress-xp"></span><span id="progress-next"></span></div>';app.append(card);}
@@ -2792,6 +2796,7 @@ function getDailyMissionPrompt(){
 function animate(){
  requestAnimationFrame(animate);
  const dt=Math.min(clock.getDelta(),.1);
+ if(started&&!gameOver){autosaveElapsed+=dt;if(autosaveElapsed>=12){autosaveElapsed=0;saveGameState();}}
  if(started){marketTimer-=dt;if(marketTimer<=0){marketTimer=90;updateMarketPrices();}}updateWorldEnvironment(dt);updateNeighborhoodEvent(dt);
  updatePlayer(dt);updateCamera(dt);updateStreetLife(dt);updatePlazaBusinesses(dt);updateCafeBusiness(dt);updatePlazaResidents(dt);updateTastingCampaign(dt);updateCustomers(dt);updateHiring(dt);updateStaffTasks(dt);updatePayroll(dt);updateDelivery(dt);updateCourierVisual(dt);updateBranchEconomy(dt);updateCompetition(dt);updateBrand(dt);updateStations();updateServingHandoff(dt);updateCookingSteam(dt);updateCookingOil(dt);updateSpeechBubbles();
  if(cookingTime>0){
