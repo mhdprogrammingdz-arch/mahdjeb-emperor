@@ -863,7 +863,9 @@ for(const x of[6.45,9.35]){box(diningSet,x,.78,1.82,1.65,.14,1.25,materials.wood
 function addDiningChair(parent:THREE.Object3D,x:number,z:number,rot:number){const chair=new THREE.Group();chair.position.set(x,0,z);chair.rotation.y=rot;parent.add(chair);box(chair,0,.48,0,.72,.12,.7,materials.woodLight);box(chair,0,.95,-.29,.72,.82,.12,materials.wood);for(const lx of[-.28,.28])for(const lz of[-.25,.25])box(chair,lx,.23,lz,.09,.46,.09,materials.wood);}
 for(const x of[6.45,9.35]){addDiningChair(diningSet,x,.55,0);addDiningChair(diningSet,x,3.08,Math.PI);}
 addPlayerObstacle('طاولة الخدمة الأمامية',-.2,-3.1,4.72,.57);
-addPlayerObstacle('طاولة الطاجين',3.4,-4.8,1.48,.72);
+// Match the collision footprint to the actual tajine table; the previous oversized box
+// overlapped the clear approach lane and trapped the player before the kitchen.
+addPlayerObstacle('طاولة الطاجين',3.4,-4.8,1.12,.62);
 addPlayerObstacle('طاولة تحضير المكونات',4.35,-4.15,1.68,1.18);
 addPlayerObstacle('موقد الطهي',3.4,-6.05,1.2,.42);
 addPlayerObstacle('حوض التحضير الخلفي',4.9,-6.35,.78,.42);

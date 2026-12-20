@@ -37,6 +37,7 @@ test('player collides with furniture while clear aisles remain walkable', async 
   expect(positions.fountain).toBe(false);
   expect(positions.aisle).toBe(true);
   expect(positions.shopEntryRoute).toEqual([true, true, true, true]);
+  expect(positions.shopEntryRoute[3], 'The final kitchen approach waypoint must remain clear').toBe(true);
 
   await page.evaluate(() => (window as any).__mahdjebE2E.movePlayerTo(0, 0));
   const enteredFurniture = await page.evaluate(() =>
