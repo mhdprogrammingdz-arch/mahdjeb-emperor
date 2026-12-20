@@ -392,6 +392,32 @@ function canMoveThroughPlazaBusiness(from:THREE.Vector3,to:THREE.Vector3){
  }
  return true;
 }
+type PlayerObstacle={id:string;x:number;z:number;halfX:number;halfZ:number;enabled?:()=>boolean};
+const PLAYER_COLLISION_RADIUS=.28;
+const playerObstacles:PlayerObstacle[]=[];
+function addPlayerObstacle(id:string,x:number,z:number,halfX:number,halfZ:number,enabled?:()=>boolean){playerObstacles.push({id,x,z,halfX,halfZ,enabled});}
+function overlapsPlayerObstacle(position:THREE.Vector3,obstacle:PlayerObstacle){
+ if(obstacle.enabled&&!obstacle.enabled())return false;
+ const nearestX=THREE.MathUtils.clamp(position.x,obstacle.x-obstacle.halfX,obstacle.x+obstacle.halfX);
+ const nearestZ=THREE.MathUtils.clamp(position.z,obstacle.z-obstacle.halfZ,obstacle.z+obstacle.halfZ);
+ const dx=position.x-nearestX,dz=position.z-nearestZ;
+ return dx*dx+dz*dz<PLAYER_COLLISION_RADIUS*PLAYER_COLLISION_RADIUS;
+}
+function isPlayerPositionBlocked(position:THREE.Vector3){
+ if(playerObstacles.some(obstacle=>overlapsPlayerObstacle(position,obstacle)))return true;
+ for(const business of plazaBusinesses){
+  if(overlapsPlayerObstacle(position,{id:business.id+' counter',x:business.x,z:business.z+3.1,halfX:1.92,halfZ:.58}))return true;
+  if(overlapsPlayerObstacle(position,{id:business.id+' clerk',x:business.x,z:business.z+1.85,halfX:.38,halfZ:.28}))return true;
+ }
+ for(const branchWorld of branchWorlds){
+  const x=branchWorld.group.position.x,z=branchWorld.group.position.z;
+  if(overlapsPlayerObstacle(position,{id:'branch counter '+branchWorld.id,x,z:z-.7,halfX:1.85,halfZ:.56}))return true;
+  for(let shelf=0;shelf<5;shelf++)if(overlapsPlayerObstacle(position,{id:'branch shelf '+branchWorld.id+' '+shelf,x:x-1.7+shelf*.85,z:z-1.7,halfX:.34,halfZ:.3}))return true;
+ }
+ for(const car of neighborhoodTraffic)if(overlapsPlayerObstacle(position,{id:'moving traffic',x:car.group.position.x,z:car.group.position.z,halfX:1.08,halfZ:1.92}))return true;
+ return false;
+}
+function canMovePlayer(from:THREE.Vector3,to:THREE.Vector3){return canMoveThroughPlazaBusiness(from,to)&&!isPlayerPositionBlocked(to);}
 streetBuilding(-16,34,12,8.5,'#d8b88e','بقالة الحومة','#42634a');
 streetBuilding(16,39,12,9,'#d6c3a7','قهوة الحومة','#68412d');
 streetBuilding(0,56,25,10,'#c58e72','مرحبا بيكم في حومتنا','#8b3e2f');
@@ -399,6 +425,7 @@ streetBuilding(0,56,25,10,'#c58e72','مرحبا بيكم في حومتنا','#8b
 // Street lamps with warm glowing lanterns.
 const streetLampLights:THREE.PointLight[]=[];
 for(const x of [-7.1,7.1])for(const z of [23,37,51]){
+ addPlayerObstacle('عمود إنارة الشارع '+x+' '+z,x,z,.16,.16);
  cylinder(scene,x,2.45,z,.075,.075,4.7,materials.metal,12);
  box(scene,x+(x<0?.42:-.42),4.72,z,.9,.07,.08,materials.metal,false);
  const lamp=sphere(scene,x+(x<0?.82:-.82),4.52,z,.19,mat('#f4c56e'));
@@ -418,16 +445,21 @@ function streetCar(x:number,z:number,color:string){
 }
 streetCar(-5.25,31,'#557b79');
 streetCar(5.25,43,'#9b5741');
+addPlayerObstacle('سيارة متوقفة 1',-5.25,31,1.18,1.98);
+addPlayerObstacle('سيارة متوقفة 2',5.25,43,1.18,1.98);
 const scooter=new THREE.Group();scene.add(scooter);scooter.position.set(6.3,0,25.5);
 for(const z of [-.52,.52]){const wheel=cylinder(scooter,0,.28,z,.27,.27,.12,materials.black,16);wheel.rotation.z=Math.PI/2;}
 box(scooter,0,.72,0,.48,.58,.95,materials.red);
 cylinder(scooter,0,1.12,-.2,.035,.035,.65,materials.metal,10);
+addPlayerObstacle('دراجة الحومة',6.3,25.5,.42,.72);
 for(const x of [-10.1,10.1])for(const z of [27,40,52]){
+ addPlayerObstacle('حوض شارع '+x+' '+z,x,z,.52,.52);
  const pot=cylinder(scene,x,.28,z,.48,.48,.55,mat('#9a6847'),16);
  cylinder(scene,x,.66,z,.34,.34,.2,mat('#4b7548'),12);
  for(let n=0;n<5;n++)sphere(scene,x+Math.cos(n*1.25)*.24,.98+(n%2)*.12,z+Math.sin(n*1.25)*.24,.28,mat(n%2?'#527d4c':'#6d914f'));
 }
 const produceStand= new THREE.Group();scene.add(produceStand);produceStand.position.set(-8.1,0,39);
+addPlayerObstacle('طاولة بقالة الحومة',-8.1,39,1.28,.62);
 box(produceStand,0,.75,0,2.1,1.4,.85,materials.wood);
 for(let i=0;i<7;i++)sphere(produceStand,-.78+(i%4)*.48,1.55+(i%2)*.08,-.12+Math.floor(i/4)*.28,.19,mat(['#b84432','#e0a53e','#63834b'][i%3]));
 box(produceStand,0,2.0,0,2.35,.12,1.05,materials.woodLight);
@@ -460,6 +492,7 @@ streetBuilding(-11,100,5.2,7.2,'#d8b88e','مخبزة الحومة','#9b593d','ba
 streetBuilding(11,100,5.2,7.2,'#d6c3a7','مقهى الساحة','#315b4b','cafe');
 // A welcoming arch marks the transition from the road into the square.
 for(const x of [-6.8,6.8]){
+ addPlayerObstacle('دعامة مدخل الساحة '+x,x,82.8,.32,.38);
  box(scene,x,1.9,82.8,.48,3.8,.55,materials.woodLight);
  box(scene,x,3.85,82.8,.78,.18,.85,materials.gold);
 }
@@ -469,6 +502,7 @@ const plazaWelcomeCtx=plazaWelcomeCanvas.getContext('2d')!;plazaWelcomeCtx.fillS
 const plazaWelcomeTexture=new THREE.CanvasTexture(plazaWelcomeCanvas);plazaWelcomeTexture.colorSpace=THREE.SRGBColorSpace;
 const plazaWelcomeSign=new THREE.Mesh(new THREE.PlaneGeometry(8.2,1.76),new THREE.MeshBasicMaterial({map:plazaWelcomeTexture}));plazaWelcomeSign.position.set(0,3.85,83.14);scene.add(plazaWelcomeSign);
 // Center fountain with a visible water surface and a warm evening accent.
+addPlayerObstacle('نافورة الساحة',0,96,1.88,1.88);
 cylinder(scene,0,.05,96,1.72,1.82,.26,plazaDarkStone,48);
 cylinder(scene,0,.22,96,1.45,1.52,.12,plazaLightStone,48);
 cylinder(scene,0,.32,96,1.25,1.25,.08,plazaWater,48);
@@ -478,6 +512,7 @@ cylinder(scene,0,1.08,96,.59,.59,.05,plazaWater,32);
 const fountainGlow=new THREE.PointLight(0x72c8cb,.5,7);fountainGlow.position.set(0,1.5,96);scene.add(fountainGlow);
 // Seating, cafe tables, planters and flowering beds make the square useful as a social hub.
 function addPlazaBench(x:number,z:number,rotation=0){
+ addPlayerObstacle('مقعد الساحة '+x+' '+z,x,z,1.02,.42);
  const group=new THREE.Group();group.position.set(x,0,z);group.rotation.y=rotation;scene.add(group);
  box(group,0,.52,0,1.9,.16,.52,materials.woodLight);
  box(group,0,.93,-.22,1.9,.72,.14,materials.wood);
@@ -485,17 +520,21 @@ function addPlazaBench(x:number,z:number,rotation=0){
 }
 addPlazaBench(-4.6,87.7,0);addPlazaBench(4.6,87.7,0);addPlazaBench(-4.6,104.2,Math.PI);addPlazaBench(4.6,104.2,Math.PI);
 function addPlazaTable(x:number,z:number){
+ addPlayerObstacle('طاولة الساحة '+x+' '+z,x,z,.62,.62);
+ for(let side=0;side<3;side++){const a=side*Math.PI*2/3;addPlayerObstacle('كرسي الساحة '+x+' '+z+' '+side,x+Math.cos(a)*.78,z+Math.sin(a)*.78,.34,.34);}
  cylinder(scene,x,.82,z,.48,.48,.12,materials.woodLight,24);
  cylinder(scene,x,.4,z,.11,.16,.72,materials.metal,16);
  for(let side=0;side<3;side++){const a=side*Math.PI*2/3;box(scene,x+Math.cos(a)*.78,.38,z+Math.sin(a)*.78,.46,.72,.44,materials.wood);}
 }
 addPlazaTable(8,91.8);addPlazaTable(8,97.2);
 for(const x of [-10.8,10.8])for(const z of [88.5,104.8]){
+ addPlayerObstacle('حوض زهور الساحة '+x+' '+z,x,z,.72,.72);
  cylinder(scene,x,.23,z,.68,.72,.45,mat('#986d4e'),20);
  cylinder(scene,x,.49,z,.54,.54,.16,plazaLeaf,20);
  for(let i=0;i<6;i++){const leaf=sphere(scene,x+Math.cos(i*Math.PI/3)*.34,.92+(i%2)*.15,z+Math.sin(i*Math.PI/3)*.34,.28,mat(i%2?'#487248':'#6c965b'));leaf.scale.set(.8,1.3,.8);}
 }
 for(const x of [-9,9])for(const z of [88,99,106]){
+ addPlayerObstacle('عمود إنارة الساحة '+x+' '+z,x,z,.15,.15);
  cylinder(scene,x,2.1,z,.055,.065,4.1,materials.metal,12);
  box(scene,x,4.12,z,.62,.07,.08,materials.metal);
  const bulb=sphere(scene,x,3.98,z,.14,mat('#f1c779'));
@@ -678,7 +717,9 @@ box(scene,5.9,.08,-1.0,.1,.1,8,materials.wood,false);
 
 // Player model
 const player=new THREE.Group();scene.add(player);player.position.set(0,0,13.0);player.rotation.y=Math.PI;
-const shopEntryTarget=new THREE.Vector3(2.25,0,-4.0);
+const shopEntryTarget=new THREE.Vector3(1.7,0,-4.0);
+const shopEntryRoute=[new THREE.Vector3(0,0,8.7),new THREE.Vector3(-4.4,0,8.7),new THREE.Vector3(-4.4,0,-4.0),shopEntryTarget];
+let shopEntryWaypointIndex=0;
 let enteringShop=false,doorOpen=0;
 const playerBody=new THREE.Group();player.add(playerBody);
 const torso= new THREE.Mesh(new THREE.CapsuleGeometry(.32,.55,5,10),materials.shirt);
@@ -800,11 +841,29 @@ const extraTables=new THREE.Group();for(const [x,z] of [[-5.7,1.5],[-5.7,4.1]] a
 for(const x of[6.45,9.35]){box(diningSet,x,.78,1.82,1.65,.14,1.25,materials.woodLight);for(const lx of[-.62,.62])for(const z of[1.34,2.30])box(diningSet,x+lx,.38,z,.11,.76,.11,materials.wood);box(diningSet,x,.86,1.82,1.18,.025,.12,materials.red,false);cylinder(diningSet,x,.91,1.82,.22,.22,.045,materials.cream,20);}
 function addDiningChair(parent:THREE.Object3D,x:number,z:number,rot:number){const chair=new THREE.Group();chair.position.set(x,0,z);chair.rotation.y=rot;parent.add(chair);box(chair,0,.48,0,.72,.12,.7,materials.woodLight);box(chair,0,.95,-.29,.72,.82,.12,materials.wood);for(const lx of[-.28,.28])for(const lz of[-.25,.25])box(chair,lx,.23,lz,.09,.46,.09,materials.wood);}
 for(const x of[6.45,9.35]){addDiningChair(diningSet,x,.55,0);addDiningChair(diningSet,x,3.08,Math.PI);}
+addPlayerObstacle('طاولة الخدمة الأمامية',-.2,-3.1,4.72,.57);
+addPlayerObstacle('طاولة الطاجين',3.4,-4.8,1.34,.56);
+addPlayerObstacle('طاولة تحضير المكونات',4.35,-4.15,1.54,1.04);
+addPlayerObstacle('رف التخزين الجانبي',5.9,-1,.15,4.02);
+for(let i=0;i<4;i++)addPlayerObstacle('رف الأكياس '+i,6.8,-4.8+i*.85,.38,.38);
+for(const x of [6.45,9.35]){
+ addPlayerObstacle('طاولة الجلوس '+x,x,1.82,.9,.7);
+ addPlayerObstacle('كرسي أمامي '+x,x,.55,.4,.4);
+ addPlayerObstacle('كرسي خلفي '+x,x,3.08,.4,.4);
+}
 box(scene,-8.65,.48,3.25,1.0,.16,4.9,materials.woodLight);box(scene,-8.65,.91,3.25,1.0,.72,.12,materials.wood);
 for(const z of[1.1,2.55,3.95,5.35])for(const x of[-9.02,-8.28])box(scene,x,.23,z,.09,.46,.09,materials.wood);
+addPlayerObstacle('مقعد انتظار الزبائن',-8.65,3.25,.58,2.55);
 box(scene,10.55,1.18,-5.15,1.15,2.36,1.35,materials.cream);box(scene,9.955,1.18,-5.15,.055,2.16,1.12,mat('#9bc8c8',.22,.12));box(scene,9.91,1.18,-5.15,.035,2.12,.055,materials.metal);
 for(const y of[.48,.98,1.48,1.92])box(scene,9.91,y,-5.15,.045,.045,1.0,materials.metal,false);
+addPlayerObstacle('خزانة العرض',10.55,-5.15,.66,.78);
 for(const [x,z] of[[-10.1,-8.7],[10.1,7.2]] as [number,number][]) {cylinder(scene,x,.25,z,.34,.4,.5,materials.red);const leaves=mat('#527b43');for(let i=0;i<5;i++){const leaf=sphere(scene,x+Math.cos(i*Math.PI*2/5)*.2,.85+(i%2)*.12,z+Math.sin(i*Math.PI*2/5)*.2,.22,leaves);leaf.scale.set(.55,1.5,.55);}}
+addPlayerObstacle('مطبخ العامل المستقل',-7.25,-6.15,1.78,.84);
+addPlayerObstacle('طاولة الاستراحة',7.1,7.65,.42,.42);
+addPlayerObstacle('مقعد الاستراحة',8.45,7.8,.95,.42);
+addPlayerObstacle('الثلاجة',-9.7,-6.8,.58,.48,()=>fridgeFixture.visible);
+addPlayerObstacle('طاولة تطوير 1',-5.7,1.5,.84,.66,()=>extraTables.visible);
+addPlayerObstacle('طاولة تطوير 2',-5.7,4.1,.84,.66,()=>extraTables.visible);
 type SpeechBubble={sprite:THREE.Sprite;canvas:HTMLCanvasElement;ctx:CanvasRenderingContext2D;texture:THREE.CanvasTexture;expiresAt:number};
 const speechBubbles:SpeechBubble[]=[];
 type CustomerKind='student'|'worker'|'family'|'negotiator'|'neighbor';
@@ -2489,7 +2548,7 @@ app.append(quickManageButton);
 // The chef stays at the griddle; the player can orbit the camera freely from inside the shop.
 startButton.addEventListener('click',()=>{
  if(enteringShop||started)return;
- enteringShop=true;startButton.disabled=true;
+ enteringShop=true;shopEntryWaypointIndex=0;startButton.disabled=true;
  void audioContext.resume();
  startScreen.classList.add('hidden');
  showToast('يتم فتح باب المحل...');
@@ -2502,13 +2561,25 @@ function updatePlayer(dt:number){
   doorOpen=Math.min(1,doorOpen+dt*1.65);
   doorLeft.position.x=THREE.MathUtils.damp(doorLeft.position.x,-3.15,5,dt);
   doorRight.position.x=THREE.MathUtils.damp(doorRight.position.x,3.15,5,dt);
-  const delta=shopEntryTarget.clone().sub(player.position);delta.y=0;
+  const waypoint=shopEntryRoute[shopEntryWaypointIndex]??shopEntryTarget;
+  const delta=waypoint.clone().sub(player.position);delta.y=0;
   if(doorOpen>.72&&delta.length()>.12){
-   player.position.addScaledVector(delta.normalize(),Math.min(delta.length(),dt*2.5));
-   player.rotation.y=Math.atan2(delta.x,delta.z);
+   const step=delta.clone().normalize().multiplyScalar(Math.min(delta.length(),dt*2.5));
+   const next=player.position.clone().add(step);
+   if(canMovePlayer(player.position,next))player.position.copy(next);
+   else{
+    const slideX=player.position.clone();slideX.x=next.x;
+    const slideZ=player.position.clone();slideZ.z=next.z;
+    if(canMovePlayer(player.position,slideX))player.position.copy(slideX);
+    else if(canMovePlayer(player.position,slideZ))player.position.copy(slideZ);
+   }
+   const actual=new THREE.Vector3().subVectors(player.position,previousPlayerPosition);
+   if(actual.lengthSq()>.00002)player.rotation.y=Math.atan2(actual.x,actual.z);
    const walk=clock.elapsedTime*9;
    legs.forEach((leg,i)=>leg.rotation.x=Math.sin(walk+i*Math.PI)*.62);
    arms.forEach((arm,i)=>arm.rotation.x=-Math.sin(walk+i*Math.PI)*.25);
+  }else if(delta.length()<=.12&&shopEntryWaypointIndex<shopEntryRoute.length-1){
+   shopEntryWaypointIndex++;
   }else if(delta.length()<=.12){
    player.position.copy(shopEntryTarget);player.rotation.y=0;
    legs.forEach(leg=>leg.rotation.x=0);
@@ -2545,13 +2616,13 @@ function updatePlayer(dt:number){
    nextPosition.x=THREE.MathUtils.clamp(nextPosition.x,-12.4,12.4);
    nextPosition.z=THREE.MathUtils.clamp(nextPosition.z,-8.4,109.5);
    if(Math.abs(nextPosition.x)<2.65&&nextPosition.z>8.9&&nextPosition.z<12.8)doorOpen=1;
-   if(canMoveThroughPlazaBusiness(player.position,nextPosition)){
+   if(canMovePlayer(player.position,nextPosition)){
     player.position.copy(nextPosition);
    }else{
     const slideX=player.position.clone();slideX.x=nextPosition.x;
     const slideZ=player.position.clone();slideZ.z=nextPosition.z;
-    const canSlideX=canMoveThroughPlazaBusiness(player.position,slideX);
-    const canSlideZ=canMoveThroughPlazaBusiness(player.position,slideZ);
+    const canSlideX=canMovePlayer(player.position,slideX);
+    const canSlideZ=canMovePlayer(player.position,slideZ);
     if(canSlideX&&canSlideZ){
      const xProgress=Math.abs(step.x),zProgress=Math.abs(step.z);
      player.position.copy(xProgress>=zProgress?slideX:slideZ);
@@ -3104,7 +3175,7 @@ orbit.target.set(0,1.2,10.5);
 camera.updateProjectionMatrix();
 orbit.update();
 if(new URLSearchParams(location.search).get('e2e')==='1'){
- (window as Window&{__mahdjebE2E?:{getState:()=>unknown;startSimulation:()=>void;startTestOrder:()=>void;spawnTestDirt:()=>void;getCleaningDirtCount:()=>number;getCafeState:()=>unknown;spawnCafeTestCustomer:()=>void;serveCafeTestOrder:()=>void;upgradeCafeTest:()=>void;spawnTestQueueCustomer:()=>void;setStaffShiftElapsed:(role:string,seconds:number)=>void;runStaffShiftScheduler:()=>void;clearTestDirt:()=>void;setStaffRoutineStage:(role:string,stage:string)=>void;setStaffMorale:(role:string,morale:number)=>void;setStaffFatigue:(role:string,fatigue:number)=>void;awardStaffExperience:(role:string,amount:number)=>void;appointStaffSupervisor:(role:string)=>void;startStaffMeeting:(role:string)=>void;movePlayerTo:(x:number,z:number)=>void;interact:()=>void;getDailyMissions:()=>unknown;advanceWorldDay:()=>void;setWorldClock:(hour:number,minute?:number)=>void;setWorldWeather:(weather:WorldWeather)=>void;moveToTastingStand:()=>void;getWorldState:()=>unknown;getStaffPurchaseQuote:(role:string,ids:IngredientId[])=>{discount:number;cost:number}|null;finishStaffRest:(role:string)=>void;setIngredientStock:(id:IngredientId,amount:number)=>void}}).__mahdjebE2E={
+ (window as Window&{__mahdjebE2E?:{getState:()=>unknown;startSimulation:()=>void;startTestOrder:()=>void;spawnTestDirt:()=>void;getCleaningDirtCount:()=>number;getCafeState:()=>unknown;spawnCafeTestCustomer:()=>void;serveCafeTestOrder:()=>void;upgradeCafeTest:()=>void;spawnTestQueueCustomer:()=>void;setStaffShiftElapsed:(role:string,seconds:number)=>void;runStaffShiftScheduler:()=>void;clearTestDirt:()=>void;setStaffRoutineStage:(role:string,stage:string)=>void;setStaffMorale:(role:string,morale:number)=>void;setStaffFatigue:(role:string,fatigue:number)=>void;awardStaffExperience:(role:string,amount:number)=>void;appointStaffSupervisor:(role:string)=>void;startStaffMeeting:(role:string)=>void;movePlayerTo:(x:number,z:number)=>void;canStandAt:(x:number,z:number)=>boolean;tryMovePlayerTo:(x:number,z:number)=>boolean;getPlayerPosition:()=>{x:number;z:number};interact:()=>void;getDailyMissions:()=>unknown;advanceWorldDay:()=>void;setWorldClock:(hour:number,minute?:number)=>void;setWorldWeather:(weather:WorldWeather)=>void;moveToTastingStand:()=>void;getWorldState:()=>unknown;getStaffPurchaseQuote:(role:string,ids:IngredientId[])=>{discount:number;cost:number}|null;finishStaffRest:(role:string)=>void;setIngredientStock:(id:IngredientId,amount:number)=>void}}).__mahdjebE2E={
   getState:()=>({money,reputation,completed,xp,playerCoffeeBoost,businesses:plazaBusinesses.map(business=>({id:business.id,doorOpen:business.doorOpen})),ingredients:{...ingredientStock},started,enteringShop,customers:customers.length,currentCustomer:!!currentCustomer,orderAccepted,gameStep,applicant:!!applicant,staffOrderPrepActive:!!staffOrderPrep?.active,staffOrderPrep:staffOrderPrep?{ingredientsReady:staffOrderPrep.ingredientsReady,doughReady:staffOrderPrep.doughReady,elapsed:clock.elapsedTime-staffOrderPrep.startedAt}:null,staffMeetingActive:!!staffMeeting?.active,staffMeetingPhase:staffMeeting?.phase??null,staffMeetingTimeLeft:staffMeeting?.timeLeft??0,staffMeetingGatherElapsed:staffMeeting?.gatherElapsed??0,world:{day:worldDay,time:getWorldTimeText(),phase:getWorldPhase(),phaseLabel:getWorldPhaseLabel(),weather:worldWeather,demandFactor:getWorldDemandFactor(),deliveryFactor:getDeliveryDemandFactor()},tasting:tastingCampaign?{active:true,served:tastingCampaign.served,spawned:tastingCampaign.spawned,remaining:tastingCampaign.timeLeft,visitors:tastingCampaign.visitors.length}: {active:false,lastScore:lastTastingScore},delivery:{pending:delivery.pending?{...delivery.pending}:null,active:delivery.active?{...delivery.active}:null,timeLeft:delivery.timeLeft,completed:delivery.completed,parcelOnShelf:deliveryPackingParcel.visible,cargoLoaded:courierCargo.visible},staff:staffMembers.map(worker=>({role:worker.role,taskStage:worker.taskStage,taskTimer:worker.taskTimer,taskLabel:worker.taskLabel,morale:worker.morale,fatigue:worker.fatigue,experience:worker.experience,level:worker.level,isSupervisor:worker.isSupervisor,fatigueWarningSent:!!worker.fatigueWarningSent,shiftElapsed:worker.shiftElapsed,shiftBreaks:worker.shiftBreaks,shiftBreakPending:worker.shiftBreakPending,shiftBreakActive:worker.shiftBreakActive,restReason:worker.restReason,restTimer:worker.restTimer,restTravelTimer:worker.restTravelTimer??0,restDistance:worker.group.position.distanceTo(staffRestSpot),workRate:staffWorkRate(worker),rushMultiplier:staffRushMultiplier(worker),leadershipBonus:staffLeadershipBonus(worker),purchaseDiscount:staffPurchaseDiscount(worker),resumeTaskStage:worker.resumeTaskStage,position:{x:worker.group.position.x,z:worker.group.position.z},target:{x:worker.target.x,z:worker.target.z}}))}),
   startSimulation:()=>{enteringShop=false;started=true;player.position.copy(shopEntryTarget);startScreen.classList.add('hidden');},
   setStaffShiftElapsed:(role,seconds)=>{const worker=staffMembers.find(item=>item.role===role);if(worker){worker.shiftElapsed=Math.max(0,Math.min(staffShiftDuration,seconds));worker.shiftBreakPending=worker.shiftElapsed>=staffShiftDuration;refreshManagement();}},
@@ -3122,6 +3193,9 @@ if(new URLSearchParams(location.search).get('e2e')==='1'){
   getWorldState:()=>({day:worldDay,time:getWorldTimeText(),phase:getWorldPhase(),weather:worldWeather,demandFactor:getWorldDemandFactor(),deliveryFactor:getDeliveryDemandFactor(),trafficCars:neighborhoodTraffic.length,tastingActive:!!tastingCampaign?.active,tastingServed:tastingCampaign?.served??lastTastingServed,tastingSpawned:tastingCampaign?.spawned??0,tastingVisitors:tastingCampaign?.visitors.length??0,lastTastingScore}),
   getDailyMissions:()=>({...dailyMissions,completed:[...dailyMissions.completed],ready:dailyMissions.activeId?dailyMissionReady(dailyMissions.activeId):false}),
   movePlayerTo:(x,z)=>{player.position.set(THREE.MathUtils.clamp(x,-12.4,12.4),0,THREE.MathUtils.clamp(z,-8.4,109.5));},
+  canStandAt:(x,z)=>!isPlayerPositionBlocked(new THREE.Vector3(x,0,z)),
+  tryMovePlayerTo:(x,z)=>{const destination=new THREE.Vector3(THREE.MathUtils.clamp(x,-12.4,12.4),0,THREE.MathUtils.clamp(z,-8.4,109.5));if(!canMovePlayer(player.position,destination))return false;player.position.copy(destination);return true;},
+  getPlayerPosition:()=>({x:player.position.x,z:player.position.z}),
   interact:()=>interact(),
   advanceWorldDay:()=>{worldDayElapsed=359.99;updateWorldEnvironment(.02);},
   getStaffPurchaseQuote:(role,ids)=>{const worker=staffMembers.find(item=>item.role===role||item.name===role);return worker?{discount:staffPurchaseDiscount(worker),cost:staffPurchaseCost(worker,ids)}:null;},
