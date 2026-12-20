@@ -713,3 +713,17 @@ button{margin:8px 0;padding:10px 20px;font-size:13px}
   max-width: min(88vw, 420px);
   text-align: center;
 }
+
+
+/* Minimal immersive mobile controls: a single analog stick and contextual actions. */
+#street-controls{display:block!important;position:absolute;z-index:30;left:max(18px,env(safe-area-inset-left));bottom:max(24px,env(safe-area-inset-bottom));width:132px;height:132px;pointer-events:auto;touch-action:none}
+#move-stick{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 35% 28%,rgba(255,255,255,.17),rgba(16,25,21,.44));border:1px solid rgba(255,255,255,.26);box-shadow:0 8px 28px rgba(0,0,0,.25);backdrop-filter:blur(5px);touch-action:none}
+#move-stick:after{content:'';position:absolute;inset:17%;border:1px solid rgba(255,255,255,.13);border-radius:50%}
+#move-stick-knob{position:absolute;z-index:1;left:50%;top:50%;width:48px;height:48px;margin:-24px;border-radius:50%;background:linear-gradient(145deg,rgba(245,224,179,.88),rgba(135,100,57,.88));border:1px solid rgba(255,255,255,.55);box-shadow:0 3px 12px rgba(0,0,0,.35);pointer-events:none}
+#street-interact{display:none!important;position:absolute;z-index:31;right:max(20px,env(safe-area-inset-right));bottom:max(45px,env(safe-area-inset-bottom));width:72px;height:72px;border-radius:50%;padding:0;font:800 12px 'Cairo';color:#fff4d8;border:1px solid #e9ca8b;background:rgba(54,39,23,.76);backdrop-filter:blur(8px);box-shadow:0 5px 18px #0006}
+#street-interact.is-visible{display:grid!important;place-items:center}
+#quick-manage{display:none!important;position:absolute;z-index:32;right:max(14px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top));width:42px;height:42px;border-radius:50%;padding:0;font-size:19px;color:#fff0cf;background:rgba(31,39,32,.68);border:1px solid #ffffff35;backdrop-filter:blur(8px)}
+#quick-manage.is-visible{display:grid!important;place-items:center}
+#management-toggle{display:none!important}
+@media(min-width:801px) and (pointer:fine){#street-controls{width:116px;height:116px;opacity:.72}#street-interact{width:64px;height:64px}}
+@media(max-width:800px){#street-controls{width:116px;height:116px}#move-stick-knob{width:44px;height:44px;margin:-22px}}

@@ -2233,17 +2233,36 @@ window.addEventListener('keydown',e=>{
 // Touch D-pad for walking around the neighborhood on phones.
 const streetControls=document.createElement('div');
 streetControls.id='street-controls';
-streetControls.innerHTML='<button data-move="w" aria-label="إلى الأمام">▲</button><div><button data-move="a" aria-label="يسار">◀</button><button data-move="s" aria-label="إلى الخلف">▼</button><button data-move="d" aria-label="يمين">▶</button></div><button data-move="shift" class="street-run" aria-label="الركض">🏃 ركض</button><small>اسحب الكاميرا للنظر · اقترب من الباب للخروج تلقائياً</small>';
+streetControls.innerHTML='<div id="move-stick" aria-label="عصا الحركة"><div id="move-stick-knob"></div></div>';
 app.append(streetControls);
-streetControls.querySelectorAll<HTMLButtonElement>('[data-move]').forEach(button=>{
- const key=button.dataset.move!,release=()=>keys.delete(key);
- button.addEventListener('pointerdown',event=>{event.preventDefault();keys.add(key);button.setPointerCapture(event.pointerId);});
- button.addEventListener('pointerup',release);button.addEventListener('pointercancel',release);button.addEventListener('lostpointercapture',release);
-});
+const moveStick=streetControls.querySelector<HTMLElement>('#move-stick')!;
+const moveStickKnob=streetControls.querySelector<HTMLElement>('#move-stick-knob')!;
+let stickPointer:number|null=null;
+function updateStick(event:PointerEvent){
+ const rect=moveStick.getBoundingClientRect(),radius=rect.width*.34;
+ const dx=event.clientX-(rect.left+rect.width/2),dy=event.clientY-(rect.top+rect.height/2);
+ const length=Math.hypot(dx,dy),scale=length>radius?radius/length:1;
+ const x=dx*scale,y=dy*scale;
+ moveStickKnob.style.transform='translate('+x+'px,'+y+'px)';
+ joystickVector={x:x/radius,y:y/radius};
+}
+function releaseStick(){
+ stickPointer=null;joystickVector={x:0,y:0};moveStickKnob.style.transform='translate(0,0)';
+}
+moveStick.addEventListener('pointerdown',event=>{event.preventDefault();stickPointer=event.pointerId;moveStick.setPointerCapture(event.pointerId);updateStick(event);});
+moveStick.addEventListener('pointermove',event=>{if(event.pointerId===stickPointer)updateStick(event);});
+moveStick.addEventListener('pointerup',releaseStick);
+moveStick.addEventListener('pointercancel',releaseStick);
+moveStick.addEventListener('lostpointercapture',releaseStick);
 const streetInteractButton=document.createElement('button');
-streetInteractButton.id='street-interact';streetInteractButton.type='button';streetInteractButton.textContent='E · تفاعل';
+streetInteractButton.id='street-interact';streetInteractButton.type='button';streetInteractButton.textContent='تفاعل';
 streetInteractButton.addEventListener('click',()=>{if(started)interact();});
 app.append(streetInteractButton);
+const quickManageButton=document.createElement('button');
+quickManageButton.id='quick-manage';quickManageButton.type='button';quickManageButton.textContent='⚙';
+quickManageButton.setAttribute('aria-label','إدارة المحل');
+quickManageButton.addEventListener('click',()=>managementPanel.classList.toggle('hidden'));
+app.append(quickManageButton);
 // The chef stays at the griddle; the player can orbit the camera freely from inside the shop.
 startButton.addEventListener('click',()=>{
  if(enteringShop||started)return;
@@ -2281,8 +2300,8 @@ function updatePlayer(dt:number){
  if(playerCoffeeBoost>0)playerCoffeeBoost=Math.max(0,playerCoffeeBoost-dt);
  let walking=false;
  if(!cookingView&&!handoffShot&&marketPanel.classList.contains('hidden')&&branchPanel.classList.contains('hidden')&&plazaBusinessPanel.classList.contains('hidden')){
-  const forwardInput=Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown'));
-  const sideInput=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'));
+  const forwardInput=THREE.MathUtils.clamp(Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown'))-joystickVector.y,-1,1);
+  const sideInput=THREE.MathUtils.clamp(Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'))+joystickVector.x,-1,1);
   if(forwardInput||sideInput){
    walking=true;
    const direction=new THREE.Vector3(sideInput,0,forwardInput).normalize();
@@ -2398,6 +2417,11 @@ function updateCustomers(dt:number){
 }
 function updateStations(){
  promptEl.classList.add('hidden');
+ const nearPerson=plazaResidents.some(item=>player.position.distanceTo(item.position)<3.7);
+ const nearParcel=dailyMissions.activeId==='parcel'&&!dailyMissions.parcelPicked&&parcelPickup.visible&&player.position.distanceTo(parcelPickupPosition)<3.0;
+ const nearStation=stations.some(item=>player.position.distanceTo(item.position)<2.1);
+ streetInteractButton.classList.toggle('is-visible',started&&!gameOver&&!cookingView&&!handoffShot&&(nearPerson||nearParcel||nearStation));
+ quickManageButton.classList.toggle('is-visible',started&&!gameOver);
 }
 const tastingStandPosition=new THREE.Vector3(8.85,0,30.25);
 const tastingBooth=new THREE.Group();tastingBooth.position.copy(tastingStandPosition);scene.add(tastingBooth);
