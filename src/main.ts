@@ -1913,7 +1913,14 @@ function updateHud(){
   orderText.textContent=`${lines} | المجموع: ${orderTotal} دج | ${names[gameStep]}`;
  }else orderText.textContent='بانتظار زبون جديد';
  stepsEl.innerHTML='';
- for(let i=0;i<4;i++){const d=document.createElement('div');d.className='step'+(i<gameStep?' done':'');stepsEl.append(d);}
+ const stepLabels=['استقبال','تجهيز','طهي','دفع'];
+ for(let i=0;i<4;i++){
+  const d=document.createElement('div');
+  d.className='step'+(i<gameStep?' done':i===gameStep&&currentCustomer?' active':'');
+  d.textContent=stepLabels[i];
+  d.setAttribute('aria-label',stepLabels[i]+(i<gameStep?' · مكتمل':i===gameStep&&currentCustomer?' · المرحلة الحالية':''));
+  stepsEl.append(d);
+ }
 }
 function renderDialogueOrder(){
  if(!currentCustomer)return;

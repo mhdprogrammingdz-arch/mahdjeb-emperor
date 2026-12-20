@@ -749,3 +749,16 @@ button{margin:8px 0;padding:10px 20px;font-size:13px}
  border:1px solid rgba(231,190,116,.68);
  box-shadow:0 24px 70px rgba(0,0,0,.48);
 }
+
+
+/* Compact labelled service journey: customer -> prep -> griddle -> payment. */
+#steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:9px}
+#steps .step{
+ min-height:28px;display:grid;place-items:center;padding:4px 2px;
+ border:1px solid rgba(226,194,139,.25);border-radius:8px;
+ background:rgba(255,255,255,.055);color:#d6c5a8;
+ font-size:10px;font-weight:800;line-height:1.2;
+}
+#steps .step.done{border-color:#82b88b;background:rgba(74,132,83,.22);color:#c7ebc9}
+#steps .step.active{border-color:#edc77d;background:rgba(184,126,47,.24);color:#ffe2a3;box-shadow:inset 0 0 0 1px rgba(237,199,125,.12)}
+@media(max-width:520px){#steps .step{font-size:9px;min-height:25px}}
