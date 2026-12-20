@@ -2587,6 +2587,25 @@ startButton.addEventListener('click',()=>{
  showToast('يتم فتح باب المحل...');
 });
 
+function movePlayerSafely(delta:THREE.Vector3){
+ const distance=Math.hypot(delta.x,delta.z);
+ const steps=Math.max(1,Math.ceil(distance/.12));
+ const increment=delta.clone().multiplyScalar(1/steps);
+ let moved=false;
+ for(let i=0;i<steps;i++){
+  const from=player.position.clone(),next=from.clone().add(increment);
+  next.x=THREE.MathUtils.clamp(next.x,-12.4,12.4);
+  next.z=THREE.MathUtils.clamp(next.z,-8.4,109.5);
+  if(canMovePlayer(from,next)){player.position.copy(next);moved=true;continue;}
+  const slideX=from.clone(),slideZ=from.clone();slideX.x=next.x;slideZ.z=next.z;
+  const first=Math.abs(increment.x)>=Math.abs(increment.z)?slideX:slideZ;
+  const second=first===slideX?slideZ:slideX;
+  if(canMovePlayer(from,first)){player.position.copy(first);moved=true;}
+  else if(canMovePlayer(from,second)){player.position.copy(second);moved=true;}
+  else break;
+ }
+ return moved;
+}
 function updatePlayer(dt:number){
  previousPlayerPosition.copy(player.position);
  if(handoffActive){legs.forEach(l=>l.rotation.x=THREE.MathUtils.damp(l.rotation.x,0,8,dt));arms[0].rotation.x=THREE.MathUtils.damp(arms[0].rotation.x,-.35,7,dt);return;}
@@ -2598,14 +2617,7 @@ function updatePlayer(dt:number){
   const delta=waypoint.clone().sub(player.position);delta.y=0;
   if(doorOpen>.72&&delta.length()>.12){
    const step=delta.clone().normalize().multiplyScalar(Math.min(delta.length(),dt*2.5));
-   const next=player.position.clone().add(step);
-   if(canMovePlayer(player.position,next))player.position.copy(next);
-   else{
-    const slideX=player.position.clone();slideX.x=next.x;
-    const slideZ=player.position.clone();slideZ.z=next.z;
-    if(canMovePlayer(player.position,slideX))player.position.copy(slideX);
-    else if(canMovePlayer(player.position,slideZ))player.position.copy(slideZ);
-   }
+   movePlayerSafely(step);
    const actual=new THREE.Vector3().subVectors(player.position,previousPlayerPosition);
    if(actual.lengthSq()>.00002)player.rotation.y=Math.atan2(actual.x,actual.z);
    const walk=clock.elapsedTime*9;
@@ -2646,23 +2658,9 @@ function updatePlayer(dt:number){
   const step=new THREE.Vector3(movementVelocity.x*dt,0,movementVelocity.z*dt);
   if(step.lengthSq()>.00002){
    const nextPosition=player.position.clone().add(step);
-   nextPosition.x=THREE.MathUtils.clamp(nextPosition.x,-12.4,12.4);
-   nextPosition.z=THREE.MathUtils.clamp(nextPosition.z,-8.4,109.5);
-   if(Math.abs(nextPosition.x)<2.65&&nextPosition.z>8.9&&nextPosition.z<12.8)doorOpen=1;
-   if(canMovePlayer(player.position,nextPosition)){
-    player.position.copy(nextPosition);
-   }else{
-    const slideX=player.position.clone();slideX.x=nextPosition.x;
-    const slideZ=player.position.clone();slideZ.z=nextPosition.z;
-    const canSlideX=canMovePlayer(player.position,slideX);
-    const canSlideZ=canMovePlayer(player.position,slideZ);
-    if(canSlideX&&canSlideZ){
-     const xProgress=Math.abs(step.x),zProgress=Math.abs(step.z);
-     player.position.copy(xProgress>=zProgress?slideX:slideZ);
-    }else if(canSlideX)player.position.copy(slideX);
-    else if(canSlideZ)player.position.copy(slideZ);
-   }
-   const actualMove=new THREE.Vector3().subVectors(player.position,previousPlayerPosition);
+    if(Math.abs(nextPosition.x)<2.65&&nextPosition.z>8.9&&nextPosition.z<12.8)doorOpen=1;
+    movePlayerSafely(step);
+    const actualMove=new THREE.Vector3().subVectors(player.position,previousPlayerPosition);
    if(actualMove.lengthSq()>.00003){
     walking=true;
     const facing=Math.atan2(actualMove.x,actualMove.z);
