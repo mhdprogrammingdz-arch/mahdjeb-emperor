@@ -1088,7 +1088,7 @@ function refreshDeliveryBoard(){
  }
  ctx.textAlign='left';ctx.direction='ltr';
  deliveryBoardTexture.needsUpdate=true;
- deliveryBoardLamp.material.color.set(accent);
+ (deliveryBoardLamp.material as THREE.MeshStandardMaterial).color.set(accent);
 }
 refreshDeliveryBoard();
 
