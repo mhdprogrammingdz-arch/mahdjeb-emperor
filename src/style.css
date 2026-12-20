@@ -762,3 +762,23 @@ button{margin:8px 0;padding:10px 20px;font-size:13px}
 #steps .step.done{border-color:#82b88b;background:rgba(74,132,83,.22);color:#c7ebc9}
 #steps .step.active{border-color:#edc77d;background:rgba(184,126,47,.24);color:#ffe2a3;box-shadow:inset 0 0 0 1px rgba(237,199,125,.12)}
 @media(max-width:520px){#steps .step{font-size:9px;min-height:25px}}
+
+
+/* Desktop POS payment scene */
+#payment-panel{position:absolute;inset:0;z-index:24;display:grid;place-items:center;padding:14px;background:linear-gradient(135deg,rgba(8,14,10,.62),rgba(12,18,14,.78));backdrop-filter:blur(5px)}
+#payment-panel.hidden{display:none!important}
+#payment-panel .payment-box{width:min(94vw,470px);max-height:88dvh;overflow:auto;display:grid;gap:12px;padding:20px;border:1px solid #d6b36eaa;border-radius:19px;background:linear-gradient(150deg,#26372b,#141b17 72%);color:#f4ecd9;box-shadow:0 24px 80px #000b;text-align:right}
+#payment-panel .payment-kicker{color:#e6c47f;font-size:10px;font-weight:900;letter-spacing:.5px}
+#payment-panel h2{margin:0;color:#ffe2a4;font-size:21px}
+#payment-panel .pos-summary{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#payment-panel .pos-summary>div{display:grid;gap:5px;padding:11px;border:1px solid #d9b56a55;border-radius:11px;background:#ffffff08}
+#payment-panel .pos-summary small{color:#b9c9b7;font-size:10px}
+#payment-panel .pos-summary strong{color:#f1d18b;font-size:16px}
+#payment-panel label{color:#e5d8bd;font-size:12px;font-weight:800}
+#payment-panel #cash-input{width:100%;box-sizing:border-box;padding:13px;border:1px solid #d4b46d88;border-radius:10px;background:#0c1711;color:#fff2d4;font:800 18px Cairo;direction:ltr;text-align:center;outline:none}
+#payment-panel #payment-message{padding:10px;border-radius:9px;background:#ffffff09;color:#d8e7d4;font-size:11px;line-height:1.8}
+#payment-panel #payment-message.success{border:1px solid #76bd8b;color:#bff0c9}
+#payment-panel #payment-message.error{border:1px solid #d77b65;color:#ffd0c4}
+#payment-panel button[type=submit]{padding:13px;border:1px solid #e8ca86;border-radius:11px;background:linear-gradient(120deg,#b17c36,#e0b968);color:#251b10;font:900 13px Cairo;cursor:pointer}
+#payment-panel .pos-footnote{color:#a9b9a7;font-size:9px;line-height:1.7}
+@media(max-width:520px){#payment-panel .payment-box{padding:15px;gap:10px}#payment-panel h2{font-size:18px}#payment-panel .pos-summary strong{font-size:13px}}

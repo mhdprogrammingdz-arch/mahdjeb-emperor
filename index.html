@@ -47,13 +47,14 @@
       </div>
       <div id="payment-panel" class="hidden">
         <form id="payment-form" class="payment-box">
-          <div class="payment-kicker">💵 صندوق المحل</div>
-          <h2>استلام ثمن الطلب</h2>
-          <p>المبلغ المطلوب: <strong><span id="payment-total">0</span> دج</strong></p>
-          <label for="cash-input">المبلغ الذي سلّمه الزبون (دج)</label>
+          <div class="payment-kicker">💻 MAHAJEB POS · نظام المحاسبة</div>
+          <h2>تسجيل الطلبية واستلام الدفع</h2>
+          <div class="pos-summary"><div><small>قيمة الطلبية</small><strong><span id="payment-total">0</span> دج</strong></div><div><small>المدخول المسجل</small><strong>يتحدث بعد البيع</strong></div></div>
+          <label for="cash-input">أدخل المبلغ الذي سلّمه الزبون عبر لوحة المفاتيح (دج)</label>
           <input id="cash-input" type="number" min="0" step="10" inputmode="numeric" required />
-          <div id="payment-message">أدخل المبلغ الذي سلّمه الزبون ثم أكد استلامه.</div>
-          <button type="submit">تأكيد استلام المبلغ</button>
+          <div id="payment-message">يتم تجهيز فاتورة البيع على الحاسوب.</div>
+          <button type="submit">تسجيل البيع · تأكيد استلام المبلغ</button>
+          <small class="pos-footnote">كل عملية بيع تُضاف تلقائياً إلى سجل المبيعات والمدخول والأرباح.</small>
         </form>
       </div>
 

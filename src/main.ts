@@ -234,6 +234,49 @@ for(const x of [-8.65,8.65]){
  for(let leaf=0;leaf<7;leaf++){const a=leaf*Math.PI*2/7,blade=new THREE.Mesh(new THREE.ConeGeometry(.12,.72,8),mat(leaf%2?'#3f754b':'#56844e'));blade.position.set(Math.cos(a)*.2,.43,Math.sin(a)*.2);blade.rotation.z=Math.cos(a)*-.48;blade.rotation.x=Math.sin(a)*.48;plant.add(blade);}
 }
 
+// Digital cashier station: a physical desktop computer on the service counter.
+const cashierStation=new THREE.Group();cashierStation.position.set(-2.0,1.30,-3.1);scene.add(cashierStation);
+const computerDark=mat('#171c1b',.38,.25),computerTrim=mat('#b18a50',.32,.55),screenBlack=mat('#07120e',.2,.18);
+box(cashierStation,0,.055,0,1.12,.11,.64,computerDark);
+box(cashierStation,0,.115,0,1.04,.025,.58,computerTrim,false);
+const monitor=new THREE.Group();monitor.position.set(0,.16,-.19);cashierStation.add(monitor);
+box(monitor,0,.48,0,1.18,.78,.105,computerDark);
+box(monitor,0,.48,.058,1.08,.68,.025,computerTrim,false);
+const cashierCanvas=document.createElement('canvas');cashierCanvas.width=1000;cashierCanvas.height=640;
+const cashierCtx=cashierCanvas.getContext('2d')!;
+const cashierTexture=new THREE.CanvasTexture(cashierCanvas);cashierTexture.colorSpace=THREE.SRGBColorSpace;
+const cashierScreen=new THREE.Mesh(new THREE.PlaneGeometry(1.02,.64),new THREE.MeshBasicMaterial({map:cashierTexture}));cashierScreen.position.set(0,.48,.075);monitor.add(cashierScreen);
+box(monitor,0,.075,.02,.24,.2,.18,computerDark);
+box(monitor,0,-.035,.015,.5,.055,.34,computerDark);
+const keyboard=new THREE.Group();keyboard.position.set(0,.14,.22);cashierStation.add(keyboard);
+box(keyboard,0,0,0,.78,.045,.29,computerDark);
+const keyboardKeys:THREE.Mesh[]=[];
+for(let row=0;row<4;row++)for(let col=0;col<13;col++){
+ const key=box(keyboard,-.34+col*.056,.029,-.105+row*.067,.043,.018,.048,mat((row===3&&col===12)?'#d1a45c':'#64736b',.5,.12),false);
+ keyboardKeys.push(key);
+}
+const cashierMouse=box(cashierStation,.48,.18,.22,.13,.045,.19,computerDark,false);
+let cashierTypingTime=0,cashierScreenMode:'idle'|'payment'|'sale'='idle';
+function updateCashierScreen(mode:'idle'|'payment'|'sale'='idle'){
+ cashierScreenMode=mode;const ctx=cashierCtx;ctx.clearRect(0,0,1000,640);ctx.fillStyle='#07130e';ctx.fillRect(0,0,1000,640);
+ ctx.fillStyle='#173b2b';ctx.fillRect(0,0,1000,82);ctx.fillStyle='#e9d19b';ctx.font='bold 34px Cairo,sans-serif';ctx.textAlign='right';ctx.fillText('نظام محاسبة محل المحاجب',960,54);
+ const expenses=finance.supplies+finance.payroll+finance.upgrades;const net=finance.sales+finance.rewards-expenses;
+ const cards=[['مبيعات المحل',finance.sales,'#83d6a1'],['المصاريف',expenses,'#e5a36e'],['صافي الربح',net,net>=0?'#a9dfa1':'#ef8b79']];
+ cards.forEach((item,index)=>{const x=42+index*315;ctx.fillStyle='#10251a';ctx.fillRect(x,112,286,120);ctx.strokeStyle='#52765a';ctx.lineWidth=2;ctx.strokeRect(x,112,286,120);ctx.fillStyle='#b9cdbb';ctx.font='bold 24px Cairo,sans-serif';ctx.textAlign='right';ctx.fillText(item[0],x+266,150);ctx.fillStyle=item[2] as string;ctx.font='bold 34px Cairo,sans-serif';ctx.fillText(Math.round(item[1] as number).toLocaleString('en-US')+' دج',x+266,203);});
+ ctx.fillStyle='#dce8dc';ctx.font='bold 25px Cairo,sans-serif';ctx.textAlign='right';ctx.fillText(mode==='payment'?'فاتورة جديدة · إدخال ثمن الطلبية':mode==='sale'?'تم تسجيل عملية البيع بنجاح':'لوحة التحكم · ملخص الحسابات',960,294);
+ ctx.fillStyle='#a8bca9';ctx.font='22px Cairo,sans-serif';ctx.fillText('عدد الطلبيات المكتملة: '+completed,960,350);
+ ctx.fillText('إجمالي المدخول من البيع: '+finance.sales.toLocaleString('en-US')+' دج',960,394);
+ ctx.fillText('المواد والأجور والتجهيزات: '+expenses.toLocaleString('en-US')+' دج',960,438);
+ if(currentCustomer){const total=currentCustomer.order.reduce((sum,line)=>sum+line.price*line.quantity,0);ctx.fillStyle='#f0d18d';ctx.font='bold 25px Cairo,sans-serif';ctx.fillText('الزبون: '+currentCustomer.customerName+'  |  المطلوب: '+total+' دج',960,520);currentCustomer.order.forEach((line,index)=>{ctx.fillStyle='#d2dfd0';ctx.font='19px Cairo,sans-serif';ctx.fillText(line.name+' × '+line.quantity+' = '+(line.price*line.quantity)+' دج',960,558+index*25);});}
+ ctx.fillStyle='#79b98b';ctx.font='18px Cairo,sans-serif';ctx.textAlign='left';ctx.fillText('MAHAJEB POS  •  SECURE CASHIER',35,605);
+ cashierTexture.needsUpdate=true;
+}
+function updateCashierTyping(dt:number){
+ if(paymentPanel.classList.contains('hidden')){keyboardKeys.forEach(key=>key.position.y=THREE.MathUtils.damp(key.position.y,.029,12,dt));return;}
+ cashierTypingTime+=dt;keyboardKeys.forEach((key,index)=>{const pulse=Math.sin(cashierTypingTime*13+index*1.7);key.position.y=THREE.MathUtils.damp(key.position.y,.029+(pulse>.82?.012:0),24,dt);});
+}
+updateCashierScreen();
+
 // Front counter and cooking line
 // Split the service counter to create a real walk-through opening for the player.
 box(scene,-2.0,.65,-3.1,5.6,1.1,1.0,materials.wood);
@@ -2534,6 +2577,9 @@ function openPayment(){
  cashInput.value=String(Math.ceil(orderTotal/100)*100);
  paymentMessage.textContent='المبلغ مضبوط تلقائياً على قيمة الطلب. يمكنك تغييره إذا دفع الزبون أكثر.';
   paymentMessage.className='';
+ updateCashierScreen('payment');
+ // Cinematic cut from the finished mahjouba hand-off to the cashier computer.
+ camera.position.set(-.25,3.35,1.35);orbit.target.set(-2.0,1.78,-3.25);orbit.update();
  paymentPanel.classList.remove('hidden');
  cashInput.focus();
 }
@@ -2552,7 +2598,7 @@ function finishSale(){
  const totalServings=Math.max(1,servedCustomer.order.reduce((sum,line)=>sum+line.quantity,0));
  const averagePriceRatio=servedCustomer.order.reduce((sum,line)=>sum+(line.price/fairPrices[line.id])*line.quantity,0)/totalServings;
  let rating=5;if(serviceSeconds>55)rating--;if(serviceSeconds>85)rating--;if(patienceRatio<.35)rating--;if(averagePriceRatio>1.2)rating--;if(averagePriceRatio>1.45)rating--;rating=Math.max(1,Math.min(5,rating));
- money+=orderTotal;recordFinance('income','sales','بيع طلب زبون',orderTotal);completed++;reputation=Math.max(0,Math.min(100,reputation+(rating>=4?2:rating===3?0:-3)));
+ money+=orderTotal;recordFinance('income','sales','بيع طلب زبون',orderTotal);completed++;updateCashierScreen('sale');reputation=Math.max(0,Math.min(100,reputation+(rating>=4?2:rating===3?0:-3)));
  const oldLevel=playerLevel;xp+=10+rating*2;playerLevel=levelForXp(xp);
  if(playerLevel>oldLevel){const reward=(playerLevel-oldLevel)*250;money+=reward;recordFinance('income','rewards','مكافأة ترقية المستوى',reward);showToast('مبروك! وصلت للمستوى '+playerLevel+' وحصلت على مكافأة '+reward+' دج.');}
  const profile=customerProfiles[servedCustomer.customerName]??{visits:0,lastRating:3,totalSpent:0,points:0,freeMeals:0};
@@ -3319,7 +3365,7 @@ function animate(){
  const dt=Math.min(clock.getDelta(),.1);
  if(started&&!gameOver){autosaveElapsed+=dt;if(autosaveElapsed>=12){autosaveElapsed=0;saveGameState();}}
  if(started){marketTimer-=dt;if(marketTimer<=0){marketTimer=90;updateMarketPrices();}}updateWorldEnvironment(dt);updateNeighborhoodEvent(dt);
- updatePlayer(dt);updateCamera(dt);updateStreetLife(dt);updatePlazaBusinesses(dt);updateCafeBusiness(dt);updatePlazaResidents(dt);updateTastingCampaign(dt);updateCustomers(dt);updateHiring(dt);updateStaffTasks(dt);updatePayroll(dt);updateDelivery(dt);updateCourierVisual(dt);updateBranchEconomy(dt);updateCompetition(dt);updateBrand(dt);updateStations();updateServingHandoff(dt);updateCookingSteam(dt);updateCookingOil(dt);updateSpeechBubbles();
+ updatePlayer(dt);updateCamera(dt);updateStreetLife(dt);updatePlazaBusinesses(dt);updateCafeBusiness(dt);updatePlazaResidents(dt);updateTastingCampaign(dt);updateCustomers(dt);updateHiring(dt);updateStaffTasks(dt);updatePayroll(dt);updateDelivery(dt);updateCourierVisual(dt);updateBranchEconomy(dt);updateCompetition(dt);updateBrand(dt);updateStations();updateServingHandoff(dt);updateCookingSteam(dt);updateCookingOil(dt);updateSpeechBubbles();updateCashierTyping(dt);
  if(cookingTime>0){
   cookingElapsed+=dt;cookingTime-=dt;updateDoughAppearance(cookingElapsed/Math.max(.1,cookingElapsed+cookingTime));
   if(!cookingFlipDone&&cookingElapsed>=Math.max(1.2,(6.2-equipmentLevel*.3-staffMembers.length*.25)*.48)){cookingFlipDone=true;doughFlipActive=true;doughFlipProgress=0;chefSpatula.visible=true;updateDoughAppearance(cookingElapsed/Math.max(.1,cookingElapsed+cookingTime));arms[0].rotation.x=-1.55;arms[0].rotation.z=-.42;arms[1].rotation.x=-1.45;arms[1].rotation.z=.3;updateCookingHud('يرفع الطاهي المحجوبة بالملعقة ويقلبها في الهواء...');}
