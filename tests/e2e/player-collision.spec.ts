@@ -21,6 +21,7 @@ test('player collides with furniture while clear aisles remain walkable', async 
       cabinet: game.canStandAt(10.55, -5.15),
       fountain: game.canStandAt(0, 96),
       aisle: game.canStandAt(0, 0),
+      kitchenApproach: game.canStandAt(1.7, -5.8),
       shopEntryRoute: [[0, 8.7], [-3.8, 8.7], [-3.8, -4.25], [1.7, -4.25]]
         .map(([x, z]) => game.canStandAt(x, z))
     };
@@ -36,6 +37,7 @@ test('player collides with furniture while clear aisles remain walkable', async 
   expect(positions.cabinet).toBe(false);
   expect(positions.fountain).toBe(false);
   expect(positions.aisle).toBe(true);
+  expect(positions.kitchenApproach, 'The aisle beside the tajine must stay open so the player can reach the cooking area').toBe(true);
   expect(positions.shopEntryRoute).toEqual([true, true, true, true]);
   expect(positions.shopEntryRoute[3], 'The final kitchen approach waypoint must remain clear').toBe(true);
 

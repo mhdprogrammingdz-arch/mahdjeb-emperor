@@ -868,7 +868,8 @@ addPlayerObstacle('طاولة الخدمة الأمامية',-.2,-3.1,4.72,.57);
 // Match the collision footprint to the actual tajine table; the previous oversized box
 // overlapped the clear approach lane and trapped the player before the kitchen.
 addPlayerObstacle('طاولة الطاجين',3.4,-4.8,1.12,.62);
-addPlayerObstacle('طاولة تحضير المكونات',4.35,-4.15,1.68,1.18);
+// Keep the prep table solid, but use its real footprint so it does not seal the only aisle into the cooking station.
+addPlayerObstacle('طاولة تحضير المكونات',4.35,-4.15,1.02,.56);
 addPlayerObstacle('موقد الطهي',3.4,-6.05,1.2,.42);
 addPlayerObstacle('حوض التحضير الخلفي',4.9,-6.35,.78,.42);
 addPlayerObstacle('رف أدوات الطاهي',-4.95,-5.65,.52,.42);
