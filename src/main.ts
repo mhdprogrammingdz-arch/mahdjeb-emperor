@@ -2385,36 +2385,7 @@ function updateCustomers(dt:number){
  }
 }
 function updateStations(){
- const missionHint=getDailyMissionPrompt();if(missionHint){promptEl.textContent=missionHint;promptEl.classList.remove('hidden');return;}
- const nearbyBusiness=plazaBusinesses.find(business=>player.position.distanceTo(business.doorPosition)<2.9||(business.doorOpen&&player.position.distanceTo(business.counterPosition)<3.2));
- if(nearbyBusiness){
-  const atCounter=player.position.distanceTo(nearbyBusiness.counterPosition)<3.2;
-  const inside=Math.abs(player.position.x-nearbyBusiness.x)<nearbyBusiness.width/2&&player.position.z<nearbyBusiness.z+5.45;
-  promptEl.textContent=atCounter?(nearbyBusiness.id==='cafe'&&cafeVisitor?.state==='waiting'?'☕ '+cafeVisitor.name+' ينتظر طلبه · اضغط E لخدمته':'اضغط E للتعامل مع '+nearbyBusiness.name):nearbyBusiness.doorOpen?(inside?'🚪 مخرج '+nearbyBusiness.name+' مفتوح · واصل المشي للخروج':'الباب مفتوح · ادخل إلى '+nearbyBusiness.name):'اضغط E لفتح باب '+nearbyBusiness.name;
-  promptEl.classList.remove('hidden');return;
- }
- if(player.position.distanceTo(tastingStandPosition)<3.2){promptEl.textContent=tastingCampaign?'🎪 حملة التذوق نشطة · '+tastingCampaign.served+'/3 زوار':'اضغط E لبدء حملة تذوق الحومة · 120 دج + 3 عينات';promptEl.classList.remove('hidden');return;}
- const nearbyBranch=branchWorlds.find(world=>player.position.distanceTo(world.location)<4.0);
- if(nearbyBranch){
-  const state=getEmpireBranch(nearbyBranch.id);
-  promptEl.textContent=state.open?'اضغط E لفتح إدارة '+getBranchName(nearbyBranch.id):'اضغط E لاستعراض وافتتاح '+getBranchName(nearbyBranch.id);
-  promptEl.classList.remove('hidden');return;
- }
- if(player.position.z>16&&player.position.distanceTo(marketLocation)<3.8){
-  promptEl.textContent='اضغط E للدخول إلى بقالة الحومة وشراء المكونات';
-  promptEl.classList.remove('hidden');return;
- }
- if(player.position.z>16){
-  let nearby=false;for(const person of streetWalkers){if(player.position.distanceTo(person.position)<3.1){nearby=true;break;}}
-  promptEl.textContent=nearby?'اضغط E للتحدث مع جار من الحومة':'WASD أو الأسهم للتجول · اقترب من المارة واضغط E';
-  promptEl.classList.remove('hidden');return;
- }
- let nearest:StationData|null=null;let dmin=2.1;
- for(const station of stations){const d=player.position.distanceTo(station.position);if(d<dmin){nearest=station;dmin=d;}}
- if(nearest){
-  promptEl.textContent=currentCustomer?(cookingTime>0?'الطاهي يحضّر طلب الزبون...':isCooked?'المحجوبة جاهزة للدفع':'استقبل الزبون من مكان الطهي'):'الطاهي في انتظار الزبون';
-  promptEl.classList.remove('hidden');
- }else promptEl.classList.add('hidden');
+ promptEl.classList.add('hidden');
 }
 const tastingStandPosition=new THREE.Vector3(8.85,0,30.25);
 const tastingBooth=new THREE.Group();tastingBooth.position.copy(tastingStandPosition);scene.add(tastingBooth);
