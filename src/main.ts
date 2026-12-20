@@ -121,8 +121,11 @@ for (let x=-11;x<12;x+=1.4) box(scene,x,.15,-10.65,.06,3.8,.08,materials.woodLig
 box(scene,0,1.1,-10.62,23.5,.12,.12,materials.wood);
 
 // Front counter and cooking line
-box(scene,-.2,.65,-3.1,9.2,1.1,1.0,materials.wood);
-box(scene,-.2,1.23,-3.1,9.4,.12,1.12,materials.woodLight);
+// Split the service counter to create a real walk-through opening for the player.
+box(scene,-2.0,.65,-3.1,5.6,1.1,1.0,materials.wood);
+box(scene,-2.0,1.23,-3.1,5.8,.12,1.12,materials.woodLight);
+box(scene,3.5,.65,-3.1,1.8,1.1,1.0,materials.wood);
+box(scene,3.5,1.23,-3.1,2.0,.12,1.12,materials.woodLight);
 box(scene,3.4,.55,-4.8,2.5,1.0,1.0,materials.wood);
 box(scene,3.4,1.08,-4.8,2.65,.12,1.1,materials.metal);
 // Griddle
@@ -864,7 +867,9 @@ const extraTables=new THREE.Group();for(const [x,z] of [[-5.7,1.5],[-5.7,4.1]] a
 for(const x of[6.45,9.35]){box(diningSet,x,.78,1.82,1.65,.14,1.25,materials.woodLight);for(const lx of[-.62,.62])for(const z of[1.34,2.30])box(diningSet,x+lx,.38,z,.11,.76,.11,materials.wood);box(diningSet,x,.86,1.82,1.18,.025,.12,materials.red,false);cylinder(diningSet,x,.91,1.82,.22,.22,.045,materials.cream,20);}
 function addDiningChair(parent:THREE.Object3D,x:number,z:number,rot:number){const chair=new THREE.Group();chair.position.set(x,0,z);chair.rotation.y=rot;parent.add(chair);box(chair,0,.48,0,.72,.12,.7,materials.woodLight);box(chair,0,.95,-.29,.72,.82,.12,materials.wood);for(const lx of[-.28,.28])for(const lz of[-.25,.25])box(chair,lx,.23,lz,.09,.46,.09,materials.wood);}
 for(const x of[6.45,9.35]){addDiningChair(diningSet,x,.55,0);addDiningChair(diningSet,x,3.08,Math.PI);}
-addPlayerObstacle('طاولة الخدمة الأمامية',-.2,-3.1,4.72,.57);
+// Matching collision segments leave a 1.8m central passage into the kitchen.
+addPlayerObstacle('طاولة الخدمة اليسرى',-2.0,-3.1,2.8,.57);
+addPlayerObstacle('طاولة الخدمة اليمنى',3.5,-3.1,.9,.57);
 // Match the collision footprint to the actual tajine table; the previous oversized box
 // overlapped the clear approach lane and trapped the player before the kitchen.
 addPlayerObstacle('طاولة الطاجين',3.4,-4.8,1.12,.62);
