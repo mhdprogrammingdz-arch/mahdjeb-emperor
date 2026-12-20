@@ -22,7 +22,7 @@ test('player collides with furniture while clear aisles remain walkable', async 
       fountain: game.canStandAt(0, 96),
       aisle: game.canStandAt(0, 0),
       kitchenApproach: game.canStandAt(1.7, -5.8),
-      shopEntryRoute: [[0, 8.7], [-3.8, 8.7], [-3.8, -4.25], [1.7, -4.25]]
+      shopEntryRoute: [[0, 8.7], [-3.8, 8.7], [-3.8, -4.75], [1.7, -4.75]]
         .map(([x, z]) => game.canStandAt(x, z))
     };
   });
