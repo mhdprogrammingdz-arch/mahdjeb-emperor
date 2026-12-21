@@ -1295,6 +1295,7 @@ const delivery:DeliveryState={bikeOwned:deliveryDrivers.some(d=>d.bike),drivers:
 
 /* Physical dispatch desk: the board is driven by the live delivery state. */
 const deliveryBoard=new THREE.Group();
+deliveryBoard.visible=false; // Remove the oversized task/delivery sign from the player's view; delivery logic remains active.
 deliveryBoard.position.set(-.2,0,-3.62);scene.add(deliveryBoard);
 box(deliveryBoard,0,2.08,0,3.95,1.96,.18,materials.wood);
 box(deliveryBoard,0,2.08,.102,3.72,1.73,.035,materials.dark,false);
