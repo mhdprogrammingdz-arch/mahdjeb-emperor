@@ -267,7 +267,18 @@ function updateCashierScreen(mode:'idle'|'payment'|'sale'='idle'){
  ctx.fillStyle='#a8bca9';ctx.font='22px Cairo,sans-serif';ctx.fillText('عدد الطلبيات المكتملة: '+completed,960,350);
  ctx.fillText('إجمالي المدخول من البيع: '+finance.sales.toLocaleString('en-US')+' دج',960,394);
  ctx.fillText('المواد والأجور والتجهيزات: '+expenses.toLocaleString('en-US')+' دج',960,438);
- if(currentCustomer){const total=currentCustomer.order.reduce((sum,line)=>sum+line.price*line.quantity,0);ctx.fillStyle='#f0d18d';ctx.font='bold 25px Cairo,sans-serif';ctx.fillText('الزبون: '+currentCustomer.customerName+'  |  المطلوب: '+total+' دج',960,520);currentCustomer.order.forEach((line,index)=>{ctx.fillStyle='#d2dfd0';ctx.font='19px Cairo,sans-serif';ctx.fillText(line.name+' × '+line.quantity+' = '+(line.price*line.quantity)+' دج',960,558+index*25);});}
+ if(currentCustomer){
+  const total=currentCustomer.order.reduce((sum,line)=>sum+line.price*line.quantity,0);
+  ctx.fillStyle='#f0d18d';ctx.font='bold 25px Cairo,sans-serif';ctx.fillText('الزبون: '+currentCustomer.customerName+'  |  قيمة الطلب: '+total+' دج',960,490);
+  if(mode==='payment'){
+   ctx.fillStyle='#0d2b1b';ctx.fillRect(90,510,820,88);ctx.strokeStyle='#e0bd76';ctx.lineWidth=3;ctx.strokeRect(90,510,820,88);
+   ctx.fillStyle='#a9c9ad';ctx.font='bold 21px Cairo,sans-serif';ctx.fillText('المبلغ المُدخل من لوحة الدفع',880,540);
+   ctx.fillStyle='#ffe19a';ctx.font='bold 42px Cairo,sans-serif';ctx.fillText((cashInput.value||'0')+' دج',880,584);
+  }else if(mode==='sale'){
+   ctx.fillStyle='#9fe3ae';ctx.font='bold 31px Cairo,sans-serif';ctx.fillText('تم تسجيل البيع بنجاح ✓',900,560);
+  }
+  currentCustomer.order.forEach((line,index)=>{ctx.fillStyle='#d2dfd0';ctx.font='19px Cairo,sans-serif';ctx.fillText(line.name+' × '+line.quantity+' = '+(line.price*line.quantity)+' دج',960,610+index*22);});
+ }
  ctx.fillStyle='#79b98b';ctx.font='18px Cairo,sans-serif';ctx.textAlign='left';ctx.fillText('MAHAJEB POS  •  SECURE CASHIER',35,605);
  cashierTexture.needsUpdate=true;
 }
@@ -2580,7 +2591,7 @@ function openPayment(){
   paymentMessage.className='';
  updateCashierScreen('payment');
  // Cinematic cut from the finished mahjouba hand-off to the cashier computer.
- camera.position.set(-.25,3.35,1.35);orbit.target.set(-2.0,1.78,-3.25);orbit.update();
+ camera.position.set(-2.0,2.55,-.15);orbit.target.set(-2.0,1.85,-3.05);orbit.update();
  paymentPanel.classList.remove('hidden');
  cashInput.focus();
 }
@@ -2638,6 +2649,7 @@ paymentForm.addEventListener('submit',e=>{
 cashInput.addEventListener('input',()=>{
  const confirm=paymentForm.querySelector<HTMLButtonElement>('[type="submit"]')!;
  confirm.dataset.confirming='false';confirm.textContent='تأكيد استلام المبلغ';
+ updateCashierScreen('payment');
 });
 function stationAction(_station:StationData){
  if(!currentCustomer){showToast('انتظر الزبون القادم.');return;}
