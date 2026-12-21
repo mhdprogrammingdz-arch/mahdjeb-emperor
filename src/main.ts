@@ -261,7 +261,7 @@ function updateCashierScreen(mode:'idle'|'payment'|'sale'='idle'){
  cashierScreenMode=mode;const ctx=cashierCtx;ctx.clearRect(0,0,1000,640);ctx.fillStyle='#07130e';ctx.fillRect(0,0,1000,640);
  ctx.fillStyle='#173b2b';ctx.fillRect(0,0,1000,82);ctx.fillStyle='#e9d19b';ctx.font='bold 34px Cairo,sans-serif';ctx.textAlign='right';ctx.fillText('نظام محاسبة محل المحاجب',960,54);
  const expenses=finance.supplies+finance.payroll+finance.upgrades;const net=finance.sales+finance.rewards-expenses;
- const cards=[['مبيعات المحل',finance.sales,'#83d6a1'],['المصاريف',expenses,'#e5a36e'],['صافي الربح',net,net>=0?'#a9dfa1':'#ef8b79']];
+ const cards:Array<[string,number,string]>=[['مبيعات المحل',finance.sales,'#83d6a1'],['المصاريف',expenses,'#e5a36e'],['صافي الربح',net,net>=0?'#a9dfa1':'#ef8b79']];
  cards.forEach((item,index)=>{const x=42+index*315;ctx.fillStyle='#10251a';ctx.fillRect(x,112,286,120);ctx.strokeStyle='#52765a';ctx.lineWidth=2;ctx.strokeRect(x,112,286,120);ctx.fillStyle='#b9cdbb';ctx.font='bold 24px Cairo,sans-serif';ctx.textAlign='right';ctx.fillText(item[0],x+266,150);ctx.fillStyle=item[2] as string;ctx.font='bold 34px Cairo,sans-serif';ctx.fillText(Math.round(item[1] as number).toLocaleString('en-US')+' دج',x+266,203);});
  ctx.fillStyle='#dce8dc';ctx.font='bold 25px Cairo,sans-serif';ctx.textAlign='right';ctx.fillText(mode==='payment'?'فاتورة جديدة · إدخال ثمن الطلبية':mode==='sale'?'تم تسجيل عملية البيع بنجاح':'لوحة التحكم · ملخص الحسابات',960,294);
  ctx.fillStyle='#a8bca9';ctx.font='22px Cairo,sans-serif';ctx.fillText('عدد الطلبيات المكتملة: '+completed,960,350);
