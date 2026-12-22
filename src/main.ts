@@ -286,9 +286,7 @@ function updateCashierTyping(dt:number){
  if(paymentPanel.classList.contains('hidden')){keyboardKeys.forEach(key=>key.position.y=THREE.MathUtils.damp(key.position.y,.029,12,dt));return;}
  cashierTypingTime+=dt;keyboardKeys.forEach((key,index)=>{const pulse=Math.sin(cashierTypingTime*13+index*1.7);key.position.y=THREE.MathUtils.damp(key.position.y,.029+(pulse>.82?.012:0),24,dt);});
 }
-updateCashierScreen();
-
-// Front counter and cooking line
+// Cashier screen is initialized after the finance and order state declarations.
 // Split the service counter to create a real walk-through opening for the player.
 box(scene,-2.0,.65,-3.1,5.6,1.1,1.0,materials.wood);
 box(scene,-2.0,1.23,-3.1,5.8,.12,1.12,materials.woodLight);
@@ -1937,6 +1935,7 @@ managementPanel.querySelector('#upgrade-griddle')!.addEventListener('click',()=>
 managementPanel.querySelector('#applicant-now')!.addEventListener('click',()=>{if(staffMembers.length>=4){showToast('الفريق مكتمل حالياً، لا توجد مناصب شاغرة.');return;}if(applicant){showToast('هناك مترشح ينتظر قرارك بالفعل.');applicantPanel.classList.remove('hidden');return;}applicantTimer=0;showToast('سيصل مترشح للعمل إلى باب المحل.');});
 let orderAccepted=false;
 let currentCustomer:Customer|null=null;
+updateCashierScreen(); // All finance and order state used by the screen is initialized now.
 let gameOver=false;
 let orderTotal=0;
 let cashTendered=0;
